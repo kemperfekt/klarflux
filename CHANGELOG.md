@@ -1,0 +1,21 @@
+# Changelog
+
+All notable changes to this project are documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+### Added
+
+- Project foundation: README, vision, principles, glossary, story map.
+- Architecture Decision Records 0001–0011 and ADR template.
+- Contribution guidelines with Definition of Ready and Definition of Done.
+- `CLAUDE.md` with guidance for AI-assisted development.
+- Issue templates (user story, enabler, bug) and pull request template.
+- ADR-0012: MVP starts with retrieval; vision updated accordingly, assessment core moved to the next increment.
+- ADR-0013: three-stage qualification (retrieval, coarse qualification, fine qualification); keyword-based coarse qualification added to the MVP.
+- ADR-0014: employer litmus test (public kununu figures) in coarse qualification; employer profile planned for fine qualification.
+- Commit hygiene: CI job and script that reject tool attribution and non-anonymous e-mail addresses in commits; Claude Code project settings with attribution disabled.
+- Python project skeleton and CI baseline: ruff, mypy, pytest and gitleaks on every pull request; workflow keeping `uv.lock` up to date.
+- ADR-0015: technology choice (Python 3.12, uv, ruff, mypy, pytest, Pydantic, Google API clients).

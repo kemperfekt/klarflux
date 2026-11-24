@@ -1,0 +1,58 @@
+# CLAUDE.md
+
+Guidance for Claude Code when working in this repository. Read this file completely before making changes.
+
+## Project
+
+Klarflux is an AI-assisted job search system. It analyses job postings against a structured experience inventory, explains its assessment, and learns from the candidate's feedback — while every decision stays with the human.
+
+Before working on a task, read:
+
+- [`docs/vision.md`](docs/vision.md) — goals, MVP scope, non-goals
+- [`docs/principles.md`](docs/principles.md) — principles every change is measured against
+- [`docs/adr/README.md`](docs/adr/README.md) — accepted architecture decisions
+- [`docs/glossary.md`](docs/glossary.md) — domain terms; use them consistently in code and docs
+- [`CONTRIBUTING.md`](CONTRIBUTING.md) — workflow, Definition of Ready and Definition of Done
+
+## Hard rules
+
+These rules are never broken, regardless of the task.
+
+1. **No real personal data in the repository.** Never write real names, CVs, cover letters, employers of the candidate, salary data, contacts or sheet IDs into code, tests, fixtures, prompts, examples, docs, issues or commit messages. Use the synthetic test candidate only. (ADR-0011)
+2. **No content in CI logs.** Logs contain technical information only: counts, durations, status, error types. Never log posting texts, assessments, experience entries or company names. (P8)
+3. **No external actions by the system.** Do not implement capabilities that send e-mails, applications or messages, or that change rules without human approval. (P1, ADR-0008)
+4. **No secrets in code.** Configuration comes from environment variables or git-ignored local files.
+5. **Procedures are code, not prompts.** Deterministic steps (fetching, pagination, deduplication, storage) are implemented in code. Prompts are used for judgement only. (P4)
+6. **No tool attribution.** Do not add co-author trailers, session links or "generated with" footers to commits, pull requests, issues or files. Authorship is the candidate's.
+
+If a task seems to require breaking one of these rules, stop and ask.
+
+## How to work
+
+- **One story per branch and pull request.** Reference the issue in the PR description.
+- **Never push to `main` directly.** Every change reaches `main` through a pull request, and a pull request is merged only when all CI checks are green and the candidate has approved it. (Branch protection is prepared as a ruleset and becomes enforced when the repository is public.)
+- **Small increments.** Prefer the simplest solution that relieves the current constraint (D1). Structural work without direct user benefit belongs in an explicit enabler story (D2).
+- **Decisions:** If a change involves a significant architecture decision, propose an ADR using [`docs/adr/template.md`](docs/adr/template.md) and ask for approval before implementing. Never edit accepted ADRs; supersede them.
+- **Ask before deciding.** When requirements are ambiguous or a choice has lasting consequences, ask one clear question rather than guessing.
+- **Tests first-class.** Every change includes tests. Changes to prompts must pass the evaluation set.
+- **Docs stay current.** Update README, glossary, CHANGELOG and affected docs in the same pull request.
+
+## Conventions
+
+- **Language:** English for code, docs, ADRs, issues and commits. (ADR-0010)
+- **Commits:** [Conventional Commits](https://www.conventionalcommits.org/), e.g. `feat: extract requirements from posting`, `docs: add ADR-0012`.
+- **Versioning:** Semantic Versioning; user-visible changes are recorded in `CHANGELOG.md`.
+- **Stack:** Python 3.12 with uv, ruff, mypy (strict), pytest and Pydantic (ADR-0015).
+- **Before every commit, run the same checks as CI:**
+
+  ```
+  uv sync
+  uv run ruff check
+  uv run ruff format --check
+  uv run mypy
+  uv run pytest
+  uv run python tools/check_commit_hygiene.py origin/main..HEAD
+  ```
+
+- **Commit identity:** `kemperfekt <206081446+kemperfekt@users.noreply.github.com>`. Project settings in `.claude/settings.json` disable attribution; the *Commit hygiene* CI job rejects violations (see CONTRIBUTING.md).
+- **Dependencies:** add them with `uv add <package>` (or `uv add --dev <package>`). Commit `pyproject.toml` together with `uv.lock`; if `uv.lock` cannot be generated locally, the *Lock dependencies* workflow updates it on the branch.

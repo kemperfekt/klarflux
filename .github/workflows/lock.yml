@@ -1,0 +1,39 @@
+name: Lock dependencies
+
+# Keeps uv.lock in sync with pyproject.toml on feature branches.
+# Resolution happens in CI, so the lock file is produced in a reproducible
+# environment with access to the package index.
+
+on:
+  push:
+    branches-ignore: [main]
+    paths:
+      - pyproject.toml
+
+permissions:
+  contents: write
+
+jobs:
+  lock:
+    name: Update uv.lock
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v6
+
+      - name: Resolve dependencies
+        run: uv lock
+
+      - name: Commit lock file if changed
+        run: |
+          if git diff --quiet -- uv.lock && git ls-files --error-unmatch uv.lock >/dev/null 2>&1; then
+            echo "uv.lock is up to date"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add uv.lock
+          git commit -m "chore: update uv.lock"
+          git push

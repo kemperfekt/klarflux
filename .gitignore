@@ -1,0 +1,24 @@
+# Local configuration and secrets — never commit (ADR-0011)
+.env
+.env.*
+*.local.*
+secrets/
+credentials*.json
+
+# Real personal data must never enter the repository
+data/
+exports/
+
+# OS and editor files
+.DS_Store
+.idea/
+.vscode/
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+dist/

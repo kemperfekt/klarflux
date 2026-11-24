@@ -1,0 +1,23 @@
+# Architecture Decision Records
+
+We record significant decisions using a short form of [MADR](https://adr.github.io/madr/). Each record states the context, the decision, and its consequences. Records are immutable once accepted; a changed decision gets a new record that supersedes the old one.
+
+New records: copy [`template.md`](template.md), use the next free number, and submit it in the pull request that implements the decision.
+
+| ADR | Title | Status |
+| --- | --- | --- |
+| [0001](0001-record-architecture-decisions.md) | Record architecture decisions | Accepted |
+| [0002](0002-google-sheets-as-user-interface.md) | Google Sheets as user interface | Accepted |
+| [0003](0003-experience-inventory-as-source-of-truth.md) | Experience inventory sheet as source of truth | Accepted |
+| [0004](0004-separate-retrieval-from-ai-assessment.md) | Separate deterministic retrieval from AI assessment | Accepted |
+| [0005](0005-github-actions-as-runtime.md) | GitHub Actions as runtime | Accepted |
+| [0006](0006-private-repository-until-public-readiness.md) | Private repository until public-readiness review | Accepted |
+| [0007](0007-pay-per-use-llm-api-with-budget-cap.md) | Pay-per-use LLM API with budget cap | Accepted |
+| [0008](0008-human-approval-for-decisions.md) | Human approval for decisions | Accepted |
+| [0009](0009-github-issues-as-backlog.md) | GitHub Issues and Projects as backlog | Accepted |
+| [0010](0010-english-as-project-language.md) | English as project language | Accepted |
+| [0011](0011-privacy-by-design.md) | Privacy by design | Accepted |
+| [0012](0012-mvp-starts-with-retrieval.md) | MVP starts with retrieval | Accepted |
+| [0013](0013-three-stage-qualification.md) | Three-stage qualification | Accepted |
+| [0014](0014-employer-litmus-test.md) | Employer litmus test in coarse qualification | Accepted |
+| [0015](0015-technology-choice.md) | Technology choice | Accepted |

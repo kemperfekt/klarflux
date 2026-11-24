@@ -1,0 +1,50 @@
+name: Enabler
+description: Structural work without direct user benefit (principle D2).
+title: "[Enabler] "
+labels: ["type: enabler"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Enablers are allowed when they are explicit, state what they serve, and do not delay relieving the current constraint (D2).
+  - type: textarea
+    id: what
+    attributes:
+      label: What
+      description: What will be built or changed?
+    validations:
+      required: true
+  - type: textarea
+    id: serves
+    attributes:
+      label: Why — constraint or principle served
+      description: Which future constraint or principle does this serve?
+    validations:
+      required: true
+  - type: textarea
+    id: current_constraint
+    attributes:
+      label: Impact on the current constraint
+      description: Why does this not delay relieving the current constraint?
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      placeholder: |
+        - Given …
+          When …
+          Then …
+    validations:
+      required: true
+  - type: dropdown
+    id: adr
+    attributes:
+      label: ADR required?
+      options:
+        - "No"
+        - "Yes — will be proposed in the pull request"
+        - "Yes — exists already"
+    validations:
+      required: true

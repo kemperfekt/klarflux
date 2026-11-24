@@ -1,0 +1,42 @@
+name: Bug
+description: Behaviour that deviates from what is expected.
+title: "[Bug] "
+labels: ["type: bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Describe the bug with synthetic data only. Do not paste real postings, assessments, log excerpts with content or sheet IDs (ADR-0011).
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behaviour
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behaviour
+    validations:
+      required: true
+  - type: input
+    id: run
+    attributes:
+      label: Workflow run
+      description: Link to the GitHub Actions run, if applicable.
+  - type: dropdown
+    id: impact
+    attributes:
+      label: Impact
+      options:
+        - Blocks productive use
+        - Degrades results
+        - Cosmetic
+    validations:
+      required: true

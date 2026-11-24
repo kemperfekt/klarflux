@@ -1,0 +1,53 @@
+name: User story
+description: A change that delivers value to the candidate.
+title: "[Story] "
+labels: ["type: story"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use synthetic data only. Never include real names, CV content, employers, salaries or sheet IDs (ADR-0011).
+  - type: textarea
+    id: story
+    attributes:
+      label: User story
+      description: As a candidate, I want … so that …
+      placeholder: As a candidate, I want … so that …
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      description: Testable criteria in Given/When/Then form.
+      placeholder: |
+        - Given …
+          When …
+          Then …
+    validations:
+      required: true
+  - type: textarea
+    id: constraint
+    attributes:
+      label: Constraint addressed
+      description: Which constraint to productive use does this relieve? (D1)
+    validations:
+      required: true
+  - type: input
+    id: epic
+    attributes:
+      label: Epic
+      description: Also set the matching epic label.
+  - type: textarea
+    id: notes
+    attributes:
+      label: Notes, dependencies and open questions
+  - type: checkboxes
+    id: ready
+    attributes:
+      label: Definition of Ready
+      options:
+        - label: Value is clear and acceptance criteria are testable.
+        - label: Fits into one pull request.
+        - label: Dependencies are known and open questions are answered.
+        - label: No real personal data is needed for implementation or testing.
