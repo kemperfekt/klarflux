@@ -1,0 +1,33 @@
+name: Strip tool attribution
+
+# Removes tool attribution footers that development environments append to
+# issue, pull request and comment texts. Tools are named once, in the README.
+# Edits made with GITHUB_TOKEN do not trigger workflows, so there is no loop.
+# Only the default branch is checked out; texts are handled as data.
+
+on:
+  issues:
+    types: [opened, edited]
+  issue_comment:
+    types: [created, edited]
+  pull_request_target:
+    types: [opened, edited]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+  pull-requests: write
+
+jobs:
+  strip:
+    name: Strip tool attribution
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Strip footer
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python3 tools/strip_attribution.py ${{ github.event_name == 'workflow_dispatch' && '--all' || '' }}
