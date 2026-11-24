@@ -1,0 +1,99 @@
+"""Storage interface.
+
+The rest of Klarflux talks to storage only through :class:`Storage` (P6), so that
+Google Sheets can later be replaced by a database or a service. The in-memory
+implementation serves tests and dry runs.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from dataclasses import dataclass, field
+from typing import Protocol
+
+from klarflux.models import (
+    CoarseOutcome,
+    Posting,
+    ReviewItem,
+    Rule,
+    RuleStatus,
+    Run,
+    Source,
+    SourceStatus,
+)
+
+
+class StorageError(Exception):
+    """A write was rejected because it would violate the sheet contract."""
+
+
+class Storage(Protocol):
+    """What Klarflux needs from storage, independent of the technology behind it."""
+
+    def active_sources(self) -> list[Source]:
+        """Sources with status ``active``."""
+        ...
+
+    def active_rules(self) -> list[Rule]:
+        """Rules with status ``active``."""
+        ...
+
+    def known_posting_keys(self) -> set[str]:
+        """Keys of all postings ever stored, including filtered ones."""
+        ...
+
+    def append_postings(self, postings: Sequence[Posting]) -> None:
+        """Add new postings to the posting inventory. Known keys are rejected."""
+        ...
+
+    def hand_over(self, items: Sequence[ReviewItem]) -> None:
+        """Add postings that passed coarse qualification to the review queue."""
+        ...
+
+    def append_run(self, run: Run) -> None:
+        """Add an entry to the run log."""
+        ...
+
+
+@dataclass
+class InMemoryStorage:
+    """Storage held in memory, for tests and dry runs."""
+
+    sources: list[Source] = field(default_factory=list)
+    rules: list[Rule] = field(default_factory=list)
+    postings: list[Posting] = field(default_factory=list)
+    review_queue: list[ReviewItem] = field(default_factory=list)
+    runs: list[Run] = field(default_factory=list)
+
+    def active_sources(self) -> list[Source]:
+        return [s for s in self.sources if s.status is SourceStatus.ACTIVE]
+
+    def active_rules(self) -> list[Rule]:
+        return [r for r in self.rules if r.status is RuleStatus.ACTIVE]
+
+    def known_posting_keys(self) -> set[str]:
+        return {p.posting_key for p in self.postings}
+
+    def append_postings(self, postings: Sequence[Posting]) -> None:
+        keys = [p.posting_key for p in postings]
+        if len(set(keys)) != len(keys):
+            raise StorageError("duplicate posting keys in one write")
+        if self.known_posting_keys().intersection(keys):
+            raise StorageError("posting key already stored")
+        self.postings.extend(postings)
+
+    def hand_over(self, items: Sequence[ReviewItem]) -> None:
+        passed = {p.posting_key for p in self.postings if p.outcome is CoarseOutcome.PASSED}
+        queued = {i.posting_key for i in self.review_queue}
+        for item in items:
+            if item.posting_key not in passed:
+                raise StorageError("only stored postings that passed can be handed over")
+            if item.posting_key in queued:
+                raise StorageError("posting already in the review queue")
+            queued.add(item.posting_key)
+        self.review_queue.extend(items)
+
+    def append_run(self, run: Run) -> None:
+        if any(r.run_id == run.run_id for r in self.runs):
+            raise StorageError("run id already logged")
+        self.runs.append(run)

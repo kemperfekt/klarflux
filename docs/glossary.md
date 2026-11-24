@@ -75,7 +75,7 @@ Conditions are described on two sides: what a posting offers, and what the candi
 | Term | German | Definition |
 | --- | --- | --- |
 | **Feedback** | Feedback | The candidate's rating of a suggestion: *fits* or *does not fit*, with an optional reason. |
-| **Rule** | Regel | An approved instruction that influences assessment. Either a *hard exclusion* or a *soft weighting*. |
+| **Rule** | Regel | An approved instruction that influences assessment. Either a *hard exclusion* or a *soft weighting*. In coarse qualification, a rule is marked *must-have* (filters only on a clear violation) or *nice-to-have* (never filters; marks and ranks). |
 | **Hard exclusion** | Ausschluss | A rule that removes matching postings from suggestions. Used sparingly (P9). |
 | **Soft weighting** | Gewichtung | A rule that raises or lowers the score without excluding. |
 | **Rule proposal** | Regelvorschlag | A rule derived from feedback by the agent; takes effect only after approval (ADR-0008). |
@@ -96,6 +96,8 @@ Conditions are described on two sides: what a posting offers, and what the candi
 | Term | German | Definition |
 | --- | --- | --- |
 | **Run** | Lauf | One execution of the system, scheduled or manual. |
+| **Sheet contract** | — | The documented tabs, columns and owners of the Klarflux sheet ([sheet-contract.md](sheet-contract.md)). |
+| **Storage interface** | — | The only way code reads and writes stored records; keeps Google Sheets replaceable (P6). |
 | **Run log** | Laufprotokoll | The record of a run in the candidate's sheet: input, results, rules applied, errors, cost. |
 | **Change log** | Änderungsprotokoll | The record of every write to the experience inventory. |
 | **Budget cap** | Budgetdeckel | The maximum AI spend per month; the system stops and notifies when reached. |

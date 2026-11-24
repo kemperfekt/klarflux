@@ -1,0 +1,107 @@
+# Sheet contract
+
+The Klarflux Google Sheet is the data store of the MVP (ADR-0002). This contract defines its tabs, their columns and who writes them. Code accesses the sheet only through the storage interface (`klarflux.storage.Storage`), so the sheet can later be replaced by a database or service (#45).
+
+The columns of each tab correspond to the fields of a Pydantic model in `klarflux.models`, in the same order. A test checks that this document and the models agree.
+
+## Tabs and owners
+
+Every tab has exactly one writer.
+
+| Tab | Content | Model | Written by | Read by |
+| --- | --- | --- | --- | --- |
+| `sources` | Source register | `Source` | Claude in the chat, after the candidate's approval | System |
+| `rules` | Coarse qualification rules | `Rule` | Claude in the chat, after the candidate's approval | System |
+| `postings` | Posting inventory, with the result of coarse qualification | `Posting` | System | Candidate, Claude |
+| `review_queue` | Postings handed over to fine qualification | `ReviewItem` | System | Predecessor solution |
+| `runs` | Run log | `Run` | System | Candidate, Claude |
+
+## Format rules
+
+- Row 1 holds the column names exactly as listed below; one record per row from row 2.
+- Dates are ISO 8601 (`2026-11-24`); timestamps include the UTC offset (`2026-11-24T06:00:00+00:00`).
+- Fixed values (types, statuses) are written in lowercase as listed in the models, e.g. `must_have`.
+- An empty cell means *unknown* or *not set*. Unknown information never filters a posting (P9).
+- Lists are separated by `; `. The mapping `filtered_by_rule` is written as `rule-id=count; rule-id=count`.
+- Identifiers (`source_id`, `rule_id`, `run_id`) use lowercase letters, digits and hyphens.
+- `postings`, `review_queue` and `runs` are append-only. In `sources` and `rules`, rows are updated in place but never deleted; a removed source or retired rule keeps its row and history.
+- The `runs` tab contains technical information only: counts, durations, status, error types (P8).
+
+New columns are added by the story that needs them, together with the model change and an update of this document.
+
+## Columns
+
+### `sources`
+
+| Column | Required | Meaning |
+| --- | --- | --- |
+| `source_id` | yes | Stable identifier of the source |
+| `type` | yes | `email_alert`, `ats_board`, `career_page` or `portal` |
+| `address` | yes | URL, search query or Gmail label, depending on the type |
+| `interval_days` | yes | Query interval in days; default 1 |
+| `status` | yes | `active`, `paused`, `removed` or `not_supported` |
+| `status_reason` | no | Reason for the status; required for `not_supported` |
+| `added_on` | yes | Date the source was added |
+| `changed_on` | yes | Date of the last change |
+
+### `rules`
+
+| Column | Required | Meaning |
+| --- | --- | --- |
+| `rule_id` | yes | Stable identifier of the rule |
+| `strength` | yes | `must_have` filters on a clear violation; `nice_to_have` never filters, it marks and ranks |
+| `target` | yes | Part of the posting the rule looks at: `title`, `text` or `location` |
+| `match` | yes | `include` (should contain one of the keywords) or `exclude` (must not contain any) |
+| `keywords` | yes | One or more keywords |
+| `statement` | yes | The rule in plain words, as approved by the candidate |
+| `status` | yes | `proposed`, `active` or `retired`; only `active` rules are applied |
+| `origin` | yes | `taken_over` from the predecessor solution or added in the `chat` |
+| `added_on` | yes | Date the rule was added |
+| `changed_on` | yes | Date of the last change |
+
+### `postings`
+
+| Column | Required | Meaning |
+| --- | --- | --- |
+| `posting_key` | yes | Deduplication key: canonical URL or the employer's job ID |
+| `source_id` | yes | Source the posting was first found in |
+| `title` | yes | Job title |
+| `employer` | yes | Employer name |
+| `url` | yes | Link to the posting |
+| `location` | no | Place of work as stated |
+| `found_on` | yes | Date the posting was first found |
+| `published_on` | no | Publication date, if stated |
+| `outcome` | yes | `pending`, `passed` or `filtered` |
+| `rule_ids` | no | Rules that matched; required for `filtered` |
+| `reason` | no | Why the posting was filtered, in plain words; required for `filtered` |
+
+### `review_queue`
+
+| Column | Required | Meaning |
+| --- | --- | --- |
+| `posting_key` | yes | Key of the posting in `postings` |
+| `title` | yes | Job title |
+| `employer` | yes | Employer name |
+| `url` | yes | Link to the posting |
+| `found_on` | yes | Date the posting was first found |
+| `handed_over_on` | yes | Date of the handover |
+| `rule_ids` | no | Nice-to-have rules that matched; used for ranking |
+
+### `runs`
+
+| Column | Required | Meaning |
+| --- | --- | --- |
+| `run_id` | yes | Identifier of the run |
+| `trigger` | yes | `scheduled` or `manual` |
+| `started_at` | yes | Start timestamp |
+| `finished_at` | yes | End timestamp |
+| `status` | yes | `succeeded`, `partial` or `failed` |
+| `sources_queried` | yes | Number of sources queried |
+| `postings_found` | yes | Number of postings found |
+| `postings_new` | yes | Number of postings not known before |
+| `postings_passed` | yes | Number of new postings that passed coarse qualification |
+| `postings_filtered` | yes | Number of new postings filtered out |
+| `filtered_by_rule` | no | Filtered postings per rule |
+| `errors` | yes | Number of errors |
+| `error_types` | no | Technical error types |
+| `cost_eur` | yes | AI cost of the run in euros |

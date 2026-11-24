@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Sheet contract for the Klarflux sheet (tabs, columns, owners), Pydantic data models for sources, rules, postings, review queue and run log, and a storage interface with an in-memory implementation.
 - Guardrails: pre-commit hooks (ruff, gitleaks, personal data scan, commit hygiene), personal data denylist scan in CI, content-free logging helper with `print()` ban, pull request title check, Dependabot for Python dependencies and GitHub Actions.
 - Project foundation: README, vision, principles, glossary, story map.
 - Architecture Decision Records 0001–0011 and ADR template.

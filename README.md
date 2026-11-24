@@ -18,6 +18,7 @@ Klarflux aims to make this process **transparent, verifiable and cost-efficient*
 | [Principles](docs/principles.md) | Architecture and product principles every change is measured against |
 | [Architecture Decision Records](docs/adr/README.md) | Why the system is built the way it is |
 | [Glossary](docs/glossary.md) | Domain terms used throughout the project |
+| [Sheet contract](docs/sheet-contract.md) | Tabs, columns and owners of the Klarflux sheet |
 | [Contributing](CONTRIBUTING.md) | Workflow, Definition of Ready, Definition of Done |
 
 ## Development
