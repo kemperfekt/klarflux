@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Guardrails: pre-commit hooks (ruff, gitleaks, personal data scan, commit hygiene), personal data denylist scan in CI, content-free logging helper with `print()` ban, pull request title check, Dependabot for Python dependencies and GitHub Actions.
 - Project foundation: README, vision, principles, glossary, story map.
 - Architecture Decision Records 0001–0011 and ADR template.
 - Contribution guidelines with Definition of Ready and Definition of Done.

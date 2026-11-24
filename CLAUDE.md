@@ -19,7 +19,7 @@ Before working on a task, read:
 These rules are never broken, regardless of the task.
 
 1. **No real personal data in the repository.** Never write real names, CVs, cover letters, employers of the candidate, salary data, contacts or sheet IDs into code, tests, fixtures, prompts, examples, docs, issues or commit messages. Use the synthetic test candidate only. (ADR-0011)
-2. **No content in CI logs.** Logs contain technical information only: counts, durations, status, error types. Never log posting texts, assessments, experience entries or company names. (P8)
+2. **No content in CI logs.** Logs contain technical information only: counts, durations, status, error types. Never log posting texts, assessments, experience entries or company names. Write log output only through `klarflux.logging.log_event`; `print()` is banned by ruff. (P8)
 3. **No external actions by the system.** Do not implement capabilities that send e-mails, applications or messages, or that change rules without human approval. (P1, ADR-0008)
 4. **No secrets in code.** Configuration comes from environment variables or git-ignored local files.
 5. **Procedures are code, not prompts.** Deterministic steps (fetching, pagination, deduplication, storage) are implemented in code. Prompts are used for judgement only. (P4)
@@ -43,6 +43,7 @@ If a task seems to require breaking one of these rules, stop and ask.
 - **Commits:** [Conventional Commits](https://www.conventionalcommits.org/), e.g. `feat: extract requirements from posting`, `docs: add ADR-0012`.
 - **Versioning:** Semantic Versioning; user-visible changes are recorded in `CHANGELOG.md`.
 - **Stack:** Python 3.12 with uv, ruff, mypy (strict), pytest and Pydantic (ADR-0015).
+- **Session setup:** run `uv sync` and `uv run pre-commit install` at the start of every session, so that local checks run before each commit.
 - **Before every commit, run the same checks as CI:**
 
   ```
@@ -52,7 +53,10 @@ If a task seems to require breaking one of these rules, stop and ask.
   uv run mypy
   uv run pytest
   uv run python tools/check_commit_hygiene.py origin/main..HEAD
+  uv run python tools/check_personal_data.py
   ```
 
+- **Pull request titles** follow Conventional Commits; they become the commit on `main`.
+- **Personal data denylist:** the list of personal terms is never stored in the repository and never requested in the chat. Locally it lives in the git-ignored file `.denylist`, in CI in the secret `KLARFLUX_DENYLIST`.
 - **Commit identity:** `kemperfekt <206081446+kemperfekt@users.noreply.github.com>`. Project settings in `.claude/settings.json` disable attribution; the *Commit hygiene* CI job rejects violations (see CONTRIBUTING.md).
 - **Dependencies:** add them with `uv add <package>` (or `uv add --dev <package>`). Commit `pyproject.toml` together with `uv.lock`; if `uv.lock` cannot be generated locally, the *Lock dependencies* workflow updates it on the branch.

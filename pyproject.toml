@@ -9,6 +9,7 @@ dependencies = []
 [dependency-groups]
 dev = [
     "mypy>=1.11",
+    "pre-commit>=4.0",
     "pytest>=8.3",
     "ruff>=0.6",
 ]
@@ -22,7 +23,10 @@ line-length = 100
 target-version = "py312"
 
 [tool.ruff.lint]
-select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF"]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF", "T20"]
+
+[tool.ruff.lint.per-file-ignores]
+"tools/*" = ["T20"]
 
 [tool.mypy]
 python_version = "3.12"

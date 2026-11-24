@@ -1,0 +1,35 @@
+# Local checks that run before every commit (install: see CONTRIBUTING.md).
+# They mirror the CI checks so that problems never reach GitHub.
+default_install_hook_types: [pre-commit, commit-msg]
+
+repos:
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.24.3
+    hooks:
+      - id: gitleaks
+
+  - repo: local
+    hooks:
+      - id: ruff-check
+        name: ruff check
+        entry: uv run ruff check --force-exclude
+        language: system
+        types: [python]
+
+      - id: ruff-format
+        name: ruff format
+        entry: uv run ruff format --check --force-exclude
+        language: system
+        types: [python]
+
+      - id: personal-data
+        name: personal data scan
+        entry: uv run python tools/check_personal_data.py
+        language: system
+        types: [text]
+
+      - id: commit-hygiene
+        name: commit hygiene
+        entry: uv run python tools/check_commit_hygiene.py --message-file
+        language: system
+        stages: [commit-msg]
