@@ -1,0 +1,221 @@
+"""Data models for the records Klarflux reads and writes.
+
+Each model corresponds to one tab of the sheet contract (docs/sheet-contract.md).
+Field order is column order. Models validate at the boundary: a record that does
+not satisfy its model is rejected rather than stored.
+"""
+
+from __future__ import annotations
+
+from datetime import date
+from decimal import Decimal
+from enum import StrEnum
+from typing import Annotated, Self
+
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, StringConstraints, model_validator
+
+Identifier = Annotated[str, StringConstraints(pattern=r"^[a-z0-9][a-z0-9-]*$", max_length=64)]
+Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
+Url = Annotated[str, StringConstraints(strip_whitespace=True, pattern=r"^https?://\S+$")]
+Count = Annotated[int, Field(ge=0)]
+
+
+class Record(BaseModel):
+    """Common configuration: immutable, no unknown fields."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+
+# Sources
+
+
+class SourceType(StrEnum):
+    EMAIL_ALERT = "email_alert"
+    ATS_BOARD = "ats_board"
+    CAREER_PAGE = "career_page"
+    PORTAL = "portal"
+
+
+class SourceStatus(StrEnum):
+    ACTIVE = "active"
+    PAUSED = "paused"
+    REMOVED = "removed"
+    NOT_SUPPORTED = "not_supported"
+
+
+class Source(Record):
+    """An entry in the source register."""
+
+    source_id: Identifier
+    type: SourceType
+    address: Text
+    interval_days: Annotated[int, Field(ge=1)] = 1
+    status: SourceStatus
+    status_reason: Text | None = None
+    added_on: date
+    changed_on: date
+
+    @model_validator(mode="after")
+    def _check(self) -> Self:
+        if self.status is SourceStatus.NOT_SUPPORTED and self.status_reason is None:
+            raise ValueError("a source that is not supported needs a status_reason")
+        if self.changed_on < self.added_on:
+            raise ValueError("changed_on must not be before added_on")
+        return self
+
+
+# Rules
+
+
+class RuleStrength(StrEnum):
+    MUST_HAVE = "must_have"
+    NICE_TO_HAVE = "nice_to_have"
+
+
+class RuleTarget(StrEnum):
+    TITLE = "title"
+    TEXT = "text"
+    LOCATION = "location"
+
+
+class RuleMatch(StrEnum):
+    INCLUDE = "include"
+    EXCLUDE = "exclude"
+
+
+class RuleStatus(StrEnum):
+    PROPOSED = "proposed"
+    ACTIVE = "active"
+    RETIRED = "retired"
+
+
+class RuleOrigin(StrEnum):
+    TAKEN_OVER = "taken_over"
+    CHAT = "chat"
+
+
+class Rule(Record):
+    """A keyword rule of coarse qualification (ADR-0013).
+
+    Only rules with status ``active`` are applied; a rule becomes active only
+    after the candidate's approval (ADR-0008).
+    """
+
+    rule_id: Identifier
+    strength: RuleStrength
+    target: RuleTarget
+    match: RuleMatch
+    keywords: Annotated[tuple[Text, ...], Field(min_length=1)]
+    statement: Text
+    status: RuleStatus
+    origin: RuleOrigin
+    added_on: date
+    changed_on: date
+
+    @model_validator(mode="after")
+    def _check(self) -> Self:
+        if self.changed_on < self.added_on:
+            raise ValueError("changed_on must not be before added_on")
+        return self
+
+
+# Postings
+
+
+class CoarseOutcome(StrEnum):
+    PENDING = "pending"
+    PASSED = "passed"
+    FILTERED = "filtered"
+
+
+class Posting(Record):
+    """An entry in the posting inventory. Postings are never deleted (P9)."""
+
+    posting_key: Text
+    source_id: Identifier
+    title: Text
+    employer: Text
+    url: Url
+    location: Text | None = None
+    found_on: date
+    published_on: date | None = None
+    outcome: CoarseOutcome = CoarseOutcome.PENDING
+    rule_ids: tuple[Identifier, ...] = ()
+    reason: Text | None = None
+
+    @model_validator(mode="after")
+    def _check(self) -> Self:
+        if self.outcome is CoarseOutcome.FILTERED and (self.reason is None or not self.rule_ids):
+            raise ValueError("a filtered posting needs a reason and the rules that filtered it")
+        return self
+
+
+class ReviewItem(Record):
+    """A posting handed over to fine qualification."""
+
+    posting_key: Text
+    title: Text
+    employer: Text
+    url: Url
+    found_on: date
+    handed_over_on: date
+    rule_ids: tuple[Identifier, ...] = ()
+
+    @classmethod
+    def from_posting(cls, posting: Posting, handed_over_on: date) -> ReviewItem:
+        if posting.outcome is not CoarseOutcome.PASSED:
+            raise ValueError("only postings that passed coarse qualification are handed over")
+        return cls(
+            posting_key=posting.posting_key,
+            title=posting.title,
+            employer=posting.employer,
+            url=posting.url,
+            found_on=posting.found_on,
+            handed_over_on=handed_over_on,
+            rule_ids=posting.rule_ids,
+        )
+
+
+# Runs
+
+
+class RunTrigger(StrEnum):
+    SCHEDULED = "scheduled"
+    MANUAL = "manual"
+
+
+class RunStatus(StrEnum):
+    SUCCEEDED = "succeeded"
+    PARTIAL = "partial"
+    FAILED = "failed"
+
+
+class Run(Record):
+    """An entry in the run log. Technical information only (P8)."""
+
+    run_id: Identifier
+    trigger: RunTrigger
+    started_at: AwareDatetime
+    finished_at: AwareDatetime
+    status: RunStatus
+    sources_queried: Count = 0
+    postings_found: Count = 0
+    postings_new: Count = 0
+    postings_passed: Count = 0
+    postings_filtered: Count = 0
+    filtered_by_rule: dict[Identifier, Count] = Field(default_factory=dict)
+    errors: Count = 0
+    error_types: tuple[Identifier, ...] = ()
+    cost_eur: Annotated[Decimal, Field(ge=0, decimal_places=4)] = Decimal(0)
+
+    @model_validator(mode="after")
+    def _check(self) -> Self:
+        if self.finished_at < self.started_at:
+            raise ValueError("finished_at must not be before started_at")
+        if self.postings_new > self.postings_found:
+            raise ValueError("postings_new must not exceed postings_found")
+        if self.postings_passed + self.postings_filtered > self.postings_new:
+            raise ValueError("passed and filtered postings must not exceed new postings")
+        if sum(self.filtered_by_rule.values()) < self.postings_filtered:
+            raise ValueError("every filtered posting must be attributed to a rule")
+        return self

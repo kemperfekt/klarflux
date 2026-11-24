@@ -4,7 +4,9 @@ version = "0.1.0"
 description = "AI-assisted job search: retrieval, coarse qualification and transparent assessment, with every decision left to the candidate."
 readme = "README.md"
 requires-python = ">=3.12"
-dependencies = []
+dependencies = [
+    "pydantic>=2.9",
+]
 
 [dependency-groups]
 dev = [
