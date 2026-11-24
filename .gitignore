@@ -3,6 +3,7 @@
 .env.*
 *.local.*
 secrets/
+.denylist
 credentials*.json
 
 # Real personal data must never enter the repository

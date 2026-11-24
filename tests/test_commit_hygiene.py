@@ -26,6 +26,12 @@ def test_co_author_trailer_is_rejected() -> None:
     assert "co-author trailer" in violations(commit)
 
 
+def test_bot_co_author_is_allowed() -> None:
+    bot = "dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>"
+    message = f"chore: bump uv\n\nCo-authored-by: {bot}"
+    assert violations(make_commit(message)) == []
+
+
 def test_generated_with_footer_is_rejected() -> None:
     assert "generated-with footer" in violations(make_commit("docs: y\n\nGenerated with Tool"))
 

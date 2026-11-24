@@ -62,7 +62,17 @@ uv run mypy                  # type check
 uv run pytest                # test
 ```
 
-CI runs the same checks on every pull request, plus a secret and data scan (gitleaks). A pull request can only be merged when all checks are green.
+Install the local hooks once per clone; they run before every commit and mirror CI:
+
+```
+uv run pre-commit install    # ruff, gitleaks, personal data scan, commit hygiene
+```
+
+**Personal data denylist:** create a git-ignored file `.denylist` with one personal term per line (names, former employers, addresses). It is never committed. In CI, the same list is stored in the repository secret `KLARFLUX_DENYLIST`. Findings report file and line only.
+
+**Logging:** write log output only through `klarflux.logging.log_event`, which accepts technical values only. `print()` is banned.
+
+CI runs the same checks on every pull request, plus a secret scan (gitleaks), a personal data scan and a pull request title check. A pull request can only be merged when all checks are green.
 
 ## Commit identity and hygiene
 
