@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" viewBox="0 0 200 200" role="img" aria-labelledby="title">
+  <title id="title">Klarflux</title>
+  <rect x="4" y="4" width="192" height="192" rx="44" fill="#13263B"/>
+  <path d="M30 56 C 84 56, 92 100, 118 100" fill="none" stroke="#4A7B8A" stroke-width="7" stroke-linecap="round"/>
+  <path d="M30 78 C 84 78, 92 100, 118 100" fill="none" stroke="#4A7B8A" stroke-width="7" stroke-linecap="round"/>
+  <path d="M30 100 C 84 100, 92 100, 118 100" fill="none" stroke="#4A7B8A" stroke-width="7" stroke-linecap="round"/>
+  <path d="M30 122 C 84 122, 92 100, 118 100" fill="none" stroke="#4A7B8A" stroke-width="7" stroke-linecap="round"/>
+  <path d="M30 144 C 84 144, 92 100, 118 100" fill="none" stroke="#4A7B8A" stroke-width="7" stroke-linecap="round"/>
+  <path d="M118 100 L166 100" fill="none" stroke="#DB8A4A" stroke-width="12" stroke-linecap="round"/>
+  <circle cx="118" cy="100" r="13" fill="#13263B" stroke="#EEEDE9" stroke-width="6"/>
+</svg>
