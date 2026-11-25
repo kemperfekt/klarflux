@@ -89,6 +89,8 @@ Commits and pull requests contain no tool attribution (no co-author trailers, "g
 uv run python tools/check_commit_hygiene.py origin/main..HEAD
 ```
 
+Tools are named once, in the README. Some development environments append attribution footers to issue, pull request and comment texts on their own; the workflow *Strip tool attribution* removes them automatically. To clean all existing texts, run it manually (*Actions → Strip tool attribution → Run workflow*).
+
 ## Commit messages
 
 We use [Conventional Commits](https://www.conventionalcommits.org/):
