@@ -75,3 +75,15 @@ test("record contains only the allowed fields", () => {
     body: "<p>jobs</p>",
   });
 });
+
+test("Base64 variants are normalised to padded URL-safe Base64", () => {
+  const text = "Größe ✓ <a href=\"https://jobs.example.com/?a=1&b=2\">";
+  const standard = Buffer.from(text, "utf8").toString("base64");
+  const urlSafe = Buffer.from(text, "utf8").toString("base64url");
+  for (const variant of [standard, urlSafe, urlSafe.replace(/=+$/, ""), `${standard}\n`]) {
+    const normalised = logic.normalizeBase64(variant);
+    assert.equal(normalised.length % 4, 0);
+    assert.doesNotMatch(normalised, /[+/]/);
+    assert.equal(Buffer.from(normalised, "base64url").toString("utf8"), text);
+  }
+});

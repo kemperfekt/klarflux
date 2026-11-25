@@ -110,6 +110,14 @@ function deleteExpired(folderId, cutoff) {
   return deleted;
 }
 
+/**
+ * Decode a Gmail body. Depending on the service, the data arrives as a byte
+ * array or as Base64 text (URL-safe or standard, with or without padding).
+ */
 function decodeBase64Url(data) {
-  return Utilities.newBlob(Utilities.base64DecodeWebSafe(data)).getDataAsString("UTF-8");
+  if (Array.isArray(data)) {
+    return Utilities.newBlob(data).getDataAsString("UTF-8");
+  }
+  const bytes = Utilities.base64DecodeWebSafe(normalizeBase64(data));
+  return Utilities.newBlob(bytes).getDataAsString("UTF-8");
 }
