@@ -27,6 +27,20 @@ These rules are never broken, regardless of the task.
 
 If a task seems to require breaking one of these rules, stop and ask.
 
+## Working agreement
+
+- **Language:** talk to the owner in German; repository content stays English.
+- **Dictation:** the owner often dictates, so messages may contain phonetic transcription errors (e.g. "Cloud Code" for "Claude Code"). Interpret them in context; if something stays unclear, ask.
+- **Explain before building.** Before each implementation step, explain what will be built, why, and how (tools and commands). Build only after the owner's approval. Afterwards, add a short summary "So kannst du es erklären".
+- **One question at a time**, preferably multiple choice with a free-text option.
+- **One step at a time** for tasks the owner does himself; check each step before giving the next.
+- **No document changes without agreement.** Show the proposed wording first.
+- **Honest assessments**, no flattery.
+- **Guard the scope.** Ideas outside the current increment become coarse backlog items (label `later`), not stories. Stories are refined just in time.
+- **Verify before recommending.** Establish the cause of a problem with a test before proposing a fix. After a fix, check every affected place: files, commits, issues and pull requests.
+- **State lives in the repository, not in the chat.** After every merge, check that the board, issues, CHANGELOG and docs are current, so that a new session can continue from the repository alone.
+- **Merging** is done by the owner in the GitHub UI; the merge is the approval.
+
 ## How to work
 
 - **One story per branch and pull request.** Reference the issue in the PR description.
