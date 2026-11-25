@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Extraction of postings from LinkedIn job alerts in the alert buffer, merged by posting key, with a manually started *Extract alerts* workflow that logs counts only (#6).
 - Klarflux logo mark (`docs/assets/klarflux-mark.svg`) in the Kemperfekt colours, shown in the README.
 - README: how it works (architecture diagram), current state, privacy and safety by design, repository structure.
 - Alert export script (Apps Script), Workload Identity Federation access check and Google setup guide (ADR-0017).

@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 from klarflux.models import Posting, Rule, Source
 from klarflux.storage import InMemoryStorage
@@ -51,3 +51,16 @@ def storage() -> InMemoryStorage:
     store = InMemoryStorage(sources=sources(), rules=rules())
     store.append_postings(expected_postings())
     return store
+
+
+ALERTS = FIXTURES / "alerts"
+
+
+def alert_message(name: str) -> dict[str, Any]:
+    """One synthetic alert record, as the export script writes it to the buffer."""
+    return cast(dict[str, Any], json.loads((ALERTS / f"{name}.json").read_text(encoding="utf-8")))
+
+
+def alert_files() -> list[bytes]:
+    """All synthetic alert records as raw buffer files, sorted by name."""
+    return [path.read_bytes() for path in sorted(ALERTS.glob("*.json"))]

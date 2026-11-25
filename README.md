@@ -45,8 +45,9 @@ The mailbox never leaves Google: the daily run can read only the alert buffer, a
 | Sheet contract, data models, storage interface | Done |
 | Synthetic test candidate | Done |
 | Alert export and keyless Google access | Done |
-| Extract postings from alerts (#6) | Next |
-| New postings only (#8), review queue (#10), run log (#21), daily run (#20) | Planned |
+| Extract postings from LinkedIn alerts (#6) | Done |
+| New postings only (#8) | Next |
+| Review queue (#10), run log (#21), daily run (#20) | Planned |
 | Coarse qualification rules (#11) | Planned |
 
 The [board](https://github.com/users/kemperfekt/projects/6) shows the current work; the [story map](docs/story-map.md) shows the plan.

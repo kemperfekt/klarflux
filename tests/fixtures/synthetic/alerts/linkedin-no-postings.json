@@ -1,0 +1,8 @@
+{
+  "message_id": "m-0004",
+  "received_at": "2026-11-25T08:00:00.000Z",
+  "sender": "jobalerts-noreply@linkedin.com",
+  "subject": "Ihre Jobbenachrichtigung wurde erstellt",
+  "body_type": "text/html",
+  "body": "<p>Ihre Jobbenachrichtigung wurde erstellt.</p>"
+}
