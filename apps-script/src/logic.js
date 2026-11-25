@@ -53,6 +53,12 @@ function findBody(payload, decode) {
   return null;
 }
 
+/** Turn Base64 text of any common variant into padded URL-safe Base64. */
+function normalizeBase64(text) {
+  const safe = String(text).replace(/\s/g, "").replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  return safe + "=".repeat((4 - (safe.length % 4)) % 4);
+}
+
 /** Value of a header, case-insensitive, or null. */
 function header(payload, name) {
   const wanted = name.toLowerCase();
@@ -82,6 +88,7 @@ if (typeof module !== "undefined") {
     selectNew,
     pruneExported,
     findBody,
+    normalizeBase64,
     header,
     buildRecord,
   };
