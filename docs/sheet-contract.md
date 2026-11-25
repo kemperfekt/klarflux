@@ -29,6 +29,15 @@ Every tab has exactly one writer.
 
 New columns are added by the story that needs them, together with the model change and an update of this document.
 
+## Protection and validation
+
+- **Structure:** Klarflux creates missing tabs and header rows. It never changes an existing tab; a header that differs from this contract stops the run.
+- **Write protection:** the tabs Klarflux writes (`postings`, `review_queue`, `runs`) are protected with a warning on manual edits. Nobody is locked out, but accidental edits are noticed.
+- **Plain text only:** values are written as plain text (`RAW`); Google Sheets never interprets them as formulas. This prevents formula injection through posting titles or employer names, which come from third parties.
+- **Clean input:** control and invisible format characters are removed, whitespace is collapsed, and text fields are limited to 500 characters.
+- **Validated reads:** every row read from the sheet is validated by its model. Invalid rows are counted and skipped, never used in part.
+- **Recovery:** the sheet's version history restores earlier states; postings, review queue and run log are append-only.
+
 ## Columns
 
 ### `sources`

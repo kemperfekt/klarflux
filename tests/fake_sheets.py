@@ -1,0 +1,32 @@
+"""In-memory stand-in for the Google Sheets API, for tests without network."""
+
+from __future__ import annotations
+
+
+class FakeSheetsApi:
+    def __init__(self) -> None:
+        self.data: dict[str, list[list[str]]] = {}
+        self.ids: dict[str, int] = {}
+        self.protected: dict[int, str] = {}
+        self.appends = 0
+
+    def tabs(self) -> dict[str, int]:
+        return dict(self.ids)
+
+    def add_tab(self, title: str) -> int:
+        self.ids[title] = len(self.ids) + 1
+        self.data[title] = []
+        return self.ids[title]
+
+    def read(self, tab: str) -> list[list[str]]:
+        return [list(row) for row in self.data.get(tab, [])]
+
+    def append(self, tab: str, rows: list[list[str]]) -> None:
+        self.appends += 1
+        self.data.setdefault(tab, []).extend(list(row) for row in rows)
+
+    def protected_tabs(self) -> set[int]:
+        return set(self.protected)
+
+    def protect(self, sheet_id: int, description: str) -> None:
+        self.protected[sheet_id] = description

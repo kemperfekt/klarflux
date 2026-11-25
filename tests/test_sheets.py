@@ -1,0 +1,147 @@
+from datetime import UTC, datetime
+from decimal import Decimal
+from typing import Any
+from unittest.mock import MagicMock
+
+import pytest
+
+from klarflux.models import ReviewItem
+from klarflux.sheets import (
+    SYSTEM_TABS,
+    TABS,
+    GoogleSheetsApi,
+    SheetContractError,
+    SheetsStorage,
+    columns,
+    from_row,
+    to_row,
+)
+from klarflux.storage import StorageError
+from tests import synthetic
+from tests.factories import DAY, posting, rule, run, source
+from tests.fake_sheets import FakeSheetsApi
+
+
+def storage() -> tuple[SheetsStorage, FakeSheetsApi]:
+    api = FakeSheetsApi()
+    store = SheetsStorage(api)
+    store.ensure_structure()
+    return store, api
+
+
+def test_structure_is_created_with_contract_headers() -> None:
+    _, api = storage()
+    assert set(api.data) == set(TABS)
+    for title, model in TABS.items():
+        assert api.data[title] == [columns(model)]
+
+
+def test_system_tabs_are_protected_with_warning() -> None:
+    _, api = storage()
+    assert {api.ids[t] for t in SYSTEM_TABS} == set(api.protected)
+
+
+def test_structure_is_idempotent() -> None:
+    store, api = storage()
+    appends = api.appends
+    store.ensure_structure()
+    assert api.appends == appends
+    assert len(api.protected) == len(SYSTEM_TABS)
+
+
+def test_existing_tabs_are_never_changed() -> None:
+    api = FakeSheetsApi()
+    api.add_tab("postings")
+    api.data["postings"] = [["posting_key", "title"]]
+    with pytest.raises(SheetContractError):
+        SheetsStorage(api).ensure_structure()
+    assert api.data["postings"] == [["posting_key", "title"]]
+
+
+@pytest.mark.parametrize(
+    "record",
+    [
+        source(status="not_supported", status_reason="No connector yet"),
+        rule(keywords=("Internship", "Praktikum")),
+        posting(outcome="filtered", rule_ids=("no-internship",), reason="Internship"),
+        ReviewItem.from_posting(posting(outcome="passed", rule_ids=("remote",)), DAY),
+        run(
+            postings_found=2,
+            postings_new=2,
+            postings_filtered=1,
+            postings_passed=1,
+            filtered_by_rule={"no-internship": 1},
+            cost_eur=Decimal("0.0125"),
+            started_at=datetime(2026, 11, 24, 6, tzinfo=UTC),
+        ),
+    ],
+)
+def test_records_round_trip_through_rows(record: Any) -> None:
+    model = type(record)
+    assert from_row(model, columns(model), to_row(record)) == record
+
+
+def test_cells_follow_the_contract_format() -> None:
+    row = dict(zip(columns(type(rule())), to_row(rule(keywords=("A", "B"))), strict=True))
+    assert row["keywords"] == "A; B"
+    assert row["added_on"] == "2026-11-24"
+    assert row["strength"] == "must_have"
+
+
+def test_known_keys_and_append() -> None:
+    store, api = storage()
+    store.append_postings([posting()])
+    assert store.known_posting_keys() == {posting().posting_key}
+    with pytest.raises(StorageError):
+        store.append_postings([posting()])
+    assert len(api.data["postings"]) == 2
+
+
+def test_invalid_rows_are_counted_and_skipped() -> None:
+    store, api = storage()
+    api.append("sources", [to_row(source())])
+    api.append("sources", [["broken", "no_such_type"]])
+    api.append("rules", [to_row(rule()), to_row(rule(rule_id="draft", status="proposed"))])
+    assert [s.source_id for s in store.active_sources()] == ["example-alert"]
+    assert [r.rule_id for r in store.active_rules()] == ["no-internship"]
+    assert store.invalid_rows == 1
+
+
+def test_hand_over_appends_review_items() -> None:
+    store, api = storage()
+    passed = posting(outcome="passed")
+    store.append_postings([passed])
+    store.hand_over([ReviewItem.from_posting(passed, DAY)])
+    assert len(api.data["review_queue"]) == 2
+    with pytest.raises(StorageError):
+        store.hand_over([ReviewItem.from_posting(passed, DAY)])
+
+
+def test_run_is_appended() -> None:
+    store, api = storage()
+    store.append_run(run())
+    assert api.data["runs"][1][0] == "run-2026-11-24-0600"
+
+
+def test_fixture_postings_fit_the_sheet() -> None:
+    store, _ = storage()
+    store.append_postings(synthetic.expected_postings())
+    assert len(store.known_posting_keys()) == 10
+
+
+def test_google_api_writes_plain_text_only() -> None:
+    service = MagicMock()
+    api = GoogleSheetsApi("sheet-id", service=service)
+    api.append("postings", [['=IMAGE("https://attacker.example")']])
+    kwargs = service.spreadsheets().values().append.call_args.kwargs
+    assert kwargs["valueInputOption"] == "RAW"
+    assert kwargs["insertDataOption"] == "INSERT_ROWS"
+
+
+def test_google_api_protects_with_warning_only() -> None:
+    service = MagicMock()
+    GoogleSheetsApi("sheet-id", service=service).protect(7, "note")
+    body = service.spreadsheets().batchUpdate.call_args.kwargs["body"]
+    protected = body["requests"][0]["addProtectedRange"]["protectedRange"]
+    assert protected["warningOnly"] is True
+    assert protected["range"] == {"sheetId": 7}
