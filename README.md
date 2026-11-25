@@ -2,13 +2,70 @@
 
 An AI-assisted job search system that analyses job postings against a structured experience inventory, explains its assessment, and learns from the candidate's feedback — while every decision stays with the human.
 
-> **Status:** Inception. Vision, principles, architecture decisions and the CI baseline are in place; first increment in progress.
+> **Status:** First increment in progress. Job alerts are exported securely and readable by the daily run; extracting postings from alerts comes next.
 
 ## Why
 
 Searching for the right job is mostly manual, repetitive and opaque: many sources, many postings, and for each one the same questions — *Does this fit? What evidence do I have? Where are the gaps?* Existing chat-based automations help, but their behaviour is hard to verify and they run into usage limits.
 
 Klarflux aims to make this process **transparent, verifiable and cost-efficient**, with AI used where it adds real value: analysis, assessment and suggestions.
+
+## How it works
+
+Job postings go through three stages: **retrieval** finds new postings, **coarse qualification** filters them with transparent keyword rules, and **fine qualification** assesses the remaining ones in dialogue with the candidate (ADR-0013). The first increment covers retrieval and coarse qualification; fine qualification stays with the predecessor solution for now.
+
+```mermaid
+flowchart LR
+  subgraph google["Candidate's Google Workspace"]
+    gmail["Gmail label<br/>job alerts, read-only"]
+    script["Apps Script<br/>hourly export"]
+    buffer["Alert buffer in Drive<br/>deleted after 3 days"]
+    sheet["Klarflux sheet<br/>sources, rules, postings,<br/>review queue, run log"]
+  end
+  subgraph github["GitHub Actions"]
+    run["Daily run, Python<br/>extract, deduplicate,<br/>coarse qualification"]
+  end
+  chat["Candidate and Claude<br/>in the chat"]
+  fine["Fine qualification<br/>predecessor solution"]
+  gmail --> script --> buffer
+  buffer -- "read via Workload Identity Federation" --> run
+  run --> sheet
+  chat -- "sources and rules, after approval" --> sheet
+  sheet -- "review queue" --> fine
+```
+
+The mailbox never leaves Google: the daily run can read only the alert buffer, authenticates without a stored key, and writes its results to the sheet (ADR-0017).
+
+## Current state
+
+| Part | State |
+| --- | --- |
+| Sheet contract, data models, storage interface | Done |
+| Synthetic test candidate | Done |
+| Alert export and keyless Google access | Done |
+| Extract postings from alerts (#6) | Next |
+| New postings only (#8), review queue (#10), run log (#21), daily run (#20) | Planned |
+| Coarse qualification rules (#11) | Planned |
+
+The [board](https://github.com/users/kemperfekt/projects) shows the current work; the [story map](docs/story-map.md) shows the plan.
+
+## Privacy and safety by design
+
+- **No personal data in the repository:** tests use a fictional candidate; a denylist scan and gitleaks block every change that contains personal terms or secrets (ADR-0011).
+- **Content-free logs:** workflow logs contain counts and status only (P8).
+- **Least privilege:** the export script can only read mail and touch files it created; GitHub sees only the alert buffer and holds no Google key (ADR-0017).
+- **The human decides:** Klarflux sends nothing and changes rules only after approval (ADR-0008).
+
+## Repository structure
+
+```
+src/klarflux/   Python package: models, storage interface, logging
+apps-script/    Alert export script (Google Apps Script) and its tests
+tests/          Tests and synthetic fixtures
+tools/          CI guardrails: commit hygiene, personal data scan, PR titles
+docs/           Vision, principles, ADRs, glossary, contracts, setup guide
+.github/        CI workflows, Dependabot, issue and PR templates
+```
 
 ## Documentation
 
