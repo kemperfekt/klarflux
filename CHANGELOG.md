@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Synthetic test candidate with fixtures for sources, rules, findings and the expected posting inventory.
 - Working agreement in CLAUDE.md describing how the owner and Claude collaborate.
 - Workflow *Strip tool attribution* that removes attribution footers from issue, pull request and comment texts; README names the development tools once.
 - Sheet contract for the Klarflux sheet (tabs, columns, owners), Pydantic data models for sources, rules, postings, review queue and run log, and a storage interface with an in-memory implementation.

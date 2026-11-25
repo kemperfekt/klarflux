@@ -19,6 +19,7 @@ Klarflux aims to make this process **transparent, verifiable and cost-efficient*
 | [Architecture Decision Records](docs/adr/README.md) | Why the system is built the way it is |
 | [Glossary](docs/glossary.md) | Domain terms used throughout the project |
 | [Sheet contract](docs/sheet-contract.md) | Tabs, columns and owners of the Klarflux sheet |
+| [Synthetic test candidate](docs/synthetic-candidate.md) | Fictional candidate and fixtures used by tests and examples |
 | [Contributing](CONTRIBUTING.md) | Workflow, Definition of Ready, Definition of Done |
 
 ## Development

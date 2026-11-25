@@ -1,0 +1,126 @@
+[
+  {
+    "posting_key": "https://jobs.example.com/beispiel-analytics/p01",
+    "source_id": "beispiel-analytics-careers",
+    "title": "Senior Product Manager",
+    "employer": "Beispiel Analytics GmbH",
+    "url": "https://jobs.example.com/beispiel-analytics/p01",
+    "found_on": "2026-11-24",
+    "location": "Musterstadt",
+    "outcome": "passed",
+    "rule_ids": [
+      "remote-or-hybrid"
+    ]
+  },
+  {
+    "posting_key": "https://jobs.example.com/muster-software/p02",
+    "source_id": "mara-alerts",
+    "title": "Product Owner Platform",
+    "employer": "Muster Software AG",
+    "url": "https://jobs.example.com/muster-software/p02",
+    "found_on": "2026-11-24",
+    "outcome": "passed",
+    "rule_ids": [
+      "remote-or-hybrid"
+    ]
+  },
+  {
+    "posting_key": "https://jobs.example.com/beispiel-logistik/p03",
+    "source_id": "mara-alerts",
+    "title": "Product Manager Internship",
+    "employer": "Beispiel Logistik GmbH",
+    "url": "https://jobs.example.com/beispiel-logistik/p03",
+    "found_on": "2026-11-24",
+    "location": "Musterstadt",
+    "outcome": "filtered",
+    "rule_ids": [
+      "no-internship"
+    ],
+    "reason": "Internship or working-student position"
+  },
+  {
+    "posting_key": "https://jobs.example.com/musterbank/p04",
+    "source_id": "mara-alerts",
+    "title": "Backend Developer",
+    "employer": "Musterbank AG",
+    "url": "https://jobs.example.com/musterbank/p04",
+    "found_on": "2026-11-24",
+    "location": "Musterstadt",
+    "outcome": "filtered",
+    "rule_ids": [
+      "product-role"
+    ],
+    "reason": "Not a product management role"
+  },
+  {
+    "posting_key": "https://jobs.example.com/musterbank/p05",
+    "source_id": "mara-alerts",
+    "title": "Product Manager Payments",
+    "employer": "Musterbank AG",
+    "url": "https://jobs.example.com/musterbank/p05",
+    "found_on": "2026-11-24",
+    "location": "Musterstadt",
+    "outcome": "passed"
+  },
+  {
+    "posting_key": "https://jobs.example.com/muster-robotics/p06",
+    "source_id": "mara-alerts",
+    "title": "Product Manager Automation",
+    "employer": "Muster Robotics GmbH",
+    "url": "https://jobs.example.com/muster-robotics/p06",
+    "found_on": "2026-11-24",
+    "location": "Fernstadt",
+    "outcome": "filtered",
+    "rule_ids": [
+      "not-fernstadt"
+    ],
+    "reason": "Located in Fernstadt"
+  },
+  {
+    "posting_key": "https://jobs.example.com/beispiel-health/p07",
+    "source_id": "mara-alerts",
+    "title": "Product Owner Patient Portal",
+    "employer": "Beispiel Health GmbH",
+    "url": "https://jobs.example.com/beispiel-health/p07",
+    "found_on": "2026-11-24",
+    "location": "Musterstadt",
+    "outcome": "passed"
+  },
+  {
+    "posting_key": "https://jobs.example.com/muster-media/p08",
+    "source_id": "mara-alerts",
+    "title": "Product Manager Data",
+    "employer": "Muster Media GmbH",
+    "url": "https://jobs.example.com/muster-media/p08",
+    "found_on": "2026-11-24",
+    "location": "Musterstadt",
+    "outcome": "passed",
+    "rule_ids": [
+      "remote-or-hybrid"
+    ]
+  },
+  {
+    "posting_key": "https://jobs.example.com/beispiel-energie/p09",
+    "source_id": "mara-alerts",
+    "title": "Werkstudent Product Manager",
+    "employer": "Beispiel Energie GmbH",
+    "url": "https://jobs.example.com/beispiel-energie/p09",
+    "found_on": "2026-11-24",
+    "location": "Musterstadt",
+    "outcome": "filtered",
+    "rule_ids": [
+      "no-internship"
+    ],
+    "reason": "Internship or working-student position"
+  },
+  {
+    "posting_key": "https://jobs.example.com/beispiel-energie/p10",
+    "source_id": "mara-alerts",
+    "title": "Head of Product",
+    "employer": "Beispiel Energie GmbH",
+    "url": "https://jobs.example.com/beispiel-energie/p10",
+    "found_on": "2026-11-24",
+    "location": "Musterstadt",
+    "outcome": "passed"
+  }
+]

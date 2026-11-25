@@ -101,6 +101,7 @@ Conditions are described on two sides: what a posting offers, and what the candi
 | **Run log** | Laufprotokoll | The record of a run in the candidate's sheet: input, results, rules applied, errors, cost. |
 | **Change log** | Änderungsprotokoll | The record of every write to the experience inventory. |
 | **Budget cap** | Budgetdeckel | The maximum AI spend per month; the system stops and notifies when reached. |
+| **Synthetic test candidate** | Synthetischer Testkandidat | The fictional candidate whose sources, rules and postings are the only data used in tests and examples ([synthetic-candidate.md](synthetic-candidate.md), ADR-0011). |
 | **Evaluation set** | Evaluierungsset | Synthetic postings with expected results, used to verify assessment quality after prompt changes. |
 
 ## Delivery
