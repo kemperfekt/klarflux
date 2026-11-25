@@ -1,0 +1,37 @@
+[
+  {
+    "source_id": "mara-alerts",
+    "type": "email_alert",
+    "address": "klarflux/alerts",
+    "status": "active",
+    "added_on": "2026-11-02",
+    "changed_on": "2026-11-02"
+  },
+  {
+    "source_id": "muster-media-board",
+    "type": "ats_board",
+    "address": "https://boards.example.com/muster-media",
+    "status": "active",
+    "added_on": "2026-11-02",
+    "changed_on": "2026-11-02"
+  },
+  {
+    "source_id": "beispiel-analytics-careers",
+    "type": "career_page",
+    "address": "https://careers.beispiel-analytics.example/jobs",
+    "interval_days": 7,
+    "status": "active",
+    "added_on": "2026-11-03",
+    "changed_on": "2026-11-03"
+  },
+  {
+    "source_id": "example-portal",
+    "type": "portal",
+    "address": "https://portal.example.com/search?q=product+manager",
+    "status": "not_supported",
+    "status_reason": "No connector for this portal yet",
+    "added_on": "2026-11-03",
+    "changed_on": "2026-11-04"
+  }
+]
+

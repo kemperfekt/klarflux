@@ -1,0 +1,63 @@
+[
+  {
+    "rule_id": "product-role",
+    "strength": "must_have",
+    "target": "title",
+    "match": "include",
+    "keywords": ["Product Manager", "Product Owner", "Head of Product"],
+    "statement": "The role is in product management",
+    "status": "active",
+    "origin": "chat",
+    "added_on": "2026-11-02",
+    "changed_on": "2026-11-02"
+  },
+  {
+    "rule_id": "no-internship",
+    "strength": "must_have",
+    "target": "title",
+    "match": "exclude",
+    "keywords": ["Internship", "Praktikum", "Werkstudent"],
+    "statement": "No internships or working-student positions",
+    "status": "active",
+    "origin": "chat",
+    "added_on": "2026-11-02",
+    "changed_on": "2026-11-02"
+  },
+  {
+    "rule_id": "not-fernstadt",
+    "strength": "must_have",
+    "target": "location",
+    "match": "exclude",
+    "keywords": ["Fernstadt"],
+    "statement": "No positions in Fernstadt",
+    "status": "active",
+    "origin": "chat",
+    "added_on": "2026-11-02",
+    "changed_on": "2026-11-02"
+  },
+  {
+    "rule_id": "remote-or-hybrid",
+    "strength": "nice_to_have",
+    "target": "text",
+    "match": "include",
+    "keywords": ["remote", "hybrid"],
+    "statement": "Remote or hybrid work is preferred",
+    "status": "active",
+    "origin": "chat",
+    "added_on": "2026-11-02",
+    "changed_on": "2026-11-02"
+  },
+  {
+    "rule_id": "fintech",
+    "strength": "nice_to_have",
+    "target": "text",
+    "match": "include",
+    "keywords": ["fintech"],
+    "statement": "Fintech experience could be an advantage",
+    "status": "proposed",
+    "origin": "chat",
+    "added_on": "2026-11-05",
+    "changed_on": "2026-11-05"
+  }
+]
+
