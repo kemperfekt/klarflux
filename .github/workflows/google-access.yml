@@ -30,6 +30,7 @@ jobs:
           TOKEN: ${{ steps.auth.outputs.access_token }}
           FOLDER_ID: ${{ secrets.KLARFLUX_BUFFER_FOLDER_ID }}
         run: |
+          set -euo pipefail
           count=$(curl -sS --fail -G "https://www.googleapis.com/drive/v3/files" \
             -H "Authorization: Bearer ${TOKEN}" \
             --data-urlencode "q='${FOLDER_ID}' in parents and trashed=false" \
