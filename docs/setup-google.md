@@ -7,6 +7,11 @@ Result:
 - An Apps Script in the candidate's Google account copies new alert messages into the *alert buffer* folder every hour and deletes buffer files after three days.
 - A service account without keys can see only the alert buffer; GitHub Actions of this repository may act as it via Workload Identity Federation.
 
+Before you start:
+
+- **Use one Google account throughout:** the account whose Gmail receives the job alerts. Check the account shown in the top right of every console (Google Cloud, Apps Script, Drive) before you create anything; the script reads the mailbox of the account it is created in.
+- **On a phone or tablet,** paste into the Apps Script editor with a long tap → *Paste*.
+
 ## 1. Create a Google Cloud project
 
 1. Open the [Google Cloud console](https://console.cloud.google.com/) and create a project named `klarflux`.
@@ -65,8 +70,8 @@ Alternatively, the script can be deployed from a computer with [`clasp`](https:/
 ## 7. Share the alert buffer with the service account
 
 1. In Google Drive, open the folder *Klarflux alert buffer* → *Share*.
-2. Add the service account's e-mail address as **Viewer**; do not notify.
-3. Note the **folder ID**: the last part of the folder's URL.
+2. Add the service account's e-mail address as **Viewer**; do not notify. Drive does not suggest service accounts: type the full address and confirm it with the Enter key.
+3. Note the **folder ID**: the part of the folder's URL between `/folders/` and any `?`, without spaces.
 
 ## 8. Store the identifiers as GitHub secrets
 
@@ -80,7 +85,11 @@ In the repository: *Settings → Secrets and variables → Actions → New repos
 
 ## 9. Check access
 
-*Actions → Google access check → Run workflow*. The log shows `google.access buffer_files=N`; N equals the number of files in the alert buffer.
+*Actions → Google access check → Run workflow*. The log shows `google.access buffer_files=N`; N equals the number of files in the alert buffer. If the job fails with HTTP 404, the folder ID secret does not match the folder or the folder is not shared with the service account.
+
+## What the script can and cannot do
+
+The script's permissions are limited by its scopes, not only by its code: `gmail.readonly` allows reading mail but not deleting, moving, labelling or marking it as read; `drive.file` allows access only to files the script created itself. Alert messages therefore stay unchanged in the mailbox; only the copies in the alert buffer are deleted after three days.
 
 ## Updating the script
 
