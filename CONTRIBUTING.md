@@ -60,6 +60,7 @@ uv run ruff check            # lint
 uv run ruff format           # format
 uv run mypy                  # type check
 uv run pytest                # test
+node --test 'apps-script/test/*.test.js'   # test the Apps Script (Node 22)
 ```
 
 Install the local hooks once per clone; they run before every commit and mirror CI:

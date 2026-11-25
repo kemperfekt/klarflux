@@ -22,3 +22,4 @@ New records: copy [`template.md`](template.md), use the next free number, and su
 | [0014](0014-employer-litmus-test.md) | Employer litmus test in coarse qualification | Accepted |
 | [0015](0015-technology-choice.md) | Technology choice | Accepted |
 | [0016](0016-data-protection-assessment-for-personal-use.md) | Data protection assessment for personal use | Accepted |
+| [0017](0017-access-to-job-alerts-and-google-storage.md) | Access to job alerts and Google storage | Accepted |

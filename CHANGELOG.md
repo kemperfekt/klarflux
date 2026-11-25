@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Alert export script (Apps Script), Workload Identity Federation access check and Google setup guide (ADR-0017).
 - ADR-0016: data protection assessment for personal use; no third-party contact data is stored.
 - Synthetic test candidate with fixtures for sources, rules, findings and the expected posting inventory.
 - Working agreement in CLAUDE.md describing how the owner and Claude collaborate.
