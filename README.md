@@ -1,3 +1,5 @@
+<img src="docs/assets/klarflux-mark.svg" alt="Klarflux logo" width="88">
+
 # Klarflux
 
 An AI-assisted job search system that analyses job postings against a structured experience inventory, explains its assessment, and learns from the candidate's feedback — while every decision stays with the human.
