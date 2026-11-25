@@ -1,0 +1,253 @@
+"""Google Sheets implementation of the storage interface (ADR-0002, sheet contract).
+
+The sheet follows docs/sheet-contract.md: one tab per model, row 1 holds the
+column names, one record per row. Klarflux creates missing tabs and headers,
+never changes existing ones, writes values as plain text and only appends.
+Rows read from the sheet are validated by the models; invalid rows are
+counted and skipped.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from datetime import date, datetime
+from decimal import Decimal
+from enum import Enum
+from typing import Any, Protocol
+
+from pydantic import BaseModel, ValidationError
+
+from klarflux.models import (
+    CoarseOutcome,
+    Posting,
+    ReviewItem,
+    Rule,
+    RuleStatus,
+    Run,
+    Source,
+    SourceStatus,
+)
+from klarflux.storage import StorageError
+
+SPREADSHEETS = "https://www.googleapis.com/auth/spreadsheets"
+LIST_SEPARATOR = "; "
+
+TABS: dict[str, type[BaseModel]] = {
+    "sources": Source,
+    "rules": Rule,
+    "postings": Posting,
+    "review_queue": ReviewItem,
+    "runs": Run,
+}
+SYSTEM_TABS = ("postings", "review_queue", "runs")
+PROTECTION_NOTE = "Written by Klarflux. Edit only if you know why (sheet contract)."
+
+
+class SheetContractError(StorageError):
+    """The sheet does not match the sheet contract."""
+
+
+class SheetsApi(Protocol):
+    """The few Sheets operations Klarflux needs."""
+
+    def tabs(self) -> dict[str, int]:
+        """Tab title -> sheet id."""
+        ...
+
+    def add_tab(self, title: str) -> int: ...
+
+    def read(self, tab: str) -> list[list[str]]:
+        """All rows of a tab, including the header, as text."""
+        ...
+
+    def append(self, tab: str, rows: list[list[str]]) -> None:
+        """Append rows as plain text."""
+        ...
+
+    def protected_tabs(self) -> set[int]: ...
+
+    def protect(self, sheet_id: int, description: str) -> None:
+        """Protect a whole tab with a warning on manual edits."""
+        ...
+
+
+def columns(model: type[BaseModel]) -> list[str]:
+    return list(model.model_fields)
+
+
+def to_cell(value: Any) -> str:
+    """Serialise one value as the sheet contract prescribes."""
+    if value is None:
+        return ""
+    if isinstance(value, Enum):
+        return str(value.value)
+    if isinstance(value, datetime | date):
+        return value.isoformat()
+    if isinstance(value, Decimal):
+        return format(value, "f")
+    if isinstance(value, tuple | list):
+        return LIST_SEPARATOR.join(to_cell(v) for v in value)
+    if isinstance(value, dict):
+        return LIST_SEPARATOR.join(f"{k}={v}" for k, v in value.items())
+    return str(value)
+
+
+def to_row(record: BaseModel) -> list[str]:
+    return [to_cell(getattr(record, name)) for name in columns(type(record))]
+
+
+def from_row[M: BaseModel](model: type[M], header: list[str], row: list[str]) -> M:
+    """Build a model from a row; empty cells mean "not set"."""
+    data: dict[str, Any] = {}
+    for name, cell in zip(header, row, strict=False):
+        if cell == "":
+            continue
+        annotation = str(model.model_fields[name].annotation)
+        if "dict[" in annotation:
+            pairs = (item.partition("=") for item in cell.split(LIST_SEPARATOR))
+            data[name] = {k.strip(): v.strip() for k, _, v in pairs}
+        elif "tuple[" in annotation:
+            data[name] = [item.strip() for item in cell.split(LIST_SEPARATOR) if item.strip()]
+        else:
+            data[name] = cell
+    return model.model_validate(data)
+
+
+class SheetsStorage:
+    """Storage in the Klarflux sheet."""
+
+    def __init__(self, api: SheetsApi) -> None:
+        self.api = api
+        self.invalid_rows = 0
+
+    def ensure_structure(self) -> None:
+        """Create missing tabs and headers, check existing headers, protect system tabs."""
+        tabs = self.api.tabs()
+        for title, model in TABS.items():
+            if title not in tabs:
+                tabs[title] = self.api.add_tab(title)
+            rows = self.api.read(title)
+            if not rows:
+                self.api.append(title, [columns(model)])
+            elif rows[0] != columns(model):
+                raise SheetContractError(f"header of tab '{title}' differs from the contract")
+        protected = self.api.protected_tabs()
+        for title in SYSTEM_TABS:
+            if tabs[title] not in protected:
+                self.api.protect(tabs[title], PROTECTION_NOTE)
+
+    def _records[M: BaseModel](self, tab: str, model: type[M]) -> list[M]:
+        rows = self.api.read(tab)
+        if not rows:
+            return []
+        header, records = rows[0], []
+        for row in rows[1:]:
+            if not any(row):
+                continue
+            try:
+                records.append(from_row(model, header, row))
+            except (ValidationError, KeyError, ValueError):
+                self.invalid_rows += 1
+        return records
+
+    def active_sources(self) -> list[Source]:
+        return [s for s in self._records("sources", Source) if s.status is SourceStatus.ACTIVE]
+
+    def active_rules(self) -> list[Rule]:
+        return [r for r in self._records("rules", Rule) if r.status is RuleStatus.ACTIVE]
+
+    def known_posting_keys(self) -> set[str]:
+        rows = self.api.read("postings")
+        if not rows:
+            return set()
+        index = rows[0].index("posting_key")
+        return {row[index] for row in rows[1:] if len(row) > index and row[index]}
+
+    def append_postings(self, postings: Sequence[Posting]) -> None:
+        keys = [p.posting_key for p in postings]
+        if len(set(keys)) != len(keys):
+            raise StorageError("duplicate posting keys in one write")
+        if self.known_posting_keys().intersection(keys):
+            raise StorageError("posting key already stored")
+        if postings:
+            self.api.append("postings", [to_row(p) for p in postings])
+
+    def hand_over(self, items: Sequence[ReviewItem]) -> None:
+        passed = {
+            p.posting_key
+            for p in self._records("postings", Posting)
+            if p.outcome is CoarseOutcome.PASSED
+        }
+        queued = {i.posting_key for i in self._records("review_queue", ReviewItem)}
+        for item in items:
+            if item.posting_key not in passed:
+                raise StorageError("only stored postings that passed can be handed over")
+            if item.posting_key in queued:
+                raise StorageError("posting already in the review queue")
+            queued.add(item.posting_key)
+        if items:
+            self.api.append("review_queue", [to_row(i) for i in items])
+
+    def append_run(self, run: Run) -> None:
+        self.api.append("runs", [to_row(run)])
+
+
+class GoogleSheetsApi:
+    """SheetsApi backed by the Google Sheets API (Application Default Credentials)."""
+
+    def __init__(self, spreadsheet_id: str, service: Any = None) -> None:
+        if service is None:
+            import google.auth
+            from googleapiclient.discovery import build
+
+            credentials, _ = google.auth.default(scopes=[SPREADSHEETS])
+            service = build("sheets", "v4", credentials=credentials, cache_discovery=False)
+        self._sheets = service.spreadsheets()
+        self._id = spreadsheet_id
+
+    def _meta(self) -> dict[str, Any]:
+        fields = "sheets(properties(sheetId,title),protectedRanges(range(sheetId)))"
+        result: dict[str, Any] = self._sheets.get(spreadsheetId=self._id, fields=fields).execute()
+        return result
+
+    def tabs(self) -> dict[str, int]:
+        return {
+            s["properties"]["title"]: s["properties"]["sheetId"]
+            for s in self._meta().get("sheets", [])
+        }
+
+    def add_tab(self, title: str) -> int:
+        request = {"requests": [{"addSheet": {"properties": {"title": title}}}]}
+        reply = self._sheets.batchUpdate(spreadsheetId=self._id, body=request).execute()
+        sheet_id: int = reply["replies"][0]["addSheet"]["properties"]["sheetId"]
+        return sheet_id
+
+    def read(self, tab: str) -> list[list[str]]:
+        reply = self._sheets.values().get(spreadsheetId=self._id, range=f"'{tab}'").execute()
+        return [[str(cell) for cell in row] for row in reply.get("values", [])]
+
+    def append(self, tab: str, rows: list[list[str]]) -> None:
+        self._sheets.values().append(
+            spreadsheetId=self._id,
+            range=f"'{tab}'!A1",
+            valueInputOption="RAW",
+            insertDataOption="INSERT_ROWS",
+            body={"values": rows},
+        ).execute()
+
+    def protected_tabs(self) -> set[int]:
+        return {
+            pr["range"]["sheetId"]
+            for s in self._meta().get("sheets", [])
+            for pr in s.get("protectedRanges", [])
+            if "sheetId" in pr.get("range", {})
+        }
+
+    def protect(self, sheet_id: int, description: str) -> None:
+        protected = {
+            "range": {"sheetId": sheet_id},
+            "description": description,
+            "warningOnly": True,
+        }
+        request = {"requests": [{"addProtectedRange": {"protectedRange": protected}}]}
+        self._sheets.batchUpdate(spreadsheetId=self._id, body=request).execute()

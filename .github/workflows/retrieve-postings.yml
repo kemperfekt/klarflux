@@ -1,8 +1,8 @@
-name: Extract alerts
+name: Retrieve postings
 
 # Reads the alert buffer as the service account (Workload Identity Federation,
-# ADR-0017), extracts postings from job alerts and logs counts only (P8).
-# Nothing is written yet (#6).
+# ADR-0017), extracts postings from job alerts, skips known postings and
+# appends new ones to the Klarflux sheet (#8). Logs counts only (P8).
 
 on:
   workflow_dispatch:
@@ -13,7 +13,7 @@ permissions:
 
 jobs:
   extract:
-    name: Extract alerts
+    name: Retrieve postings
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -32,7 +32,8 @@ jobs:
       - name: Install dependencies from lock file
         run: uv sync --locked --no-dev
 
-      - name: Extract postings from the alert buffer
+      - name: Retrieve postings
         env:
           KLARFLUX_BUFFER_FOLDER_ID: ${{ secrets.KLARFLUX_BUFFER_FOLDER_ID }}
-        run: uv run --no-dev python -m klarflux.extract_alerts
+          KLARFLUX_SHEET_ID: ${{ secrets.KLARFLUX_SHEET_ID }}
+        run: uv run --no-dev python -m klarflux.retrieve

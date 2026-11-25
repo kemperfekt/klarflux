@@ -8,6 +8,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Retrieval stores only new postings in the Klarflux sheet: Sheets storage with contract headers, write protection with warnings, plain-text writes and validated reads; the workflow *Retrieve postings* replaces *Extract alerts* (#8).
+- Security overview of the main threats and their mitigations (`docs/security.md`).
 - Extraction of postings from LinkedIn job alerts in the alert buffer, merged by posting key, with a manually started *Extract alerts* workflow that logs counts only (#6).
 - Klarflux logo mark (`docs/assets/klarflux-mark.svg`) in the Kemperfekt colours, shown in the README.
 - README: how it works (architecture diagram), current state, privacy and safety by design, repository structure.

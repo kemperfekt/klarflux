@@ -1,0 +1,27 @@
+# Security
+
+Klarflux handles personal data of the candidate and content from third parties. This page lists the main threats and how they are mitigated. It is proportionate to a single-user system for personal use (ADR-0016); it does not claim to cover every case. Reassess it when anyone else uses the system or before publication (#36, #37).
+
+## Threats and mitigations
+
+| Threat | Mitigation | Where |
+| --- | --- | --- |
+| Personal data ends up in the public repository | Synthetic test data only; denylist scan and gitleaks block commits and pull requests | ADR-0011, CI *Secret and data scan*, pre-commit |
+| Personal data in workflow logs | Logs contain counts and status only; `print()` is banned | P8, `klarflux.logging` |
+| A leaked credential exposes the mailbox | GitHub never gets mailbox access: an Apps Script in the candidate's account copies alerts to a buffer; scopes `gmail.readonly` and `drive.file` | ADR-0017 |
+| A stolen key gives lasting access to Google | No service account key exists; GitHub authenticates via Workload Identity Federation, only for this repository | ADR-0017, `docs/setup-google.md` |
+| The service account sees more than it needs | It sees only the alert buffer (viewer) and the Klarflux sheet (editor) | ADR-0017 |
+| Formula injection through posting titles or employer names | Values are written as plain text (`RAW`); control characters removed, text length limited | Sheet contract, `klarflux.sanitize`, `klarflux.sheets` |
+| Query injection through configuration | Folder IDs are validated before they enter a Drive query | `klarflux.google_drive` |
+| Manipulated or broken rows in the sheet | Every row is validated by its model; invalid rows are skipped and counted | `klarflux.sheets` |
+| Accidental edits of system tabs | Tabs written by Klarflux are protected with a warning | Sheet contract |
+| Prompt injection through posting content | Posting content is data, never instructions; relevant once an AI model assesses postings | #32 |
+| Third-party contact data is collected | Contact details are not extracted or stored | ADR-0016 |
+| A workflow runs code from a pull request with write access | `pull_request_target` checks out the default branch only; texts are handled as data | `.github/workflows/strip-attribution.yml` |
+| Supply chain: outdated or compromised dependencies | Locked dependencies (`uv.lock`), Dependabot updates reviewed before merging | ADR-0015, `.github/dependabot.yml` |
+| Changes reach `main` unreviewed | Every change goes through a pull request with green checks and the owner's approval | CLAUDE.md, ruleset prepared (#36) |
+| Data loss in the sheet | Append-only tabs and the sheet's version history; weekly copy planned | Sheet contract, #63 |
+
+## Reporting
+
+The repository is private. A `SECURITY.md` with a reporting address follows before publication (#36).

@@ -46,8 +46,9 @@ The mailbox never leaves Google: the daily run can read only the alert buffer, a
 | Synthetic test candidate | Done |
 | Alert export and keyless Google access | Done |
 | Extract postings from LinkedIn alerts (#6) | Done |
-| New postings only (#8) | Next |
-| Review queue (#10), run log (#21), daily run (#20) | Planned |
+| New postings only (#8) | Done |
+| Review queue (#10) | Next |
+| Run log (#21), daily run (#20) | Planned |
 | Coarse qualification rules (#11) | Planned |
 
 The [board](https://github.com/users/kemperfekt/projects/6) shows the current work; the [story map](docs/story-map.md) shows the plan.
@@ -81,6 +82,7 @@ docs/           Vision, principles, ADRs, glossary, contracts, setup guide
 | [Sheet contract](docs/sheet-contract.md) | Tabs, columns and owners of the Klarflux sheet |
 | [Synthetic test candidate](docs/synthetic-candidate.md) | Fictional candidate and fixtures used by tests and examples |
 | [Google setup](docs/setup-google.md) | One-time setup for reading job alerts without mailbox access |
+| [Security](docs/security.md) | Main threats and how Klarflux mitigates them |
 | [Contributing](CONTRIBUTING.md) | Workflow, Definition of Ready, Definition of Done |
 
 ## Development

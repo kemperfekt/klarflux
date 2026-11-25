@@ -38,3 +38,14 @@ def test_message_without_body_is_an_error() -> None:
     record = synthetic.alert_message("linkedin-alert-1") | {"body": None}
     result = extract([json.dumps(record).encode()])
     assert dict(result.errors) == {"empty_body": 1}
+
+
+def test_folder_id_validation() -> None:
+    import pytest
+
+    from klarflux.google_drive import validate_folder_id
+
+    assert validate_folder_id("1AbCdEfGhIjK_lmn-OPQ") == "1AbCdEfGhIjK_lmn-OPQ"
+    for bad in ("", "abc", "1B7E' or 'x'='x"):
+        with pytest.raises(ValueError):
+            validate_folder_id(bad)
