@@ -1,0 +1,38 @@
+name: Google access check
+
+# Authenticates as the service account via Workload Identity Federation
+# (ADR-0017) and logs only the number of files in the alert buffer.
+# Identifiers are secrets so that they are masked in logs.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  check:
+    name: Google access check
+    runs-on: ubuntu-latest
+    steps:
+      - name: Authenticate via Workload Identity Federation
+        id: auth
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ secrets.KLARFLUX_WIF_PROVIDER }}
+          service_account: ${{ secrets.KLARFLUX_SERVICE_ACCOUNT }}
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/drive.readonly
+
+      - name: Count files in the alert buffer
+        env:
+          TOKEN: ${{ steps.auth.outputs.access_token }}
+          FOLDER_ID: ${{ secrets.KLARFLUX_BUFFER_FOLDER_ID }}
+        run: |
+          count=$(curl -sS --fail -G "https://www.googleapis.com/drive/v3/files" \
+            -H "Authorization: Bearer ${TOKEN}" \
+            --data-urlencode "q='${FOLDER_ID}' in parents and trashed=false" \
+            --data-urlencode "fields=files(id)" \
+            --data-urlencode "pageSize=1000" | jq '.files | length')
+          echo "google.access buffer_files=${count}"

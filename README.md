@@ -20,6 +20,7 @@ Klarflux aims to make this process **transparent, verifiable and cost-efficient*
 | [Glossary](docs/glossary.md) | Domain terms used throughout the project |
 | [Sheet contract](docs/sheet-contract.md) | Tabs, columns and owners of the Klarflux sheet |
 | [Synthetic test candidate](docs/synthetic-candidate.md) | Fictional candidate and fixtures used by tests and examples |
+| [Google setup](docs/setup-google.md) | One-time setup for reading job alerts without mailbox access |
 | [Contributing](CONTRIBUTING.md) | Workflow, Definition of Ready, Definition of Done |
 
 ## Development

@@ -97,6 +97,7 @@ Conditions are described on two sides: what a posting offers, and what the candi
 | --- | --- | --- |
 | **Run** | Lauf | One execution of the system, scheduled or manual. |
 | **Sheet contract** | — | The documented tabs, columns and owners of the Klarflux sheet ([sheet-contract.md](sheet-contract.md)). |
+| **Alert buffer** | Alert-Puffer | Folder in the candidate's Google Drive into which the export script copies new alert messages; files are deleted after three days (ADR-0017). |
 | **Storage interface** | — | The only way code reads and writes stored records; keeps Google Sheets replaceable (P6). |
 | **Run log** | Laufprotokoll | The record of a run in the candidate's sheet: input, results, rules applied, errors, cost. |
 | **Change log** | Änderungsprotokoll | The record of every write to the experience inventory. |
