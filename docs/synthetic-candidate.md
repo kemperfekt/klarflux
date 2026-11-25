@@ -22,6 +22,7 @@ The fixture files in [`tests/fixtures/synthetic/`](../tests/fixtures/synthetic/)
 | `rules.json` | Coarse qualification rules derived from the attributes above, plus one proposed rule that is not applied |
 | `findings.json` | Postings as found per source, with the text used for rule matching; one posting is found in two sources |
 | `postings.json` | The expected posting inventory after deduplication and coarse qualification |
+| `alerts/` | Alert buffer files: two LinkedIn job alerts (one posting appears in both), a message from an unsupported sender and a LinkedIn message without postings |
 
 ## Cases covered
 

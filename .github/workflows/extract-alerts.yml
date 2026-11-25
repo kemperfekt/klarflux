@@ -1,0 +1,38 @@
+name: Extract alerts
+
+# Reads the alert buffer as the service account (Workload Identity Federation,
+# ADR-0017), extracts postings from job alerts and logs counts only (P8).
+# Nothing is written yet (#6).
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  extract:
+    name: Extract alerts
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Authenticate via Workload Identity Federation
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ secrets.KLARFLUX_WIF_PROVIDER }}
+          service_account: ${{ secrets.KLARFLUX_SERVICE_ACCOUNT }}
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v7
+
+      - name: Install dependencies from lock file
+        run: uv sync --locked --no-dev
+
+      - name: Extract postings from the alert buffer
+        env:
+          KLARFLUX_BUFFER_FOLDER_ID: ${{ secrets.KLARFLUX_BUFFER_FOLDER_ID }}
+        run: uv run --no-dev python -m klarflux.extract_alerts

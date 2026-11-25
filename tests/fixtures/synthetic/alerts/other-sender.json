@@ -1,0 +1,8 @@
+{
+  "message_id": "m-0003",
+  "received_at": "2026-11-25T07:10:00.000Z",
+  "sender": "Jobs <alerts@portal.example.com>",
+  "subject": "Neue Jobs",
+  "body_type": "text/html",
+  "body": "<p>Neue Jobs</p>"
+}
