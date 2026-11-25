@@ -90,10 +90,11 @@ In the repository: *Settings → Secrets and variables → Actions → New repos
 ## 10. Create the Klarflux sheet
 
 1. In the *APIs & Services → Library* of the `klarflux` project, enable the **Google Sheets API**.
-2. In Google Drive, create an empty Google Sheet named `Klarflux`.
-3. Share it with the service account's e-mail address as **Editor**; do not notify.
-4. Store its ID as the GitHub secret `KLARFLUX_SHEET_ID`: the part of the sheet's URL between `/d/` and `/edit`.
-5. *Actions → Retrieve postings → Run workflow*. The first run creates the tabs and header rows of the [sheet contract](sheet-contract.md) and protects the tabs Klarflux writes.
+2. In Google Drive, create a folder `Klarflux` and move the alert buffer into it. If the folder sits inside a shared folder, open *Share → Settings* and turn on **Limit access**: otherwise it inherits the parent's sharing, for example "anyone with the link". Check that only you and the service account have access.
+3. In the `Klarflux` folder, create an empty Google Sheet, for example `Klarflux Daten`.
+4. Share it with the service account's e-mail address as **Editor**; do not notify.
+5. Store its ID as the GitHub secret `KLARFLUX_SHEET_ID`: the part of the sheet's URL between `/d/` and `/edit`.
+6. *Actions → Retrieve postings → Run workflow*. The first run creates the tabs and header rows of the [sheet contract](sheet-contract.md) and protects the tabs Klarflux writes.
 
 ## What the script can and cannot do
 

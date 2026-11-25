@@ -14,6 +14,7 @@ Klarflux handles personal data of the candidate and content from third parties. 
 | Formula injection through posting titles or employer names | Values are written as plain text (`RAW`); control characters removed, text length limited | Sheet contract, `klarflux.sanitize`, `klarflux.sheets` |
 | Query injection through configuration | Folder IDs are validated before they enter a Drive query | `klarflux.google_drive` |
 | Manipulated or broken rows in the sheet | Every row is validated by its model; invalid rows are skipped and counted | `klarflux.sheets` |
+| Klarflux data becomes reachable by link through an inherited Drive share | The `Klarflux` folder has limited access: it does not inherit sharing from its parent; the service account is added directly to the buffer and the sheet | `docs/setup-google.md` |
 | Accidental edits of system tabs | Tabs written by Klarflux are protected with a warning | Sheet contract |
 | Prompt injection through posting content | Posting content is data, never instructions; relevant once an AI model assesses postings | #32 |
 | Third-party contact data is collected | Contact details are not extracted or stored | ADR-0016 |
