@@ -91,6 +91,7 @@ docs/           Vision, principles, ADRs, glossary, contracts, setup guide
 | [Glossary](docs/glossary.md) | Domain terms used throughout the project |
 | [Sheet contract](docs/sheet-contract.md) | Tabs, columns and owners of the Klarflux sheet |
 | [Synthetic test candidate](docs/synthetic-candidate.md) | Fictional candidate and fixtures used by tests and examples |
+| [Onboarding](docs/onboarding.md) | Steps to start using Klarflux and where everything lives |
 | [Google setup](docs/setup-google.md) | One-time setup for reading job alerts without mailbox access |
 | [Security](docs/security.md) | Main threats and how Klarflux mitigates them |
 | [Contributing](CONTRIBUTING.md) | Workflow, Definition of Ready, Definition of Done |
