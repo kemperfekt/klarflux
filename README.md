@@ -50,8 +50,8 @@ The mailbox never leaves Google: the daily run can read only the alert buffer, a
 | Extract postings from LinkedIn alerts (#6) | Done |
 | New postings only (#8) | Done |
 | Review queue (#10) | Done |
-| Run log (#21) | Next |
-| Daily run (#20) | Planned |
+| Run log (#21) | Done |
+| Daily run (#20) | Next |
 | Coarse qualification rules (#11) | Planned |
 
 The [board](https://github.com/users/kemperfekt/projects/6) shows the current work; the [story map](docs/story-map.md) shows the plan.

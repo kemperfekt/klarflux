@@ -117,3 +117,5 @@ Every posting that passed coarse qualification is handed over exactly once. A ru
 | `errors` | yes | Number of errors |
 | `error_types` | no | Technical error types |
 | `cost_eur` | yes | AI cost of the run in euros |
+
+Every run that reaches the sheet appends exactly one row, also when it fails after it has started (`status` `failed`, then the workflow fails). `partial` means some messages could not be read. If the sheet cannot be reached at all, no row is written and the failed workflow is the signal. `run_id` is `gh-<run>-<attempt>` for GitHub Actions runs.
