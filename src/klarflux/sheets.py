@@ -64,6 +64,10 @@ class SheetsApi(Protocol):
         """Append rows as plain text."""
         ...
 
+    def write_header(self, tab: str, header: list[str]) -> None:
+        """Replace row 1 of a tab as plain text."""
+        ...
+
     def protected_tabs(self) -> set[int]: ...
 
     def protect(self, sheet_id: int, description: str) -> None:
@@ -121,7 +125,11 @@ class SheetsStorage:
         self.invalid_rows = 0
 
     def ensure_structure(self) -> None:
-        """Create missing tabs and headers, check existing headers, protect system tabs."""
+        """Create missing tabs and headers, check existing headers, protect system tabs.
+
+        A header that differs from the contract is updated only while the tab holds
+        no data; otherwise the run stops, because existing rows would be misread.
+        """
         tabs = self.api.tabs()
         for title, model in TABS.items():
             if title not in tabs:
@@ -130,7 +138,9 @@ class SheetsStorage:
             if not rows:
                 self.api.append(title, [columns(model)])
             elif rows[0] != columns(model):
-                raise SheetContractError(f"header of tab '{title}' differs from the contract")
+                if any(any(row) for row in rows[1:]):
+                    raise SheetContractError(f"header of tab '{title}' differs from the contract")
+                self.api.write_header(title, columns(model))
         protected = self.api.protected_tabs()
         for title in SYSTEM_TABS:
             if tabs[title] not in protected:
@@ -171,6 +181,14 @@ class SheetsStorage:
             raise StorageError("posting key already stored")
         if postings:
             self.api.append("postings", [to_row(p) for p in postings])
+
+    def awaiting_hand_over(self) -> list[Posting]:
+        queued = {i.posting_key for i in self._records("review_queue", ReviewItem)}
+        return [
+            p
+            for p in self._records("postings", Posting)
+            if p.outcome is CoarseOutcome.PASSED and p.posting_key not in queued
+        ]
 
     def hand_over(self, items: Sequence[ReviewItem]) -> None:
         passed = {
@@ -233,6 +251,14 @@ class GoogleSheetsApi:
             valueInputOption="RAW",
             insertDataOption="INSERT_ROWS",
             body={"values": rows},
+        ).execute()
+
+    def write_header(self, tab: str, header: list[str]) -> None:
+        self._sheets.values().update(
+            spreadsheetId=self._id,
+            range=f"'{tab}'!1:1",
+            valueInputOption="RAW",
+            body={"values": [header]},
         ).execute()
 
     def protected_tabs(self) -> set[int]:

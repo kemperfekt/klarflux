@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Each retrieval run hands over every passed posting that is not yet in the review queue, including postings left over from an interrupted run; the review queue gains the column `location` (#10).
 - Retrieval stores only new postings in the Klarflux sheet: Sheets storage with contract headers, write protection with warnings, plain-text writes and validated reads; the workflow *Retrieve postings* replaces *Extract alerts* (#8).
 - Security overview of the main threats and their mitigations (`docs/security.md`).
 - Extraction of postings from LinkedIn job alerts in the alert buffer, merged by posting key, with a manually started *Extract alerts* workflow that logs counts only (#6).

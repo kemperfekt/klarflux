@@ -49,13 +49,22 @@ def test_structure_is_idempotent() -> None:
     assert len(api.protected) == len(SYSTEM_TABS)
 
 
-def test_existing_tabs_are_never_changed() -> None:
+def test_header_of_a_tab_with_data_is_never_changed() -> None:
     api = FakeSheetsApi()
     api.add_tab("postings")
-    api.data["postings"] = [["posting_key", "title"]]
+    api.data["postings"] = [["posting_key", "title"], ["k", "t"]]
     with pytest.raises(SheetContractError):
         SheetsStorage(api).ensure_structure()
-    assert api.data["postings"] == [["posting_key", "title"]]
+    assert api.data["postings"][0] == ["posting_key", "title"]
+
+
+def test_header_of_an_empty_tab_is_updated_to_the_contract() -> None:
+    api = FakeSheetsApi()
+    api.add_tab("review_queue")
+    old_header = [c for c in columns(ReviewItem) if c != "location"]
+    api.data["review_queue"] = [old_header]
+    SheetsStorage(api).ensure_structure()
+    assert api.data["review_queue"] == [columns(ReviewItem)]
 
 
 @pytest.mark.parametrize(
@@ -115,6 +124,34 @@ def test_hand_over_appends_review_items() -> None:
     assert len(api.data["review_queue"]) == 2
     with pytest.raises(StorageError):
         store.hand_over([ReviewItem.from_posting(passed, DAY)])
+
+
+def test_awaiting_hand_over_lists_passed_postings_not_in_queue() -> None:
+    store, _ = storage()
+    passed = posting(outcome="passed")
+    other = posting(
+        posting_key="https://jobs.example.com/acme/2",
+        url="https://jobs.example.com/acme/2",
+        outcome="passed",
+    )
+    filtered = posting(
+        posting_key="https://jobs.example.com/acme/3",
+        url="https://jobs.example.com/acme/3",
+        outcome="filtered",
+        rule_ids=("no-internship",),
+        reason="Internship",
+    )
+    store.append_postings([passed, other, filtered])
+    store.hand_over([ReviewItem.from_posting(passed, DAY)])
+    assert [p.posting_key for p in store.awaiting_hand_over()] == [other.posting_key]
+
+
+def test_google_api_header_update_is_plain_text() -> None:
+    service = MagicMock()
+    GoogleSheetsApi("sheet-id", service=service).write_header("review_queue", ["a", "b"])
+    kwargs = service.spreadsheets().values().update.call_args.kwargs
+    assert kwargs["valueInputOption"] == "RAW"
+    assert kwargs["range"] == "'review_queue'!1:1"
 
 
 def test_run_is_appended() -> None:

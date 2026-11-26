@@ -46,6 +46,10 @@ class Storage(Protocol):
         """Add new postings to the posting inventory. Known keys are rejected."""
         ...
 
+    def awaiting_hand_over(self) -> list[Posting]:
+        """Stored postings that passed coarse qualification but are not in the review queue."""
+        ...
+
     def hand_over(self, items: Sequence[ReviewItem]) -> None:
         """Add postings that passed coarse qualification to the review queue."""
         ...
@@ -81,6 +85,14 @@ class InMemoryStorage:
         if self.known_posting_keys().intersection(keys):
             raise StorageError("posting key already stored")
         self.postings.extend(postings)
+
+    def awaiting_hand_over(self) -> list[Posting]:
+        queued = {i.posting_key for i in self.review_queue}
+        return [
+            p
+            for p in self.postings
+            if p.outcome is CoarseOutcome.PASSED and p.posting_key not in queued
+        ]
 
     def hand_over(self, items: Sequence[ReviewItem]) -> None:
         passed = {p.posting_key for p in self.postings if p.outcome is CoarseOutcome.PASSED}

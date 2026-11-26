@@ -31,7 +31,7 @@ New columns are added by the story that needs them, together with the model chan
 
 ## Protection and validation
 
-- **Structure:** Klarflux creates missing tabs and header rows. It never changes an existing tab; a header that differs from this contract stops the run.
+- **Structure:** Klarflux creates missing tabs and header rows. A header that differs from this contract is updated only while the tab holds no data; otherwise the run stops, because existing rows would be misread.
 - **Write protection:** the tabs Klarflux writes (`postings`, `review_queue`, `runs`) are protected with a warning on manual edits. Nobody is locked out, but accidental edits are noticed.
 - **Plain text only:** values are written as plain text (`RAW`); Google Sheets never interprets them as formulas. This prevents formula injection through posting titles or employer names, which come from third parties.
 - **Clean input:** control and invisible format characters are removed, whitespace is collapsed, and text fields are limited to 500 characters.
@@ -91,10 +91,13 @@ New columns are added by the story that needs them, together with the model chan
 | `posting_key` | yes | Key of the posting in `postings` |
 | `title` | yes | Job title |
 | `employer` | yes | Employer name |
+| `location` | no | Place of work as stated |
 | `url` | yes | Link to the posting |
 | `found_on` | yes | Date the posting was first found |
 | `handed_over_on` | yes | Date of the handover |
 | `rule_ids` | no | Nice-to-have rules that matched; used for ranking |
+
+Every posting that passed coarse qualification is handed over exactly once. A run hands over all passed postings that are not yet in the queue, so postings left over from an interrupted run follow in the next one. Fine qualification reads the items whose `handed_over_on` is later than its last session; it does not change the tab.
 
 ### `runs`
 
