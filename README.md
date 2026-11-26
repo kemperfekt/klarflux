@@ -14,7 +14,7 @@ Klarflux aims to make this process **transparent, verifiable and cost-efficient*
 
 ## How it works
 
-Job postings go through three stages: **retrieval** finds new postings, **coarse qualification** filters them with transparent keyword rules, and **fine qualification** assesses the remaining ones in dialogue with the candidate (ADR-0013). The first increment covers retrieval and coarse qualification; fine qualification stays with the predecessor solution for now.
+Job postings go through three stages: **retrieval** finds new postings, **coarse qualification** sorts out what does not fit — a few transparent keyword rules for hard exclusions, and role fit judged against a role profile derived from the candidate's drivers — and **fine qualification** assesses the remaining ones in dialogue with the candidate (ADR-0013, ADR-0020). The first increment covers retrieval and coarse qualification; fine qualification stays with the predecessor solution for now.
 
 ```mermaid
 flowchart LR
@@ -52,9 +52,13 @@ The mailbox never leaves Google: the daily run can read only the alert buffer, a
 | Review queue (#10) | Done |
 | Run log (#21) | Done |
 | Daily run (#20) | Done |
-| Coarse qualification rules (#11) | In progress: rules apply (#13); taking over rules (#12) next |
+| Keyword rules for hard exclusions (#13) | Done |
+| Career interview (#81) | Next |
+| Role fit in shadow mode (#82) | Planned |
 
 Retrieval runs every morning at 04:30 UTC; the [setup guide](docs/setup-google.md#11-daily-run) explains how to pause it and how to troubleshoot a failed run.
+
+Several features rest on hypotheses that are tested in use; see the [hypothesis register](docs/hypotheses.md).
 
 The [board](https://github.com/users/kemperfekt/projects/6) shows the current work; the [story map](docs/story-map.md) shows the plan.
 

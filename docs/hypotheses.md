@@ -19,7 +19,7 @@ Status: **open** (being tested), **confirmed**, **refuted**, **adapted** (change
 | --- | --- |
 | **Statement** | Eliciting the candidate's drivers — purpose, enjoyment, effectiveness and development — makes it possible to recognise fitting roles, including role types the candidate has not done before or does not know yet. |
 | **Origin** | The candidate's idea, developed during the work on Klarflux. |
-| **Used in** | ADR-0020 (role fit from the candidate's drivers) |
+| **Used in** | ADR-0020 (role fit from the candidate's drivers); tested by #81 and #82 |
 | **Signals for** | In calibration, the candidate agrees with most role-fit classifications; postings marked *new for you* are regularly worth a look; applications arise from postings that keyword rules would have missed. |
 | **Signals against** | The candidate often overrules classifications; *new for you* produces noise; the career interview yields no drivers that discriminate between postings. |
 | **Review points** | After calibration of role fit; after the first applications. |
@@ -32,7 +32,7 @@ Status: **open** (being tested), **confirmed**, **refuted**, **adapted** (change
 | --- | --- |
 | **Statement** | For most findings from aggregators, the employer's own posting can be found automatically and matched unambiguously, without breaching terms of use. |
 | **Origin** | Derived during the work on ADR-0019. |
-| **Used in** | ADR-0019 (aggregators and origins) |
+| **Used in** | ADR-0019 (aggregators and origins); tested by #83 |
 | **Signals for** | The spike resolves a clear majority of current findings; matched postings agree with the listing on employer, title and location. |
 | **Signals against** | Many findings stay *origin not found*, for example postings by recruitment agencies or employers without machine-readable career pages; matches turn out to be wrong. |
 | **Review points** | After the spike on resolution coverage; after the first weeks of resolving in daily runs. |
@@ -45,7 +45,7 @@ Status: **open** (being tested), **confirmed**, **refuted**, **adapted** (change
 | --- | --- |
 | **Statement** | Publicly visible figures from employer review platforms indicate a poor work environment more reliably than the employer's own description. |
 | **Origin** | The candidate's assessment, recorded in ADR-0014. |
-| **Used in** | ADR-0014 (employer litmus test) |
+| **Used in** | ADR-0014 (employer litmus test); tested by #17 |
 | **Signals for** | Employers marked *predominantly critical* are confirmed as unsuitable in fine qualification or in contact with the employer. |
 | **Signals against** | The litmus test contradicts what fine qualification or contact reveals; review counts are too low to be meaningful for most employers. |
 | **Review points** | After the litmus test has run for a few weeks. |
@@ -71,7 +71,7 @@ Status: **open** (being tested), **confirmed**, **refuted**, **adapted** (change
 | --- | --- |
 | **Statement** | From the little a job alert delivers — title, employer and location — coarse qualification keeps the postings relevant to the candidate and sorts out the irrelevant ones: it misses few relevant postings and passes few irrelevant ones. |
 | **Origin** | The candidate's concern: this is the crux of Klarflux — if the right postings are not found and proposed, the application has little value. |
-| **Used in** | ADR-0013 (three-stage qualification), ADR-0020 (role fit), #13 (keyword rules) |
+| **Used in** | ADR-0013 (three-stage qualification), ADR-0020 (role fit), #13 (keyword rules); tested by #82 and #18 |
 | **Signals for** | Spot checks of filtered postings find hardly any the candidate would have wanted; few passed postings are dismissed at first glance. |
 | **Signals against** | Spot checks find relevant postings among the filtered ones; the review queue fills with postings the candidate dismisses immediately; listings carry too little information to judge. |
 | **Review points** | During calibration of role fit; monthly in daily use. |

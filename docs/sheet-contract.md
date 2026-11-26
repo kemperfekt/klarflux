@@ -11,7 +11,7 @@ Every tab has exactly one writer.
 | Tab | Content | Model | Written by | Read by |
 | --- | --- | --- | --- | --- |
 | `sources` | Source register | `Source` | Claude in the chat, after the candidate's approval | System |
-| `rules` | Coarse qualification rules | `Rule` | Claude in the chat, after the candidate's approval | System |
+| `rules` | Keyword rules for hard exclusions (ADR-0020) | `Rule` | Claude in the chat, after the candidate's approval | System |
 | `postings` | Posting inventory, with the result of coarse qualification | `Posting` | System | Candidate, Claude |
 | `review_queue` | Postings handed over to fine qualification | `ReviewItem` | System | Predecessor solution |
 | `runs` | Run log | `Run` | System | Candidate, Claude |
