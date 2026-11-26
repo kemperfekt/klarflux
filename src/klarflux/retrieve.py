@@ -4,7 +4,8 @@ Hands over every passed posting that is not yet in the review queue, so an
 interrupted run heals itself in the next one.
 
 Every run that reaches the sheet leaves one row in the run log (#21), also
-when it fails after it has started.
+when it fails after it has started. Every run, including one that fails
+before it reaches the sheet, writes a summary on its workflow run page (#20).
 
 Usage: ``python -m klarflux.retrieve`` with ``KLARFLUX_BUFFER_FOLDER_ID`` and
 ``KLARFLUX_SHEET_ID`` set. Logs counts only (P8).
@@ -27,6 +28,7 @@ from klarflux.alerts import Extraction, extract
 from klarflux.logging import log_event
 from klarflux.models import CoarseOutcome, ReviewItem, Run, RunStatus, RunTrigger
 from klarflux.storage import Storage
+from klarflux.summary import write as write_summary
 
 
 @dataclass
@@ -82,6 +84,15 @@ def identifier(text: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-") or "unknown"
 
 
+def error_type(failure: BaseException) -> str:
+    """Exception name plus HTTP status where the exception carries one."""
+    status = getattr(failure, "status_code", None)
+    if not isinstance(status, int):
+        status = getattr(getattr(failure, "resp", None), "status", None)
+    name = type(failure).__name__
+    return identifier(f"{name}-{status}" if isinstance(status, int) else name)
+
+
 def run_id(now: datetime) -> str:
     github_run = os.environ.get("GITHUB_RUN_ID")
     if github_run:
@@ -103,16 +114,8 @@ def build_run(
 ) -> Run:
     """The run log row: technical figures only (P8)."""
     if failure is not None or result is None:
-        name = type(failure).__name__ if failure is not None else "unknown"
-        return Run(
-            run_id=run_id(started_at),
-            trigger=run_trigger(),
-            started_at=started_at,
-            finished_at=finished_at,
-            status=RunStatus.FAILED,
-            errors=1,
-            error_types=(identifier(name),),
-        )
+        kind = error_type(failure) if failure is not None else "unknown"
+        return failed_run(started_at, finished_at, kind)
     e = result.extraction
     errors = sum(e.errors.values())
     return Run(
@@ -131,11 +134,27 @@ def build_run(
     )
 
 
+def failed_run(started_at: datetime, finished_at: datetime, kind: str) -> Run:
+    return Run(
+        run_id=run_id(started_at),
+        trigger=run_trigger(),
+        started_at=started_at,
+        finished_at=finished_at,
+        status=RunStatus.FAILED,
+        errors=1,
+        error_types=(identifier(kind),),
+    )
+
+
+def now() -> datetime:
+    return datetime.now(UTC)
+
+
 def run_and_log(
     files: Iterable[bytes],
     storage: Storage,
-    clock: Callable[[], datetime] = lambda: datetime.now(UTC),
-) -> Retrieval:
+    clock: Callable[[], datetime] = now,
+) -> tuple[Retrieval, Run]:
     """Run retrieval and append one row to the run log, also when it fails."""
     started_at = clock()
     try:
@@ -143,24 +162,38 @@ def run_and_log(
     except Exception as failure:
         storage.append_run(build_run(None, started_at, clock(), failure))
         raise
-    storage.append_run(build_run(result, started_at, clock()))
-    return result
+    run = build_run(result, started_at, clock())
+    storage.append_run(run)
+    return result, run
 
 
-def main() -> int:
-    folder_id = os.environ.get("KLARFLUX_BUFFER_FOLDER_ID", "")
-    sheet_id = os.environ.get("KLARFLUX_SHEET_ID", "")
-    if not folder_id or not sheet_id:
-        log_event("postings.retrieve.config_missing")
-        return 1
-
+def connect(folder_id: str, sheet_id: str) -> tuple[Iterable[bytes], Storage]:
     from klarflux.google_drive import buffer_files
     from klarflux.sheets import GoogleSheetsApi, SheetsStorage
 
     storage = SheetsStorage(GoogleSheetsApi(sheet_id))
     storage.ensure_structure()
-    result = run_and_log(buffer_files(folder_id), storage)
-    report(result, invalid_rows=storage.invalid_rows)
+    return buffer_files(folder_id), storage
+
+
+def main(
+    connector: Callable[[str, str], tuple[Iterable[bytes], Storage]] = connect,
+) -> int:
+    started_at = now()
+    folder_id = os.environ.get("KLARFLUX_BUFFER_FOLDER_ID", "")
+    sheet_id = os.environ.get("KLARFLUX_SHEET_ID", "")
+    if not folder_id or not sheet_id:
+        log_event("postings.retrieve.config_missing")
+        write_summary(failed_run(started_at, now(), "config-missing"))
+        return 1
+    try:
+        files, storage = connector(folder_id, sheet_id)
+        result, run = run_and_log(files, storage)
+    except Exception as failure:
+        write_summary(build_run(None, started_at, now(), failure))
+        raise
+    report(result, invalid_rows=getattr(storage, "invalid_rows", 0))
+    write_summary(run, handed_over=result.handed_over)
     return 0
 
 

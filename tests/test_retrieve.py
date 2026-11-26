@@ -1,12 +1,21 @@
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from datetime import UTC, date, datetime, timedelta
+from pathlib import Path
 
 import pytest
 
 from klarflux.models import CoarseOutcome, Posting, RunStatus, RunTrigger
-from klarflux.retrieve import Retrieval, identifier, main, report, retrieve, run_and_log
+from klarflux.retrieve import (
+    Retrieval,
+    error_type,
+    identifier,
+    main,
+    report,
+    retrieve,
+    run_and_log,
+)
 from klarflux.sheets import SheetsStorage
-from klarflux.storage import InMemoryStorage
+from klarflux.storage import InMemoryStorage, Storage
 from tests import synthetic
 from tests.factories import rule
 from tests.fake_sheets import FakeSheetsApi
@@ -149,3 +158,65 @@ def test_identifier_is_safe() -> None:
     assert identifier("no_postings") == "no-postings"
     assert identifier("HttpError") == "httperror"
     assert identifier("???") == "unknown"
+
+
+class StatusError(Exception):
+    def __init__(self, status: int) -> None:
+        self.status_code = status
+
+
+class Response:
+    status = 403
+
+
+class ResponseError(Exception):
+    resp = Response()
+
+
+def test_error_type_adds_http_status() -> None:
+    assert error_type(StatusError(404)) == "statuserror-404"
+    assert error_type(ResponseError()) == "responseerror-403"
+    assert error_type(TimeoutError()) == "timeouterror"
+
+
+@pytest.fixture
+def step_summary(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    path = tmp_path / "summary.md"
+    monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(path))
+    monkeypatch.setenv("KLARFLUX_BUFFER_FOLDER_ID", "folder")
+    monkeypatch.setenv("KLARFLUX_SHEET_ID", "sheet")
+    return path
+
+
+def test_main_writes_summary_of_successful_run(step_summary: Path) -> None:
+    store = InMemoryStorage()
+
+    def connector(folder_id: str, sheet_id: str) -> tuple[Iterable[bytes], Storage]:
+        return synthetic.alert_files(), store
+
+    assert main(connector) == 0
+    text = step_summary.read_text(encoding="utf-8")
+    assert "Retrieve postings — partial" in text
+    assert "| Handed over | 4 |" in text
+    for content in ("Product", "Beispiel", "Muster", "linkedin"):
+        assert content not in text
+
+
+def test_main_writes_summary_when_sheet_is_unreachable(step_summary: Path) -> None:
+    def connector(folder_id: str, sheet_id: str) -> tuple[Iterable[bytes], Storage]:
+        raise StatusError(404)
+
+    with pytest.raises(StatusError):
+        main(connector)
+    text = step_summary.read_text(encoding="utf-8")
+    assert "Retrieve postings — failed" in text
+    assert "`statuserror-404`" in text
+    assert "Troubleshooting" in text
+
+
+def test_main_writes_summary_when_configuration_is_missing(
+    step_summary: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("KLARFLUX_SHEET_ID")
+    assert main() == 1
+    assert "`config-missing`" in step_summary.read_text(encoding="utf-8")

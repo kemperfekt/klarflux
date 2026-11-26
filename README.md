@@ -51,15 +51,17 @@ The mailbox never leaves Google: the daily run can read only the alert buffer, a
 | New postings only (#8) | Done |
 | Review queue (#10) | Done |
 | Run log (#21) | Done |
-| Daily run (#20) | Next |
-| Coarse qualification rules (#11) | Planned |
+| Daily run (#20) | Done |
+| Coarse qualification rules (#11) | Next |
+
+Retrieval runs every morning at 04:30 UTC; the [setup guide](docs/setup-google.md#11-daily-run) explains how to pause it and how to troubleshoot a failed run.
 
 The [board](https://github.com/users/kemperfekt/projects/6) shows the current work; the [story map](docs/story-map.md) shows the plan.
 
 ## Privacy and safety by design
 
 - **No personal data in the repository:** tests use a fictional candidate; a denylist scan and gitleaks block every change that contains personal terms or secrets (ADR-0011).
-- **Content-free logs:** workflow logs contain counts and status only (P8).
+- **Content-free logs:** workflow logs and run summaries contain counts and status only (P8).
 - **Least privilege:** the export script can only read mail and touch files it created; GitHub sees only the alert buffer and holds no Google key (ADR-0017).
 - **The human decides:** Klarflux sends nothing and changes rules only after approval (ADR-0008).
 

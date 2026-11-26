@@ -96,6 +96,14 @@ In the repository: *Settings → Secrets and variables → Actions → New repos
 5. Store its ID as the GitHub secret `KLARFLUX_SHEET_ID`: the part of the sheet's URL between `/d/` and `/edit`.
 6. *Actions → Retrieve postings → Run workflow*. The first run creates the tabs and header rows of the [sheet contract](sheet-contract.md) and protects the tabs Klarflux writes.
 
+## 11. Daily run
+
+*Retrieve postings* runs every morning at 04:30 UTC, which is 05:30 in German winter time and 06:30 in summer time; GitHub schedules in UTC only. GitHub often starts scheduled runs 5 to 30 minutes late. A manual start (*Run workflow*) is still possible; if a run is already in progress, the new one waits for it.
+
+Each run shows a summary at the top of its run page (*Actions → Retrieve postings → a run*): run ID, trigger, status, error type and counts, never posting content. When a run fails, GitHub sends an e-mail to the person who last changed the schedule in the workflow file; the summary is one click away from it.
+
+To pause the daily run, open *Actions → Retrieve postings → ⋯ → Disable workflow*; *Enable workflow* resumes it. In public repositories GitHub disables scheduled workflows after 60 days without repository activity; enabling the workflow resumes it.
+
 ## What the script can and cannot do
 
 The script's permissions are limited by its scopes, not only by its code: `gmail.readonly` allows reading mail but not deleting, moving, labelling or marking it as read; `drive.file` allows access only to files the script created itself. Alert messages therefore stay unchanged in the mailbox; only the copies in the alert buffer are deleted after three days.
@@ -103,3 +111,21 @@ The script's permissions are limited by its scopes, not only by its code: `gmail
 ## Updating the script
 
 When files in `apps-script/src/` change, paste them into the editor again (or run `clasp push`).
+
+## Troubleshooting
+
+Look up the error type from the run summary or the run log. The run ID (`gh-<number>-<attempt>`) identifies the workflow run whose log shows the failing step.
+
+| Error type | Status | Likely cause | Where to look |
+| --- | --- | --- | --- |
+| `config-missing` | failed | The secret `KLARFLUX_BUFFER_FOLDER_ID` or `KLARFLUX_SHEET_ID` is not set. | Step 8 and step 10 |
+| `httperror-403` | failed | The service account may not read the alert buffer or edit the sheet, or an API is not enabled. | Steps 2, 7 and 10 |
+| `httperror-404` | failed | A folder or sheet ID in the secrets does not match an existing folder or sheet, or it is not shared with the service account. | Steps 7, 8 and 10 |
+| `httperror-429`, `httperror-500`, `httperror-503` | failed | Google limits or a temporary outage. | Start the run again later |
+| `refresherror` | failed | The service account could not obtain an access token. | Steps 3 to 5 |
+| `sheetcontracterror` | failed | A tab's header row differs from the [sheet contract](sheet-contract.md) and the tab already holds data. | The header row of the tab named in the workflow log |
+| `no-postings` | partial | An alert e-mail contained no recognisable postings, for example a changed LinkedIn layout. | Usually harmless once; if it repeats, the parser needs an update |
+| `empty-body`, `invalid-record` | partial | A file in the alert buffer has no e-mail body or is not a valid export. | The export script (step 6) |
+| `invalid-posting` | partial | A posting in an alert has a field that fails validation. | The parser |
+
+If the run fails in the step *Authenticate via Workload Identity Federation*, no summary is written: check the secrets `KLARFLUX_WIF_PROVIDER` and `KLARFLUX_SERVICE_ACCOUNT` and steps 4 and 5.

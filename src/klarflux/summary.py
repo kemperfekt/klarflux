@@ -1,0 +1,59 @@
+"""Run summary on the workflow run page (#20).
+
+GitHub shows the Markdown written to ``GITHUB_STEP_SUMMARY`` at the top of a
+run's page. The summary is built from the run log row and the hand-over count
+only, so it holds technical information and never posting content (P8).
+Outside GitHub Actions nothing is written.
+"""
+
+from __future__ import annotations
+
+import os
+
+from klarflux.models import Run, RunStatus
+
+TROUBLESHOOTING = "docs/setup-google.md#troubleshooting"
+
+
+def troubleshooting_link() -> str:
+    server = os.environ.get("GITHUB_SERVER_URL", "")
+    repository = os.environ.get("GITHUB_REPOSITORY", "")
+    if server and repository:
+        return f"{server}/{repository}/blob/main/{TROUBLESHOOTING}"
+    return TROUBLESHOOTING
+
+
+def render(run: Run, handed_over: int | None = None) -> str:
+    rows = [
+        ("Run ID", f"`{run.run_id}`"),
+        ("Trigger", run.trigger.value),
+    ]
+    if run.error_types:
+        rows.append(("Error type", ", ".join(f"`{t}`" for t in run.error_types)))
+    rows += [
+        ("Found", str(run.postings_found)),
+        ("New", str(run.postings_new)),
+    ]
+    if handed_over is not None:
+        rows.append(("Handed over", str(handed_over)))
+    lines = [
+        f"## Retrieve postings — {run.status.value}",
+        "",
+        "| | |",
+        "| --- | --- |",
+        *(f"| {label} | {value} |" for label, value in rows),
+    ]
+    if run.status is not RunStatus.SUCCEEDED:
+        lines += [
+            "",
+            f"Next step: look up the error type in [Troubleshooting]({troubleshooting_link()}).",
+        ]
+    return "\n".join(lines) + "\n"
+
+
+def write(run: Run, handed_over: int | None = None) -> None:
+    path = os.environ.get("GITHUB_STEP_SUMMARY")
+    if not path:
+        return
+    with open(path, "a", encoding="utf-8") as summary:
+        summary.write(render(run, handed_over))
