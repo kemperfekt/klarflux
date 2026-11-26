@@ -33,6 +33,7 @@ def render(run: Run, handed_over: int | None = None, foreign_tabs: int = 0) -> s
     rows += [
         ("Found", str(run.postings_found)),
         ("New", str(run.postings_new)),
+        ("Filtered", str(run.postings_filtered)),
     ]
     if handed_over is not None:
         rows.append(("Handed over", str(handed_over)))

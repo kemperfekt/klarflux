@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Coarse qualification: active keyword rules filter new postings on title and location; filtered postings stay in the sheet with rules and reason and are not handed over; the run log and summary count them (#13).
 - ADR-0019: aggregators, origins and candidate as source roles; a posting is identified by its origin, findings point to it; employer as entity, discovered or watched; glossary updated.
 - ADR-0018: domain model with posting (listing and complete posting), target picture, experience inventory, job fit, requirement mapping and application; glossary updated.
 - Preparing the sheet deletes empty tabs outside the sheet contract, such as the default tab of a new sheet; tabs outside the contract with data are kept and counted in the log and run summary (#72).

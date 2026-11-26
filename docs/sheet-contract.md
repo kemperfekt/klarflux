@@ -68,6 +68,14 @@ New columns are added by the story that needs them, together with the model chan
 | `added_on` | yes | Date the rule was added |
 | `changed_on` | yes | Date of the last change |
 
+How rules are applied to each new posting (#13):
+
+- A `must_have` rule with `exclude` filters when its target contains one of its keywords; with `include`, it filters when its target is known and contains none of them.
+- Keywords match as whole words and regardless of case: `Lead` matches "Team Lead" but not "Leadership". A keyword of several words, such as `Head of`, matches with any spacing.
+- Unknown information never filters: a posting without location passes location rules, and `text` rules do not apply to listings, which carry no posting text (ADR-0018).
+- A filtered posting names every rule that filtered it, and its reason joins their statements. A `nice_to_have` rule that matches is recorded in `rule_ids` of a passed posting.
+- Changes to rules apply to new postings from the next run on; postings already stored are not re-qualified.
+
 ### `postings`
 
 | Column | Required | Meaning |

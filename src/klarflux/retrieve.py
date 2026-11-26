@@ -10,9 +10,8 @@ before it reaches the sheet, writes a summary on its workflow run page (#20).
 Usage: ``python -m klarflux.retrieve`` with ``KLARFLUX_BUFFER_FOLDER_ID`` and
 ``KLARFLUX_SHEET_ID`` set. Logs counts only (P8).
 
-Coarse qualification rules are not implemented yet (#11): every new posting
-passes (P9). Active rules are counted as not applied so that the gap is
-visible in the log.
+New postings pass coarse qualification with the active keyword rules (#13);
+only passed postings are handed over to the review queue.
 """
 
 from __future__ import annotations
@@ -20,13 +19,15 @@ from __future__ import annotations
 import os
 import re
 import sys
+from collections import Counter
 from collections.abc import Callable, Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, date, datetime
 
 from klarflux.alerts import Extraction, extract
 from klarflux.logging import log_event
 from klarflux.models import CoarseOutcome, ReviewItem, Run, RunStatus, RunTrigger
+from klarflux.rules import qualify
 from klarflux.storage import Storage
 from klarflux.summary import write as write_summary
 
@@ -37,17 +38,24 @@ class Retrieval:
     known: int = 0
     new: int = 0
     handed_over: int = 0
-    rules_not_applied: int = 0
+    filtered: int = 0
+    filtered_by_rule: Counter[str] = field(default_factory=Counter)
+
+    @property
+    def passed(self) -> int:
+        return self.new - self.filtered
 
 
 def retrieve(files: Iterable[bytes], storage: Storage, today: date | None = None) -> Retrieval:
     extraction = extract(files)
     known_keys = storage.known_posting_keys()
+    rules = storage.active_rules()
     new = [
-        posting.model_copy(update={"outcome": CoarseOutcome.PASSED})
+        qualify(posting, rules)
         for posting in extraction.postings
         if posting.posting_key not in known_keys
     ]
+    filtered = [p for p in new if p.outcome is CoarseOutcome.FILTERED]
     storage.append_postings(new)
     handed_over_on = today or datetime.now(UTC).date()
     items = [ReviewItem.from_posting(p, handed_over_on) for p in storage.awaiting_hand_over()]
@@ -57,7 +65,8 @@ def retrieve(files: Iterable[bytes], storage: Storage, today: date | None = None
         known=len(extraction.postings) - len(new),
         new=len(new),
         handed_over=len(items),
-        rules_not_applied=len(storage.active_rules()),
+        filtered=len(filtered),
+        filtered_by_rule=Counter(rule_id for p in filtered for rule_id in p.rule_ids),
     )
 
 
@@ -70,12 +79,12 @@ def report(result: Retrieval, invalid_rows: int = 0, foreign_tabs: int = 0) -> N
         duplicates=e.duplicates,
         known=result.known,
         new=result.new,
+        filtered=result.filtered,
         handed_over=result.handed_over,
         unsupported=e.unsupported,
         errors=sum(e.errors.values()),
         invalid_rows=invalid_rows,
         foreign_tabs=foreign_tabs,
-        rules_not_applied=result.rules_not_applied,
         **{f"error_{kind}": count for kind, count in sorted(e.errors.items())},
     )
 
@@ -128,8 +137,9 @@ def build_run(
         sources_queried=len({p.source_id for p in e.postings}),
         postings_found=len(e.postings),
         postings_new=result.new,
-        postings_passed=result.new,
-        postings_filtered=0,
+        postings_passed=result.passed,
+        postings_filtered=result.filtered,
+        filtered_by_rule=dict(sorted(result.filtered_by_rule.items())),
         errors=errors,
         error_types=tuple(identifier(kind) for kind in sorted(e.errors)),
     )

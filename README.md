@@ -52,7 +52,7 @@ The mailbox never leaves Google: the daily run can read only the alert buffer, a
 | Review queue (#10) | Done |
 | Run log (#21) | Done |
 | Daily run (#20) | Done |
-| Coarse qualification rules (#11) | Next |
+| Coarse qualification rules (#11) | In progress: rules apply (#13); taking over rules (#12) next |
 
 Retrieval runs every morning at 04:30 UTC; the [setup guide](docs/setup-google.md#11-daily-run) explains how to pause it and how to troubleshoot a failed run.
 
