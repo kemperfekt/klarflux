@@ -3,6 +3,9 @@
 Hands over every passed posting that is not yet in the review queue, so an
 interrupted run heals itself in the next one.
 
+Every run that reaches the sheet leaves one row in the run log (#21), also
+when it fails after it has started.
+
 Usage: ``python -m klarflux.retrieve`` with ``KLARFLUX_BUFFER_FOLDER_ID`` and
 ``KLARFLUX_SHEET_ID`` set. Logs counts only (P8).
 
@@ -14,14 +17,15 @@ visible in the log.
 from __future__ import annotations
 
 import os
+import re
 import sys
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
 
 from klarflux.alerts import Extraction, extract
 from klarflux.logging import log_event
-from klarflux.models import CoarseOutcome, ReviewItem
+from klarflux.models import CoarseOutcome, ReviewItem, Run, RunStatus, RunTrigger
 from klarflux.storage import Storage
 
 
@@ -73,6 +77,76 @@ def report(result: Retrieval, invalid_rows: int = 0) -> None:
     )
 
 
+def identifier(text: str) -> str:
+    """Turn an error kind or exception name into an identifier for the run log."""
+    return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-") or "unknown"
+
+
+def run_id(now: datetime) -> str:
+    github_run = os.environ.get("GITHUB_RUN_ID")
+    if github_run:
+        return identifier(f"gh-{github_run}-{os.environ.get('GITHUB_RUN_ATTEMPT', '1')}")
+    return f"local-{now:%Y%m%d-%H%M%S}"
+
+
+def run_trigger() -> RunTrigger:
+    if os.environ.get("GITHUB_EVENT_NAME") == "schedule":
+        return RunTrigger.SCHEDULED
+    return RunTrigger.MANUAL
+
+
+def build_run(
+    result: Retrieval | None,
+    started_at: datetime,
+    finished_at: datetime,
+    failure: Exception | None = None,
+) -> Run:
+    """The run log row: technical figures only (P8)."""
+    if failure is not None or result is None:
+        name = type(failure).__name__ if failure is not None else "unknown"
+        return Run(
+            run_id=run_id(started_at),
+            trigger=run_trigger(),
+            started_at=started_at,
+            finished_at=finished_at,
+            status=RunStatus.FAILED,
+            errors=1,
+            error_types=(identifier(name),),
+        )
+    e = result.extraction
+    errors = sum(e.errors.values())
+    return Run(
+        run_id=run_id(started_at),
+        trigger=run_trigger(),
+        started_at=started_at,
+        finished_at=finished_at,
+        status=RunStatus.PARTIAL if errors else RunStatus.SUCCEEDED,
+        sources_queried=len({p.source_id for p in e.postings}),
+        postings_found=len(e.postings),
+        postings_new=result.new,
+        postings_passed=result.new,
+        postings_filtered=0,
+        errors=errors,
+        error_types=tuple(identifier(kind) for kind in sorted(e.errors)),
+    )
+
+
+def run_and_log(
+    files: Iterable[bytes],
+    storage: Storage,
+    clock: Callable[[], datetime] = lambda: datetime.now(UTC),
+) -> Retrieval:
+    """Run retrieval and append one row to the run log, also when it fails."""
+    started_at = clock()
+    try:
+        result = retrieve(files, storage, today=started_at.date())
+    except Exception as failure:
+        storage.append_run(build_run(None, started_at, clock(), failure))
+        raise
+    storage.append_run(build_run(result, started_at, clock()))
+    return result
+
+
 def main() -> int:
     folder_id = os.environ.get("KLARFLUX_BUFFER_FOLDER_ID", "")
     sheet_id = os.environ.get("KLARFLUX_SHEET_ID", "")
@@ -85,7 +159,7 @@ def main() -> int:
 
     storage = SheetsStorage(GoogleSheetsApi(sheet_id))
     storage.ensure_structure()
-    result = retrieve(buffer_files(folder_id), storage)
+    result = run_and_log(buffer_files(folder_id), storage)
     report(result, invalid_rows=storage.invalid_rows)
     return 0
 

@@ -1,9 +1,10 @@
-from datetime import date
+from collections.abc import Callable, Sequence
+from datetime import UTC, date, datetime, timedelta
 
 import pytest
 
-from klarflux.models import CoarseOutcome
-from klarflux.retrieve import Retrieval, main, report, retrieve
+from klarflux.models import CoarseOutcome, Posting, RunStatus, RunTrigger
+from klarflux.retrieve import Retrieval, identifier, main, report, retrieve, run_and_log
 from klarflux.sheets import SheetsStorage
 from klarflux.storage import InMemoryStorage
 from tests import synthetic
@@ -82,3 +83,69 @@ def test_missing_configuration_fails(
 
 def test_retrieval_defaults() -> None:
     assert Retrieval(extraction=retrieve([], InMemoryStorage()).extraction).new == 0
+
+
+START = datetime(2026, 11, 26, 6, 0, tzinfo=UTC)
+
+
+def ticking_clock() -> Callable[[], datetime]:
+    times = iter([START, START + timedelta(seconds=42)])
+    return lambda: next(times)
+
+
+def test_successful_run_leaves_one_row(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("GITHUB_RUN_ID", "123")
+    monkeypatch.setenv("GITHUB_RUN_ATTEMPT", "2")
+    monkeypatch.setenv("GITHUB_EVENT_NAME", "schedule")
+    store = InMemoryStorage()
+    run_and_log(synthetic.alert_files(), store, clock=ticking_clock())
+    (run,) = store.runs
+    assert run.run_id == "gh-123-2"
+    assert run.trigger is RunTrigger.SCHEDULED
+    assert run.status is RunStatus.PARTIAL
+    assert (run.postings_found, run.postings_new, run.postings_passed) == (4, 4, 4)
+    assert run.error_types == ("no-postings",)
+    assert run.finished_at - run.started_at == timedelta(seconds=42)
+    assert run.cost_eur == 0
+
+
+def test_manual_run_without_errors_succeeds(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("GITHUB_RUN_ID", raising=False)
+    monkeypatch.setenv("GITHUB_EVENT_NAME", "workflow_dispatch")
+    store = InMemoryStorage()
+    files = [f for f in synthetic.alert_files() if b"Ihre Jobbenachrichtigung" not in f]
+    run_and_log(files, store, clock=ticking_clock())
+    (run,) = store.runs
+    assert run.status is RunStatus.SUCCEEDED
+    assert run.trigger is RunTrigger.MANUAL
+    assert run.run_id == "local-20261126-060000"
+
+
+class FailingStorage(InMemoryStorage):
+    def append_postings(self, postings: Sequence[Posting]) -> None:
+        raise TimeoutError("sheet did not answer")
+
+
+def test_failed_run_still_logs_its_row() -> None:
+    store = FailingStorage()
+    with pytest.raises(TimeoutError):
+        run_and_log(synthetic.alert_files(), store, clock=ticking_clock())
+    (run,) = store.runs
+    assert run.status is RunStatus.FAILED
+    assert run.error_types == ("timeouterror",)
+
+
+def test_run_log_row_holds_no_content() -> None:
+    from klarflux.sheets import to_row
+
+    store = InMemoryStorage()
+    run_and_log(synthetic.alert_files(), store, clock=ticking_clock())
+    row = " ".join(to_row(store.runs[0]))
+    for content in ("Product", "Beispiel", "Muster", "linkedin"):
+        assert content not in row
+
+
+def test_identifier_is_safe() -> None:
+    assert identifier("no_postings") == "no-postings"
+    assert identifier("HttpError") == "httperror"
+    assert identifier("???") == "unknown"
