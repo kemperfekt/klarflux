@@ -83,6 +83,7 @@ docs/           Vision, principles, ADRs, glossary, contracts, setup guide
 | [Vision](docs/vision.md) | Problem, goals, MVP scope and non-goals |
 | [Principles](docs/principles.md) | Architecture and product principles every change is measured against |
 | [Architecture Decision Records](docs/adr/README.md) | Why the system is built the way it is |
+| [Hypotheses](docs/hypotheses.md) | Unproven ideas behind features and how they are tested in use |
 | [Glossary](docs/glossary.md) | Domain terms used throughout the project |
 | [Sheet contract](docs/sheet-contract.md) | Tabs, columns and owners of the Klarflux sheet |
 | [Synthetic test candidate](docs/synthetic-candidate.md) | Fictional candidate and fixtures used by tests and examples |

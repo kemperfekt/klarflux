@@ -1,0 +1,80 @@
+# Hypotheses
+
+Some features rest on ideas that are plausible but not proven. They are recorded here, marked where they are used, and tested deliberately in the candidate's own use, like a proof of concept.
+
+## How it works
+
+- Every unproven idea that shapes a decision gets an entry with a stable ID (`H1`, `H2`, …).
+- ADRs, stories and pull requests that rest on a hypothesis name its ID. Issues that test one carry the label `hypothesis`.
+- Signals are observed in everyday use: run log, the candidate's feedback, applications and their outcomes.
+- At the review point, the result is recorded below and the status updated. A refuted or adapted hypothesis leads to a new ADR where a decision depends on it.
+
+Status: **open** (being tested), **confirmed**, **refuted**, **adapted** (changed into a new hypothesis).
+
+## Register
+
+### H1 — Understanding what a person strives for reveals fitting perspectives
+
+| | |
+| --- | --- |
+| **Statement** | Eliciting the candidate's drivers — purpose, enjoyment, effectiveness and development — makes it possible to recognise fitting roles, including role types the candidate has not done before or does not know yet. |
+| **Origin** | The candidate's idea, developed during the work on Klarflux. |
+| **Used in** | ADR-0020 (role fit from the candidate's drivers) |
+| **Signals for** | In calibration, the candidate agrees with most role-fit classifications; postings marked *new for you* are regularly worth a look; applications arise from postings that keyword rules would have missed. |
+| **Signals against** | The candidate often overrules classifications; *new for you* produces noise; the career interview yields no drivers that discriminate between postings. |
+| **Review points** | After calibration of role fit; after the first applications. |
+| **Status** | Open |
+| **Result** | — |
+
+### H2 — The origin of a finding can usually be found unambiguously
+
+| | |
+| --- | --- |
+| **Statement** | For most findings from aggregators, the employer's own posting can be found automatically and matched unambiguously, without breaching terms of use. |
+| **Origin** | Derived during the work on ADR-0019. |
+| **Used in** | ADR-0019 (aggregators and origins) |
+| **Signals for** | The spike resolves a clear majority of current findings; matched postings agree with the listing on employer, title and location. |
+| **Signals against** | Many findings stay *origin not found*, for example postings by recruitment agencies or employers without machine-readable career pages; matches turn out to be wrong. |
+| **Review points** | After the spike on resolution coverage; after the first weeks of resolving in daily runs. |
+| **Status** | Open |
+| **Result** | — |
+
+### H3 — Employee reviews show the work environment more reliably than the employer's self-description
+
+| | |
+| --- | --- |
+| **Statement** | Publicly visible figures from employer review platforms indicate a poor work environment more reliably than the employer's own description. |
+| **Origin** | The candidate's assessment, recorded in ADR-0014. |
+| **Used in** | ADR-0014 (employer litmus test) |
+| **Signals for** | Employers marked *predominantly critical* are confirmed as unsuitable in fine qualification or in contact with the employer. |
+| **Signals against** | The litmus test contradicts what fine qualification or contact reveals; review counts are too low to be meaningful for most employers. |
+| **Review points** | After the litmus test has run for a few weeks. |
+| **Status** | Open |
+| **Result** | — |
+
+### H4 — Explicit learnings improve judgement from application to application
+
+| | |
+| --- | --- |
+| **Statement** | The candidate's feedback can be turned into explicit, approved learnings that generalise beyond single postings and improve later assessments. |
+| **Origin** | Derived during the work on ADR-0018. |
+| **Used in** | ADR-0018 (domain model, learnings), ADR-0020 (refinement of the role profile) |
+| **Signals for** | Approved learnings apply to later postings; the candidate overrules assessments less often over time. |
+| **Signals against** | Learnings stay single-case rules; the number of learnings grows without visible effect; learnings narrow the search (P9). |
+| **Review points** | After the first ten approved learnings. |
+| **Status** | Open |
+| **Result** | — |
+
+### H5 — Coarse qualification of listings separates relevant from irrelevant postings
+
+| | |
+| --- | --- |
+| **Statement** | From the little a job alert delivers — title, employer and location — coarse qualification keeps the postings relevant to the candidate and sorts out the irrelevant ones: it misses few relevant postings and passes few irrelevant ones. |
+| **Origin** | The candidate's concern: this is the crux of Klarflux — if the right postings are not found and proposed, the application has little value. |
+| **Used in** | ADR-0013 (three-stage qualification), ADR-0020 (role fit), #13 (keyword rules) |
+| **Signals for** | Spot checks of filtered postings find hardly any the candidate would have wanted; few passed postings are dismissed at first glance. |
+| **Signals against** | Spot checks find relevant postings among the filtered ones; the review queue fills with postings the candidate dismisses immediately; listings carry too little information to judge. |
+| **Review points** | During calibration of role fit; monthly in daily use. |
+| **Status** | Open — critical: the value of Klarflux depends on it. |
+| **Result** | — |
+| **Note** | Measuring it needs the candidate's verdict per posting (keep or dismiss) and spot checks of filtered postings; both are prerequisites of calibration. |

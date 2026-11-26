@@ -36,6 +36,7 @@ If a task seems to require breaking one of these rules, stop and ask.
 - **One step at a time** for tasks the owner does himself; check each step before giving the next.
 - **No document changes without agreement.** Show the proposed wording first.
 - **Honest assessments**, no flattery.
+- **Mark hypotheses.** Ideas that are plausible but not proven are recorded in [`docs/hypotheses.md`](docs/hypotheses.md) with signals for and against and a review point, referenced by ID where they are used, and tested in the owner's own use.
 - **Guard the scope.** Ideas outside the current increment become coarse backlog items (label `later`), not stories. Stories are refined just in time.
 - **Verify before recommending.** Establish the cause of a problem with a test before proposing a fix. After a fix, check every affected place: files, commits, issues and pull requests.
 - **State lives in the repository, not in the chat.** After every merge, check that the board, issues, CHANGELOG and docs are current, so that a new session can continue from the repository alone.
