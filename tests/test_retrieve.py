@@ -7,6 +7,7 @@ import pytest
 from klarflux.models import CoarseOutcome, Posting, RunStatus, RunTrigger
 from klarflux.retrieve import (
     Retrieval,
+    build_run,
     error_type,
     identifier,
     main,
@@ -65,9 +66,30 @@ def test_interrupted_run_is_healed_in_the_next_run() -> None:
     assert (healed.new, healed.handed_over) == (0, 4)
 
 
-def test_active_rules_are_reported_as_not_applied() -> None:
-    store = InMemoryStorage(rules=[rule()])
-    assert retrieve(synthetic.alert_files(), store).rules_not_applied == 1
+def test_filtered_postings_are_stored_but_not_handed_over() -> None:
+    no_owner = rule(rule_id="no-owner", keywords=("Product Owner",), statement="No owner roles")
+    store = InMemoryStorage(rules=[no_owner])
+    result = retrieve(synthetic.alert_files(), store)
+    assert (result.new, result.filtered, result.passed, result.handed_over) == (4, 1, 3, 3)
+    assert result.filtered_by_rule == {"no-owner": 1}
+    filtered = [p for p in store.postings if p.outcome is CoarseOutcome.FILTERED]
+    assert [p.rule_ids for p in filtered] == [("no-owner",)]
+    assert filtered[0].posting_key not in {i.posting_key for i in store.review_queue}
+
+
+def test_run_log_counts_filtered_postings() -> None:
+    no_owner = rule(rule_id="no-owner", keywords=("Product Owner",), statement="No owner roles")
+    store = InMemoryStorage(rules=[no_owner])
+    result = retrieve(synthetic.alert_files(), store)
+    started = datetime(2026, 11, 26, 4, 30, tzinfo=UTC)
+    logged = build_run(result, started, started + timedelta(seconds=5))
+    assert (logged.postings_passed, logged.postings_filtered) == (3, 1)
+    assert logged.filtered_by_rule == {"no-owner": 1}
+
+
+def test_proposed_rules_are_not_applied() -> None:
+    store = InMemoryStorage(rules=[rule(keywords=("Product",), status="proposed")])
+    assert retrieve(synthetic.alert_files(), store).filtered == 0
 
 
 def test_report_logs_counts_only(capsys: pytest.CaptureFixture[str]) -> None:
@@ -75,9 +97,9 @@ def test_report_logs_counts_only(capsys: pytest.CaptureFixture[str]) -> None:
     report(retrieve(synthetic.alert_files(), store))
     line = capsys.readouterr().out.strip()
     assert line == (
-        "postings.retrieve files=4 postings=4 duplicates=1 known=0 new=4 handed_over=4 "
+        "postings.retrieve files=4 postings=4 duplicates=1 known=0 new=4 filtered=0 handed_over=4 "
         "unsupported=1 "
-        "errors=1 invalid_rows=0 foreign_tabs=0 rules_not_applied=0 error_no_postings=1"
+        "errors=1 invalid_rows=0 foreign_tabs=0 error_no_postings=1"
     )
 
 

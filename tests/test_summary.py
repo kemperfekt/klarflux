@@ -30,6 +30,7 @@ def test_successful_run_shows_figures_without_next_step() -> None:
     assert "| Run ID | `gh-123-1` |" in text
     assert "| Trigger | scheduled |" in text
     assert "| Handed over | 3 |" in text
+    assert "| Filtered | 0 |" in text
     assert "Error type" not in text
     assert "Troubleshooting" not in text
 
