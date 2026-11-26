@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- *Retrieve postings* runs every morning at 04:30 UTC, one run at a time, and writes a content-free summary with run ID, status and error type on its run page; the setup guide explains the schedule, how to pause it and how to troubleshoot each error type. Run log error types include the HTTP status, e.g. `httperror-404` (#20).
 - Every retrieval run appends one row to the run log in the sheet, with technical figures only, also when it fails after it has started (#21).
 - Each retrieval run hands over every passed posting that is not yet in the review queue, including postings left over from an interrupted run; the review queue gains the column `location` (#10).
 - Retrieval stores only new postings in the Klarflux sheet: Sheets storage with contract headers, write protection with warnings, plain-text writes and validated reads; the workflow *Retrieve postings* replaces *Extract alerts* (#8).

@@ -3,9 +3,20 @@ name: Retrieve postings
 # Reads the alert buffer as the service account (Workload Identity Federation,
 # ADR-0017), extracts postings from job alerts, skips known postings and
 # appends new ones to the Klarflux sheet (#8). Logs counts only (P8).
+# Runs every morning (#20) and can be started by hand; writes a content-free
+# summary on the run page.
 
 on:
+  schedule:
+    # 04:30 UTC: 05:30 in German winter time, 06:30 in summer time.
+    # GitHub often starts scheduled runs some minutes late.
+    - cron: "30 4 * * *"
   workflow_dispatch:
+
+# One run at a time; a run that starts while another is in progress waits.
+concurrency:
+  group: retrieve-postings
+  cancel-in-progress: false
 
 permissions:
   contents: read
