@@ -61,7 +61,7 @@ def retrieve(files: Iterable[bytes], storage: Storage, today: date | None = None
     )
 
 
-def report(result: Retrieval, invalid_rows: int = 0) -> None:
+def report(result: Retrieval, invalid_rows: int = 0, foreign_tabs: int = 0) -> None:
     e = result.extraction
     log_event(
         "postings.retrieve",
@@ -74,6 +74,7 @@ def report(result: Retrieval, invalid_rows: int = 0) -> None:
         unsupported=e.unsupported,
         errors=sum(e.errors.values()),
         invalid_rows=invalid_rows,
+        foreign_tabs=foreign_tabs,
         rules_not_applied=result.rules_not_applied,
         **{f"error_{kind}": count for kind, count in sorted(e.errors.items())},
     )
@@ -192,8 +193,9 @@ def main(
     except Exception as failure:
         write_summary(build_run(None, started_at, now(), failure))
         raise
-    report(result, invalid_rows=getattr(storage, "invalid_rows", 0))
-    write_summary(run, handed_over=result.handed_over)
+    foreign_tabs = getattr(storage, "foreign_tabs", 0)
+    report(result, invalid_rows=getattr(storage, "invalid_rows", 0), foreign_tabs=foreign_tabs)
+    write_summary(run, handed_over=result.handed_over, foreign_tabs=foreign_tabs)
     return 0
 
 

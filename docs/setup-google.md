@@ -94,7 +94,7 @@ In the repository: *Settings → Secrets and variables → Actions → New repos
 3. In the `Klarflux` folder, create an empty Google Sheet, for example `Klarflux Daten`.
 4. Share it with the service account's e-mail address as **Editor**; do not notify.
 5. Store its ID as the GitHub secret `KLARFLUX_SHEET_ID`: the part of the sheet's URL between `/d/` and `/edit`.
-6. *Actions → Retrieve postings → Run workflow*. The first run creates the tabs and header rows of the [sheet contract](sheet-contract.md) and protects the tabs Klarflux writes.
+6. *Actions → Retrieve postings → Run workflow*. The first run creates the tabs and header rows of the [sheet contract](sheet-contract.md) and protects the tabs Klarflux writes. It also deletes the empty default tab of the new sheet; tabs you add yourself are kept as long as they hold data.
 
 ## 11. Daily run
 

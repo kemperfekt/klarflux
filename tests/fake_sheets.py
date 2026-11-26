@@ -14,9 +14,14 @@ class FakeSheetsApi:
         return dict(self.ids)
 
     def add_tab(self, title: str) -> int:
-        self.ids[title] = len(self.ids) + 1
+        self.ids[title] = max(self.ids.values(), default=0) + 1
         self.data[title] = []
         return self.ids[title]
+
+    def delete_tab(self, sheet_id: int) -> None:
+        title = next(t for t, i in self.ids.items() if i == sheet_id)
+        del self.ids[title]
+        self.data.pop(title, None)
 
     def read(self, tab: str) -> list[list[str]]:
         return [list(row) for row in self.data.get(tab, [])]
