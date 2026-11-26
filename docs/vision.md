@@ -38,7 +38,7 @@ Klarflux follows three stages. Each stage hands over fewer, better postings to t
 
 | Area | Description |
 | --- | --- |
-| **Profile** | Build a matching profile from three perspectives: *origin* (AI analysis of career history and possible trajectories), *frame* (interview: qualitative and quantitative needs such as culture, commute, work model, workload, salary) and *aspiration* (the candidate's own description of their dream job). The frame consists of *limits*, which filter, and *preferences*, which weight; origin and aspiration generate *role hypotheses*. |
+| **Profile** | Build a matching profile from three perspectives: *background* (AI analysis of career history and possible trajectories), *frame* (interview: qualitative and quantitative needs such as culture, commute, work model, workload, salary) and *aspiration* (the candidate's own description of their dream job). The frame consists of *limits*, which filter, and *preferences*, which weight; background and aspiration generate *role hypotheses*. |
 | **Sources** | Derive a source portfolio per role hypothesis (major portals, guided e-mail alerts, niche/regional portals, individual employers, industries) and continuously test sources for the quality of their results. |
 | **Assessment** | Analyse postings: extract requirements, map each to evidence from the experience inventory or mark it as a gap, and score the fit. |
 | **Documents** | Select the most relevant experience building blocks per career station and draft CV and cover letter. The personal story of the cover letter comes from the candidate. |
