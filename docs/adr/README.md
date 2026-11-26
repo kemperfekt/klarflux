@@ -24,3 +24,4 @@ New records: copy [`template.md`](template.md), use the next free number, and su
 | [0016](0016-data-protection-assessment-for-personal-use.md) | Data protection assessment for personal use | Accepted |
 | [0017](0017-access-to-job-alerts-and-google-storage.md) | Access to job alerts and Google storage | Accepted |
 | [0018](0018-domain-model.md) | Domain model | Accepted |
+| [0019](0019-aggregators-and-origins.md) | Aggregators and origins | Accepted |

@@ -9,19 +9,24 @@ When a new term is introduced, add it here in the same pull request.
 | Term | German | Definition |
 | --- | --- | --- |
 | **Candidate** | Bewerber | The person searching for a job and the only decision-maker in the system. |
-| **Posting** | Stellenanzeige | A job advertisement, identified by its canonical URL or the employer's job ID. Holds what the posting says, not what the candidate thinks of it (ADR-0018). |
+| **Posting** | Stellenanzeige | A job advertisement as published by the employer, identified by its origin's job ID or URL. Holds what the posting says, not what the candidate thinks of it (ADR-0018, ADR-0019). |
 | **Listing** | Listing | A posting with only source, posting key, title, employer, location, link and dates, as job alerts deliver it. Enough for coarse qualification. |
 | **Complete posting** | Vollständige Stellenanzeige | A posting whose information groups needed for assessment are filled, or marked as *not stated* after they were looked for; completed from the posting text, the employer's website, an answer from the employer or the candidate. Required for fine qualification and applications. |
 | **Information group** | Informationsgruppe | A group of posting content answering one kind of question: role, requirements, working conditions, work environment, employer. Every value records its source and date. |
 | **Pipeline** | Pipeline | The candidate's curated list of postings currently under consideration. |
 | **Posting inventory** | Stellenbestand | The raw, deduplicated collection of all postings found, before assessment. |
-| **Source** | Quelle | A place postings come from: portal, e-mail alert, employer career page, ATS board. |
+| **Source** | Quelle | A place postings come from, in one of three roles: aggregator, origin or candidate (ADR-0019). |
+| **Aggregator** | Aggregator | A source that distributes postings of many employers, such as a job portal or its e-mail alerts. Delivers findings, not postings. |
+| **Origin** | Ursprung | Where an employer publishes its own postings: its career page or the public job board of its applicant tracking system. The authoritative version of a posting. |
+| **Origin not found** | Ursprung nicht gefunden | State of a finding whose origin could not be found unambiguously; kept with its link and a note that it can be completed in the chat or by hand. |
 | **Source connector** | — | A code module that retrieves postings from one type of source deterministically. |
 | **Source register** | Quellenregister | The candidate-managed list of sources with type, address or query, interval and status. |
 | **Source status** | Quellenstatus | Per source: last attempt, last complete success, number of postings and errors. |
 | **Review queue** | Prüfqueue | Postings that passed coarse qualification and are waiting for fine qualification. |
 | **Coarse qualification** | Grobqualifizierung | Automatic filter for postings that are fundamentally out of question; starts with candidate-maintained keyword rules (ADR-0013). |
 | **Employer litmus test** | Kununu-Lackmustest | Part of coarse qualification: a check of the employer's public review figures, once per employer, resulting in *unremarkable*, *critical voices present*, *predominantly critical* or *unknown* (ADR-0014). |
+| **Employer** | Arbeitgeber | The organisation that publishes a posting; holds its origin, employer profile and litmus test result. Either discovered through findings or watched. |
+| **Watched employer** | Beobachteter Arbeitgeber | An employer the candidate added, or approved after a proposal; its origin is read daily as a source. |
 | **Employer profile** | Unternehmensprofil | Per-employer research for fine qualification: employee reviews, financial performance, product strategy, culture and values, each with its source. |
 | **Fine qualification** | Feinqualifizierung | Review of pre-qualified postings with the candidate, in dialogue, leading to the decision whether to apply. |
 
@@ -103,7 +108,7 @@ Conditions are described on two sides: what a posting offers, and what the candi
 | --- | --- | --- |
 | **Run** | Lauf | One execution of the system, scheduled or manual. |
 | **Sheet contract** | — | The documented tabs, columns and owners of the Klarflux sheet ([sheet-contract.md](sheet-contract.md)). |
-| **Finding** | Fund | A posting as found in one source on one day, before deduplication against known postings. |
+| **Finding** | Fund | A pointer to a posting from one source on one day. Several findings can point to the same posting (ADR-0019). |
 | **Alert buffer** | Alert-Puffer | Folder in the candidate's Google Drive into which the export script copies new alert messages; files are deleted after three days (ADR-0017). |
 | **Storage interface** | — | The only way code reads and writes stored records; keeps Google Sheets replaceable (P6). |
 | **Run log** | Laufprotokoll | The record of a run in the candidate's sheet: input, results, rules applied, errors, cost. |
