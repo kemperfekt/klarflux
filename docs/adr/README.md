@@ -18,10 +18,11 @@ New records: copy [`template.md`](template.md), use the next free number, and su
 | [0010](0010-english-as-project-language.md) | English as project language | Accepted |
 | [0011](0011-privacy-by-design.md) | Privacy by design | Accepted |
 | [0012](0012-mvp-starts-with-retrieval.md) | MVP starts with retrieval | Accepted |
-| [0013](0013-three-stage-qualification.md) | Three-stage qualification | Accepted |
+| [0013](0013-three-stage-qualification.md) | Three-stage qualification | Accepted; keyword-only method superseded by ADR-0020 |
 | [0014](0014-employer-litmus-test.md) | Employer litmus test in coarse qualification | Accepted |
 | [0015](0015-technology-choice.md) | Technology choice | Accepted |
 | [0016](0016-data-protection-assessment-for-personal-use.md) | Data protection assessment for personal use | Accepted |
 | [0017](0017-access-to-job-alerts-and-google-storage.md) | Access to job alerts and Google storage | Accepted |
 | [0018](0018-domain-model.md) | Domain model | Accepted |
 | [0019](0019-aggregators-and-origins.md) | Aggregators and origins | Accepted |
+| [0020](0020-role-fit-from-drivers.md) | Role fit from the candidate's drivers | Accepted |

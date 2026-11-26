@@ -53,7 +53,12 @@ Conditions are described on two sides: what a posting offers, and what the candi
 | **Frame** | Rahmen | The candidate's needs and preferences regarding working conditions and work environment (e.g. culture, hierarchy, agility). Part of the matching profile. |
 | **Limit (must-have)** | Grenze | A frame condition that must be met, e.g. no mandatory intercontinental travel. Violating a documented limit is a red flag. |
 | **Preference (nice-to-have)** | Präferenz | A frame condition that is desired but negotiable, e.g. 80 % workload or a bike leasing benefit. Affects the score or ranking, never excludes. |
-| **Target picture** | Zielbild | The approved result of CV analysis and exploratory dialogue: role hypotheses, limits and preferences. Basis for coarse qualification rules. |
+| **Target picture** | Zielbild | The approved result of CV analysis and exploratory dialogue: drivers, role profile, role hypotheses, limits and preferences. Basis for coarse qualification (ADR-0020). |
+| **Drivers** | Antriebe | What moves the candidate: purpose, enjoyment, effectiveness (where and under which conditions the candidate was self-effective) and development. Elicited in the career interview; a hypothesis under test (ADR-0020). |
+| **Career interview** | Karriere-Interview | The dialogue in which Claude and the candidate elicit the drivers, starting from the experience inventory. |
+| **Role profile** | Rollenprofil | Plain-words description of which roles fit and why, derived from the drivers; example roles illustrate it. |
+| **Role fit** | Rollenpassung | Coarse qualification by a small AI model: *fits*, *does not fit* or *unsure* against the role profile, with a reason; only *does not fit* filters. |
+| **New for you** | Neu für dich | Mark for a role type the role profile does not mention but that plausibly fits the drivers; such postings pass. |
 
 ## Experience
 
@@ -97,10 +102,10 @@ Conditions are described on two sides: what a posting offers, and what the candi
 
 | Term | German | Definition |
 | --- | --- | --- |
-| **Matching profile** | Matchingprofil | Combination of origin, frame and aspiration used to generate role hypotheses and filter postings. In the assessment core increment, only the frame is used, taken from the existing sheet. |
-| **Origin** | Herkunft | AI analysis of the candidate's history and possible career trajectories. |
+| **Matching profile** | Matchingprofil | Combination of background, frame and aspiration used to generate role hypotheses and filter postings. In the assessment core increment, only the frame is used, taken from the existing sheet. |
+| **Background** | Herkunft | AI analysis of the candidate's history and possible career trajectories. |
 | **Aspiration** | Wunsch | The candidate's own description of their dream job. |
-| **Role hypothesis** | Rollenhypothese | A role considered promising, derived from origin and aspiration; measured by the results it produces. |
+| **Role hypothesis** | Rollenhypothese | A role considered promising, derived from background and aspiration; measured by the results it produces. |
 
 ## Operation
 
