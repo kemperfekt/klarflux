@@ -49,6 +49,29 @@ def test_structure_is_idempotent() -> None:
     assert len(api.protected) == len(SYSTEM_TABS)
 
 
+def test_empty_tabs_outside_the_contract_are_deleted() -> None:
+    api = FakeSheetsApi()
+    api.add_tab("Sheet1")
+    api.add_tab("blank rows")
+    api.data["blank rows"] = [["", ""], []]
+    store = SheetsStorage(api)
+    store.ensure_structure()
+    assert set(api.ids) == set(TABS)
+    assert store.foreign_tabs == 0
+
+
+def test_tabs_outside_the_contract_with_data_are_kept_and_counted() -> None:
+    api = FakeSheetsApi()
+    api.add_tab("notes")
+    api.data["notes"] = [["", "my note"]]
+    store = SheetsStorage(api)
+    store.ensure_structure()
+    assert api.data["notes"] == [["", "my note"]]
+    assert store.foreign_tabs == 1
+    store.ensure_structure()
+    assert store.foreign_tabs == 1
+
+
 def test_header_of_a_tab_with_data_is_never_changed() -> None:
     api = FakeSheetsApi()
     api.add_tab("postings")
@@ -182,3 +205,10 @@ def test_google_api_protects_with_warning_only() -> None:
     protected = body["requests"][0]["addProtectedRange"]["protectedRange"]
     assert protected["warningOnly"] is True
     assert protected["range"] == {"sheetId": 7}
+
+
+def test_google_api_deletes_tab_by_id() -> None:
+    service = MagicMock()
+    GoogleSheetsApi("sheet-id", service=service).delete_tab(0)
+    body = service.spreadsheets().batchUpdate.call_args.kwargs["body"]
+    assert body == {"requests": [{"deleteSheet": {"sheetId": 0}}]}

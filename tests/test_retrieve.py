@@ -77,7 +77,7 @@ def test_report_logs_counts_only(capsys: pytest.CaptureFixture[str]) -> None:
     assert line == (
         "postings.retrieve files=4 postings=4 duplicates=1 known=0 new=4 handed_over=4 "
         "unsupported=1 "
-        "errors=1 invalid_rows=0 rules_not_applied=0 error_no_postings=1"
+        "errors=1 invalid_rows=0 foreign_tabs=0 rules_not_applied=0 error_no_postings=1"
     )
 
 

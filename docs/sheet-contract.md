@@ -31,7 +31,7 @@ New columns are added by the story that needs them, together with the model chan
 
 ## Protection and validation
 
-- **Structure:** Klarflux creates missing tabs and header rows. A header that differs from this contract is updated only while the tab holds no data; otherwise the run stops, because existing rows would be misread.
+- **Structure:** Klarflux creates missing tabs and header rows. A header that differs from this contract is updated only while the tab holds no data; otherwise the run stops, because existing rows would be misread. Tabs outside this contract are deleted when they hold no data, such as the default tab of a new sheet; tabs outside the contract that hold data are never changed, only counted in the log and the run summary.
 - **Write protection:** the tabs Klarflux writes (`postings`, `review_queue`, `runs`) are protected with a warning on manual edits. Nobody is locked out, but accidental edits are noticed.
 - **Plain text only:** values are written as plain text (`RAW`); Google Sheets never interprets them as formulas. This prevents formula injection through posting titles or employer names, which come from third parties.
 - **Clean input:** control and invisible format characters are removed, whitespace is collapsed, and text fields are limited to 500 characters.

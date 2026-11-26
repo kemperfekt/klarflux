@@ -56,6 +56,8 @@ class SheetsApi(Protocol):
 
     def add_tab(self, title: str) -> int: ...
 
+    def delete_tab(self, sheet_id: int) -> None: ...
+
     def read(self, tab: str) -> list[list[str]]:
         """All rows of a tab, including the header, as text."""
         ...
@@ -123,12 +125,15 @@ class SheetsStorage:
     def __init__(self, api: SheetsApi) -> None:
         self.api = api
         self.invalid_rows = 0
+        self.foreign_tabs = 0
 
     def ensure_structure(self) -> None:
         """Create missing tabs and headers, check existing headers, protect system tabs.
 
         A header that differs from the contract is updated only while the tab holds
         no data; otherwise the run stops, because existing rows would be misread.
+        Tabs outside the contract are deleted when they hold no data, such as the
+        default tab of a new sheet; tabs with data are left alone and counted.
         """
         tabs = self.api.tabs()
         for title, model in TABS.items():
@@ -141,6 +146,14 @@ class SheetsStorage:
                 if any(any(row) for row in rows[1:]):
                     raise SheetContractError(f"header of tab '{title}' differs from the contract")
                 self.api.write_header(title, columns(model))
+        self.foreign_tabs = 0
+        for title, sheet_id in tabs.items():
+            if title in TABS:
+                continue
+            if any(any(row) for row in self.api.read(title)):
+                self.foreign_tabs += 1
+            else:
+                self.api.delete_tab(sheet_id)
         protected = self.api.protected_tabs()
         for title in SYSTEM_TABS:
             if tabs[title] not in protected:
@@ -239,6 +252,10 @@ class GoogleSheetsApi:
         reply = self._sheets.batchUpdate(spreadsheetId=self._id, body=request).execute()
         sheet_id: int = reply["replies"][0]["addSheet"]["properties"]["sheetId"]
         return sheet_id
+
+    def delete_tab(self, sheet_id: int) -> None:
+        request = {"requests": [{"deleteSheet": {"sheetId": sheet_id}}]}
+        self._sheets.batchUpdate(spreadsheetId=self._id, body=request).execute()
 
     def read(self, tab: str) -> list[list[str]]:
         reply = self._sheets.values().get(spreadsheetId=self._id, range=f"'{tab}'").execute()

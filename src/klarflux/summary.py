@@ -23,7 +23,7 @@ def troubleshooting_link() -> str:
     return TROUBLESHOOTING
 
 
-def render(run: Run, handed_over: int | None = None) -> str:
+def render(run: Run, handed_over: int | None = None, foreign_tabs: int = 0) -> str:
     rows = [
         ("Run ID", f"`{run.run_id}`"),
         ("Trigger", run.trigger.value),
@@ -36,6 +36,8 @@ def render(run: Run, handed_over: int | None = None) -> str:
     ]
     if handed_over is not None:
         rows.append(("Handed over", str(handed_over)))
+    if foreign_tabs:
+        rows.append(("Tabs outside the contract", str(foreign_tabs)))
     lines = [
         f"## Retrieve postings — {run.status.value}",
         "",
@@ -51,9 +53,9 @@ def render(run: Run, handed_over: int | None = None) -> str:
     return "\n".join(lines) + "\n"
 
 
-def write(run: Run, handed_over: int | None = None) -> None:
+def write(run: Run, handed_over: int | None = None, foreign_tabs: int = 0) -> None:
     path = os.environ.get("GITHUB_STEP_SUMMARY")
     if not path:
         return
     with open(path, "a", encoding="utf-8") as summary:
-        summary.write(render(run, handed_over))
+        summary.write(render(run, handed_over, foreign_tabs))

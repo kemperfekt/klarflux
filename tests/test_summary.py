@@ -55,6 +55,11 @@ def test_failed_run_shows_error_type_and_next_step(monkeypatch: pytest.MonkeyPat
     ) in text
 
 
+def test_tabs_outside_the_contract_are_shown_only_when_present() -> None:
+    assert "Tabs outside the contract" not in render(run())
+    assert "| Tabs outside the contract | 2 |" in render(run(), foreign_tabs=2)
+
+
 def test_link_falls_back_to_repository_path(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("GITHUB_REPOSITORY", raising=False)
     assert troubleshooting_link() == "docs/setup-google.md#troubleshooting"
