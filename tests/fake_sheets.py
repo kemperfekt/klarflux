@@ -25,6 +25,13 @@ class FakeSheetsApi:
         self.appends += 1
         self.data.setdefault(tab, []).extend(list(row) for row in rows)
 
+    def write_header(self, tab: str, header: list[str]) -> None:
+        rows = self.data.setdefault(tab, [])
+        if rows:
+            rows[0] = list(header)
+        else:
+            rows.append(list(header))
+
     def protected_tabs(self) -> set[int]:
         return set(self.protected)
 

@@ -170,6 +170,7 @@ class ReviewItem(Record):
     posting_key: Text
     title: Text
     employer: Text
+    location: Text | None = None
     url: Url
     found_on: date
     handed_over_on: date
@@ -183,6 +184,7 @@ class ReviewItem(Record):
             posting_key=posting.posting_key,
             title=posting.title,
             employer=posting.employer,
+            location=posting.location,
             url=posting.url,
             found_on=posting.found_on,
             handed_over_on=handed_over_on,

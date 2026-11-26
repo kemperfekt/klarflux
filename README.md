@@ -36,6 +36,8 @@ flowchart LR
   sheet -- "review queue" --> fine
 ```
 
+Fine qualification works from the `review_queue` tab: each run hands over every posting that passed, and the predecessor solution picks up the items whose hand-over date is later than its last session.
+
 The mailbox never leaves Google: the daily run can read only the alert buffer, authenticates without a stored key, and writes its results to the sheet (ADR-0017).
 
 ## Current state
@@ -47,8 +49,9 @@ The mailbox never leaves Google: the daily run can read only the alert buffer, a
 | Alert export and keyless Google access | Done |
 | Extract postings from LinkedIn alerts (#6) | Done |
 | New postings only (#8) | Done |
-| Review queue (#10) | Next |
-| Run log (#21), daily run (#20) | Planned |
+| Review queue (#10) | Done |
+| Run log (#21) | Next |
+| Daily run (#20) | Planned |
 | Coarse qualification rules (#11) | Planned |
 
 The [board](https://github.com/users/kemperfekt/projects/6) shows the current work; the [story map](docs/story-map.md) shows the plan.
