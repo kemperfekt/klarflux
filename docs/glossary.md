@@ -9,7 +9,10 @@ When a new term is introduced, add it here in the same pull request.
 | Term | German | Definition |
 | --- | --- | --- |
 | **Candidate** | Bewerber | The person searching for a job and the only decision-maker in the system. |
-| **Posting** | Stellenanzeige | A job advertisement, identified by its canonical URL or the employer's job ID. |
+| **Posting** | Stellenanzeige | A job advertisement, identified by its canonical URL or the employer's job ID. Holds what the posting says, not what the candidate thinks of it (ADR-0018). |
+| **Listing** | Listing | A posting with only source, posting key, title, employer, location, link and dates, as job alerts deliver it. Enough for coarse qualification. |
+| **Complete posting** | Vollständige Stellenanzeige | A posting whose information groups needed for assessment are filled, or marked as *not stated* after they were looked for; completed from the posting text, the employer's website, an answer from the employer or the candidate. Required for fine qualification and applications. |
+| **Information group** | Informationsgruppe | A group of posting content answering one kind of question: role, requirements, working conditions, work environment, employer. Every value records its source and date. |
 | **Pipeline** | Pipeline | The candidate's curated list of postings currently under consideration. |
 | **Posting inventory** | Stellenbestand | The raw, deduplicated collection of all postings found, before assessment. |
 | **Source** | Quelle | A place postings come from: portal, e-mail alert, employer career page, ATS board. |
@@ -36,6 +39,7 @@ Conditions are described on two sides: what a posting offers, and what the candi
 | **Location** | Standort | Place of work; for on-site and hybrid models, assessed by door-to-door commute time. |
 | **Travel requirements** | Pflichtreisen | Mandatory travel (customers, onboarding, headquarters, offsites), with frequency, duration and destination. |
 | **Contract type** | Vertragsart | Permanent or fixed-term, direct employment or contractor arrangement. |
+| **Work environment** | Arbeitsumfeld | Company culture, leadership style, hierarchy and way of working (e.g. agility). An information group of its own, next to working conditions. |
 
 ## Candidate frame
 
@@ -62,8 +66,9 @@ Conditions are described on two sides: what a posting offers, and what the candi
 | **Requirement** | Anforderung | A single expectation extracted from a posting (experience, skill, responsibility, condition). |
 | **Evidence** | Beleg | An experience entry that substantiates a requirement. |
 | **Gap** | Lücke | A requirement without sufficient evidence. |
-| **Requirement mapping** | — | The result of matching each requirement to evidence or a gap. Shared core of assessment and document creation. |
-| **Assessment** | Bewertung | The evaluation of a posting: requirement mapping, criterion scores, score, coverage, red flags and reasoning. |
+| **Assessment** | Bewertung | The evaluation of a posting, consisting of job fit and requirement mapping, each tied to the state of posting and candidate data it is based on (ADR-0018). |
+| **Job fit** | Stellenpassung | *Does the job fit me?* A complete posting checked against the target picture: limits and preferences met, violated or unknown, criterion scores, score, coverage, red flags and reasoning. Decides whether to apply. |
+| **Requirement mapping** | Anforderungsabgleich | *Do I fit the job?* The result of matching each requirement to evidence or a gap, with reasoning on which gaps are acceptable. Basis for the application documents. |
 | **Criterion** | Kriterium | A weighted dimension of the assessment, e.g. task fit, work model, governance, compensation, interest. |
 | **Score** | Passung | The weighted result across all criteria that could be evaluated. |
 | **Coverage** | Abdeckung | The share of criterion weight that could be evaluated; unknown criteria reduce coverage, not the score. |
@@ -79,6 +84,7 @@ Conditions are described on two sides: what a posting offers, and what the candi
 | **Hard exclusion** | Ausschluss | A rule that removes matching postings from suggestions. Used sparingly (P9). |
 | **Soft weighting** | Gewichtung | A rule that raises or lowers the score without excluding. |
 | **Rule proposal** | Regelvorschlag | A rule derived from feedback by the agent; takes effect only after approval (ADR-0008). |
+| **Learning** | Lernsatz | An explicit, readable insight proposed by the AI from feedback and application outcomes, e.g. an acceptable gap, a red flag or an equivalence between requirement and experience. Takes effect only after approval; never learned implicitly (ADR-0018). |
 | **Outlier** | Ausreißer | A deliberately labelled suggestion outside the current rules, used to detect over-filtering. |
 | **Drop warning** | Frühwarnung | A notification when the number of suggestions drops significantly. |
 
