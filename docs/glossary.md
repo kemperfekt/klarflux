@@ -23,7 +23,7 @@ When a new term is introduced, add it here in the same pull request.
 | **Source register** | Quellenregister | The candidate-managed list of sources with type, address or query, interval and status. |
 | **Source status** | Quellenstatus | Per source: last attempt, last complete success, number of postings and errors. |
 | **Review queue** | Prüfqueue | Postings that passed coarse qualification and are waiting for fine qualification. |
-| **Coarse qualification** | Grobqualifizierung | Automatic filter for postings that are fundamentally out of question; starts with candidate-maintained keyword rules (ADR-0013). |
+| **Coarse qualification** | Grobqualifizierung | Automatic filter for postings that are fundamentally out of question; hard exclusions by keyword rules and role fit against the role profile (ADR-0013, ADR-0020). |
 | **Employer litmus test** | Kununu-Lackmustest | Part of coarse qualification: a check of the employer's public review figures, once per employer, resulting in *unremarkable*, *critical voices present*, *predominantly critical* or *unknown* (ADR-0014). |
 | **Employer** | Arbeitgeber | The organisation that publishes a posting; holds its origin, employer profile and litmus test result. Either discovered through findings or watched. |
 | **Watched employer** | Beobachteter Arbeitgeber | An employer the candidate added, or approved after a proposal; its origin is read daily as a source. |

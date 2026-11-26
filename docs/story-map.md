@@ -7,7 +7,7 @@ This map is the working basis for the backlog. Accepted stories are transferred 
 | # | Activity | Who |
 | --- | --- | --- |
 | 1 | Manage sources | Candidate names sources in the chat; Claude maintains the source register |
-| 2 | Maintain coarse qualification rules | Candidate states rules in the chat; Claude formulates them and writes them after approval |
+| 2 | Shape the role profile | Career interview with Claude; drivers and role profile approved by the candidate; few hard exclusions as keyword rules (ADR-0020) |
 | 3 | Set up e-mail job alerts | Candidate sets up alerts following Claude's guidance; the system reads the Gmail label |
 | 4 | Daily run | System, automatic; the candidate asks Claude in the chat for the status |
 | 5 | Spot-check filtered-out postings | Claude shows random samples; the candidate confirms or flags them |
@@ -44,19 +44,26 @@ Interaction principle: the candidate works in dialogue with Claude; the sheet is
 - The existing tabs remain unchanged; nothing is deleted or overwritten.
 - Given postings already in the existing posting inventory, when they are found again, then they are treated as known and not reported as new.
 
-## 2 — Rules for coarse qualification
+## 2 — Role profile and coarse qualification
 
-To be refined when the MVP increment is planned. Agreed so far:
+Revised by ADR-0020: coarse qualification judges role fit against a role profile derived from the candidate's drivers; keyword rules remain for a few hard exclusions.
 
-- An initial rule set is taken over from the predecessor solution's sheet and activated only after approval.
-- Every rule is marked *must-have* or *nice-to-have*. A must-have filters a posting out only on a clear violation; a nice-to-have never filters but marks the posting and ranks it higher in the review queue. Unknown information never filters.
-- Rules can be added, changed or removed in the chat at any time; changes take effect after approval and remain in the history.
+- **Career interview** (#81): Claude elicits purpose, enjoyment, effectiveness and development from the experience inventory and a dialogue; drivers and role profile take effect after approval (H1).
+- **Role fit in shadow mode** (#82): each posting is classified as fits, does not fit or unsure, with a reason and a new-for-you mark, without filtering; the candidate's verdict per posting is recorded (H1, H5).
+- **Hard exclusions** (#12): keyword rules (#13) for what never fits, such as internships.
+- **Spot checks** (#18): samples of filtered-out postings; flagged cases become proposed learnings (H5).
+- Unknown information never filters; changes take effect after approval and remain in the history.
+
+## Order of the next increments
+
+1. Career interview (#81), then role fit in shadow mode (#82) with spot checks (#18) — the crux of Klarflux (H5).
+2. Spike on origin resolution (#83, H2); depending on the result, finding the origin (#84), employer as entity (#85) with litmus test (#17, H3), watched employers (#86) and single postings handed over by the candidate (#87) (ADR-0019).
+3. Further aggregators such as StepStone or Indeed (#5): only after role fit works, because more listings help only if coarse qualification separates relevant from irrelevant postings.
 
 ## Later (not in the MVP)
 
 Captured as coarse backlog items, refined only when an increment that includes them is planned.
 
-- **Profile building:** Claude analyses CV and experience inventory and guides an exploratory dialogue to shape a target picture; rules are derived from it.
 - **Fine qualification:** assessment core, decision and feedback in one step, employer profile.
 - **Documents:** CV and cover letter composition from the experience inventory.
 - **Coaching:** interview preparation and process guidance.
