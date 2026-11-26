@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Hypothesis register (`docs/hypotheses.md`) with H1 to H5 (drivers, origin resolution, employer reviews, learnings, coarse qualification of listings), label `hypothesis`, and a working-agreement rule to mark unproven ideas.
 - ADR-0020: coarse qualification judges role fit against a role profile derived from the candidate's drivers, elicited in a career interview; keyword rules remain for hard exclusions; shadow mode before filtering; framed as a hypothesis under test. Glossary: duplicate term *Origin* resolved by renaming the matching-profile part to *Background*.
 - Coarse qualification: active keyword rules filter new postings on title and location; filtered postings stay in the sheet with rules and reason and are not handed over; the run log and summary count them (#13).
 - ADR-0019: aggregators, origins and candidate as source roles; a posting is identified by its origin, findings point to it; employer as entity, discovered or watched; glossary updated.
