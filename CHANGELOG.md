@@ -8,10 +8,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- Story map: a first source with full posting text comes before origin resolution and further aggregators (ADR-0023).
 - README status and story map: role fit in shadow mode (#82) is done; verdicts from chat (#94) come next.
 
 ### Added
 
+- Spike #101 on the first source with full posting text (`docs/spikes/0001-first-full-text-source.md`) and ADR-0023: employer career sitemaps as the first full-text source, as a generic source type.
 - Verdicts from the chat (#94): Claude appends the candidate's verdicts (keep or dismiss, optionally with a reason) to the verdict inbox, a Google Doc read through the secret `KLARFLUX_VERDICT_INBOX_ID`; each run validates every line in code and appends new verdicts to the new tab `verdicts`, without duplicates. The run log and summary count verdicts taken over and invalid lines; a missing or unreadable inbox gives a notice and never fails the run.
 - ADR-0022: role fit calls Claude Haiku through the Anthropic API with a key from the secret `KLARFLUX_ANTHROPIC_API_KEY`; the provider is configurable and Vertex AI remains available. The evaluation workflow no longer needs Google access.
 - Failed model calls record their HTTP status in the run log, the run summary and the evaluation, for example `role-fit-model-error-403` (#82).
