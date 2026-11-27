@@ -164,6 +164,28 @@ class Posting(Record):
         return self
 
 
+class RoleFit(StrEnum):
+    FITS = "fits"
+    DOES_NOT_FIT = "does_not_fit"
+    UNSURE = "unsure"
+
+
+class RoleFitResult(Record):
+    """Role fit of one posting against one state of the role profile (ADR-0020).
+
+    Stored separately from the posting and tied to what it was based on
+    (ADR-0018): the profile version and the model that classified it.
+    """
+
+    posting_key: Text
+    classified_on: date
+    fit: RoleFit
+    reason: Text
+    new_for_you: bool = False
+    model: Identifier
+    profile_version: Text
+
+
 class ReviewItem(Record):
     """A posting handed over to fine qualification."""
 
@@ -223,6 +245,7 @@ class Run(Record):
     errors: Count = 0
     error_types: tuple[Identifier, ...] = ()
     cost_eur: Annotated[Decimal, Field(ge=0, decimal_places=4)] = Decimal(0)
+    postings_classified: Count = 0
 
     @model_validator(mode="after")
     def _check(self) -> Self:

@@ -11,7 +11,9 @@ Usage: ``python -m klarflux.retrieve`` with ``KLARFLUX_BUFFER_FOLDER_ID`` and
 ``KLARFLUX_SHEET_ID`` set. Logs counts only (P8).
 
 New postings pass coarse qualification with the active keyword rules (#13);
-only passed postings are handed over to the review queue.
+only passed postings are handed over to the review queue. Afterwards, postings
+without role fit are classified in shadow mode (#82); this step never fails
+the run and reports what is missing.
 """
 
 from __future__ import annotations
@@ -23,10 +25,12 @@ from collections import Counter
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime
+from decimal import Decimal
 
 from klarflux.alerts import Extraction, extract
 from klarflux.logging import log_event
 from klarflux.models import CoarseOutcome, ReviewItem, Run, RunStatus, RunTrigger
+from klarflux.role_fit import Step
 from klarflux.rules import qualify
 from klarflux.storage import Storage
 from klarflux.summary import write as write_summary
@@ -121,13 +125,17 @@ def build_run(
     started_at: datetime,
     finished_at: datetime,
     failure: Exception | None = None,
+    step: Step | None = None,
 ) -> Run:
     """The run log row: technical figures only (P8)."""
     if failure is not None or result is None:
         kind = error_type(failure) if failure is not None else "unknown"
         return failed_run(started_at, finished_at, kind)
     e = result.extraction
-    errors = sum(e.errors.values())
+    kinds = Counter(e.errors)
+    if step is not None:
+        kinds.update(step.errors)
+    errors = sum(kinds.values())
     return Run(
         run_id=run_id(started_at),
         trigger=run_trigger(),
@@ -141,7 +149,9 @@ def build_run(
         postings_filtered=result.filtered,
         filtered_by_rule=dict(sorted(result.filtered_by_rule.items())),
         errors=errors,
-        error_types=tuple(identifier(kind) for kind in sorted(e.errors)),
+        error_types=tuple(identifier(kind) for kind in sorted(kinds)),
+        cost_eur=(step.cost_eur if step else Decimal(0)).quantize(Decimal("0.0001")),
+        postings_classified=step.classified if step else 0,
     )
 
 
@@ -165,17 +175,27 @@ def run_and_log(
     files: Iterable[bytes],
     storage: Storage,
     clock: Callable[[], datetime] = now,
-) -> tuple[Retrieval, Run]:
-    """Run retrieval and append one row to the run log, also when it fails."""
+    role_fit: Callable[[Storage, date], Step] | None = None,
+) -> tuple[Retrieval, Run, Step]:
+    """Run retrieval and role fit and append one row to the run log, also on failure."""
     started_at = clock()
     try:
         result = retrieve(files, storage, today=started_at.date())
     except Exception as failure:
         storage.append_run(build_run(None, started_at, clock(), failure))
         raise
-    run = build_run(result, started_at, clock())
+    step = role_fit(storage, started_at.date()) if role_fit else Step()
+    run = build_run(result, started_at, clock(), step=step)
     storage.append_run(run)
-    return result, run
+    return result, run, step
+
+
+def role_fit_step(storage: Storage, today: date) -> Step:
+    from klarflux.ai import VertexClaude
+    from klarflux.google_drive import read_document
+    from klarflux.role_fit import run_step
+
+    return run_step(storage, today, os.environ, read_document, VertexClaude.from_env)
 
 
 def connect(folder_id: str, sheet_id: str) -> tuple[Iterable[bytes], Storage]:
@@ -189,6 +209,7 @@ def connect(folder_id: str, sheet_id: str) -> tuple[Iterable[bytes], Storage]:
 
 def main(
     connector: Callable[[str, str], tuple[Iterable[bytes], Storage]] = connect,
+    role_fit: Callable[[Storage, date], Step] | None = role_fit_step,
 ) -> int:
     started_at = now()
     folder_id = os.environ.get("KLARFLUX_BUFFER_FOLDER_ID", "")
@@ -199,13 +220,16 @@ def main(
         return 1
     try:
         files, storage = connector(folder_id, sheet_id)
-        result, run = run_and_log(files, storage)
+        result, run, step = run_and_log(files, storage, role_fit=role_fit)
     except Exception as failure:
         write_summary(build_run(None, started_at, now(), failure))
         raise
     foreign_tabs = getattr(storage, "foreign_tabs", 0)
     report(result, invalid_rows=getattr(storage, "invalid_rows", 0), foreign_tabs=foreign_tabs)
-    write_summary(run, handed_over=result.handed_over, foreign_tabs=foreign_tabs)
+    log_event("postings.role_fit", classified=step.classified, notices=len(step.notices))
+    write_summary(
+        run, handed_over=result.handed_over, foreign_tabs=foreign_tabs, notices=step.notices
+    )
     return 0
 
 

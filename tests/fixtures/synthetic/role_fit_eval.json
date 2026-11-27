@@ -1,0 +1,15 @@
+{
+  "role_profile": "Mara Beispiel (synthetic). Drivers: she wants software products to make people's work easier and enjoys shaping products together with customers and engineers. She was most effective with a clear product mandate in B2B software. Role profile: fits are product manager, product owner and head-of-product roles in B2B software, and roles close to them that shape a product with customers. Does not fit: pure software engineering, sales with quotas, support, internships and working-student positions.",
+  "postings": [
+    {"title": "Senior Product Manager B2B SaaS", "employer": "Beispiel Software GmbH", "location": "Musterstadt (Hybrid)", "expected": "fits"},
+    {"title": "Product Owner Platform", "employer": "Muster Logistics AG", "location": "Remote", "expected": "fits"},
+    {"title": "Head of Product", "employer": "Example Analytics GmbH", "location": "Musterstadt", "expected": "fits"},
+    {"title": "Product Lead Customer Experience", "employer": "Beispiel Cloud GmbH", "location": "Remote", "expected": "fits"},
+    {"title": "Senior Backend Engineer (Java)", "employer": "Beispiel Software GmbH", "location": "Musterstadt", "expected": "does_not_fit"},
+    {"title": "Account Executive DACH", "employer": "Example Sales GmbH", "location": "Remote", "expected": "does_not_fit"},
+    {"title": "IT Support Specialist", "employer": "Muster IT Services", "location": "Musterstadt", "expected": "does_not_fit"},
+    {"title": "Werkstudent Produktmanagement", "employer": "Beispiel Software GmbH", "location": "Musterstadt", "expected": "does_not_fit"},
+    {"title": "Product Specialist", "employer": "Example Medical GmbH", "location": "Musterstadt", "expected": "unsure"},
+    {"title": "Manager", "employer": "Muster Holding", "location": null, "expected": "unsure"}
+  ]
+}

@@ -21,6 +21,7 @@ from klarflux.models import (
     CoarseOutcome,
     Posting,
     ReviewItem,
+    RoleFitResult,
     Rule,
     RuleStatus,
     Run,
@@ -38,8 +39,9 @@ TABS: dict[str, type[BaseModel]] = {
     "postings": Posting,
     "review_queue": ReviewItem,
     "runs": Run,
+    "role_fit": RoleFitResult,
 }
-SYSTEM_TABS = ("postings", "review_queue", "runs")
+SYSTEM_TABS = ("postings", "review_queue", "runs", "role_fit")
 PROTECTION_NOTE = "Written by Klarflux. Edit only if you know why (sheet contract)."
 
 
@@ -131,7 +133,9 @@ class SheetsStorage:
         """Create missing tabs and headers, check existing headers, protect system tabs.
 
         A header that differs from the contract is updated only while the tab holds
-        no data; otherwise the run stops, because existing rows would be misread.
+        no data, or when the contract only appends columns at the end: existing rows
+        then read the new columns as empty. Any other difference stops the run,
+        because existing rows would be misread.
         Tabs outside the contract are deleted when they hold no data, such as the
         default tab of a new sheet; tabs with data are left alone and counted.
         """
@@ -143,7 +147,8 @@ class SheetsStorage:
             if not rows:
                 self.api.append(title, [columns(model)])
             elif rows[0] != columns(model):
-                if any(any(row) for row in rows[1:]):
+                appended = columns(model)[: len(rows[0])] == rows[0]
+                if not appended and any(any(row) for row in rows[1:]):
                     raise SheetContractError(f"header of tab '{title}' differs from the contract")
                 self.api.write_header(title, columns(model))
         self.foreign_tabs = 0
@@ -194,6 +199,19 @@ class SheetsStorage:
             raise StorageError("posting key already stored")
         if postings:
             self.api.append("postings", [to_row(p) for p in postings])
+
+    def all_postings(self) -> list[Posting]:
+        return self._records("postings", Posting)
+
+    def role_fit_keys(self) -> set[str]:
+        return {r.posting_key for r in self._records("role_fit", RoleFitResult)}
+
+    def append_role_fits(self, results: Sequence[RoleFitResult]) -> None:
+        keys = [r.posting_key for r in results]
+        if len(set(keys)) != len(keys) or self.role_fit_keys().intersection(keys):
+            raise StorageError("posting already classified")
+        if results:
+            self.api.append("role_fit", [to_row(r) for r in results])
 
     def awaiting_hand_over(self) -> list[Posting]:
         queued = {i.posting_key for i in self._records("review_queue", ReviewItem)}

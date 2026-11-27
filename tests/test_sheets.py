@@ -5,7 +5,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from klarflux.models import ReviewItem
+from klarflux.models import ReviewItem, RoleFit, RoleFitResult, Run
 from klarflux.sheets import (
     SYSTEM_TABS,
     TABS,
@@ -79,6 +79,36 @@ def test_header_of_a_tab_with_data_is_never_changed() -> None:
     with pytest.raises(SheetContractError):
         SheetsStorage(api).ensure_structure()
     assert api.data["postings"][0] == ["posting_key", "title"]
+
+
+def test_columns_appended_by_the_contract_extend_a_tab_with_data() -> None:
+    api = FakeSheetsApi()
+    api.add_tab("runs")
+    old_header = [c for c in columns(Run) if c != "postings_classified"]
+    old_row = to_row(run())[: len(old_header)]
+    api.data["runs"] = [old_header, old_row]
+    store = SheetsStorage(api)
+    store.ensure_structure()
+    assert api.data["runs"][0] == columns(Run)
+    assert store._records("runs", Run)[0].postings_classified == 0
+
+
+def test_role_fit_results_are_appended_once() -> None:
+    api = FakeSheetsApi()
+    store = SheetsStorage(api)
+    store.ensure_structure()
+    result = RoleFitResult(
+        posting_key="https://jobs.example.com/1",
+        classified_on=DAY,
+        fit=RoleFit.FITS,
+        reason="Synthetic reason.",
+        model="fake-model",
+        profile_version="2026-11-26T18:38:53Z",
+    )
+    store.append_role_fits([result])
+    assert store.role_fit_keys() == {"https://jobs.example.com/1"}
+    with pytest.raises(StorageError):
+        store.append_role_fits([result])
 
 
 def test_header_of_an_empty_tab_is_updated_to_the_contract() -> None:

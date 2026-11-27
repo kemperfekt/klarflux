@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Role fit in shadow mode (#82): each run classifies postings without role fit against the role profile as fits, does not fit or unsure, with a reason and a new-for-you mark, in the new tab `role_fit`; nothing is filtered. Provider-neutral AI interface with Claude Haiku on Vertex AI (EU), limits per run, cost estimate in the run log, notices in the run summary, and an evaluation workflow on synthetic data. The sheet contract allows appending columns to tabs with data.
 - ADR-0021: provider-neutral AI interface; Claude Haiku on Vertex AI (EU) provisionally for role fit; the application-wide choice follows a blind comparison (H6).
 - Onboarding guide (`docs/onboarding.md`): four steps in a fixed order and where everything lives.
 - Career interview held (#81): drivers and role profile approved and stored in the candidate's private Drive folder.

@@ -32,6 +32,7 @@ jobs:
           persist-credentials: false
 
       - name: Authenticate via Workload Identity Federation
+        id: auth
         uses: google-github-actions/auth@v2
         with:
           workload_identity_provider: ${{ secrets.KLARFLUX_WIF_PROVIDER }}
@@ -47,4 +48,6 @@ jobs:
         env:
           KLARFLUX_BUFFER_FOLDER_ID: ${{ secrets.KLARFLUX_BUFFER_FOLDER_ID }}
           KLARFLUX_SHEET_ID: ${{ secrets.KLARFLUX_SHEET_ID }}
+          KLARFLUX_ROLE_PROFILE_ID: ${{ secrets.KLARFLUX_ROLE_PROFILE_ID }}
+          KLARFLUX_AI_PROJECT: ${{ steps.auth.outputs.project_id }}
         run: uv run --no-dev python -m klarflux.retrieve

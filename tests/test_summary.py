@@ -61,6 +61,12 @@ def test_tabs_outside_the_contract_are_shown_only_when_present() -> None:
     assert "| Tabs outside the contract | 2 |" in render(run(), foreign_tabs=2)
 
 
+def test_notices_are_listed() -> None:
+    text = render(run(), notices=["Role profile is empty."])
+    assert "**Missing or limited:**\n- Role profile is empty." in text
+    assert "Missing or limited" not in render(run())
+
+
 def test_link_falls_back_to_repository_path(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("GITHUB_REPOSITORY", raising=False)
     assert troubleshooting_link() == "docs/setup-google.md#troubleshooting"
