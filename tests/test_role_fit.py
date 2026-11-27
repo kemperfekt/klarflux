@@ -1,0 +1,160 @@
+from datetime import date
+from decimal import Decimal
+
+import pytest
+
+from klarflux.ai import ModelError, Prices
+from klarflux.google_drive import Document
+from klarflux.models import Posting, RoleFit
+from klarflux.role_fit import (
+    INVALID_REASON,
+    NOTICE_CAP,
+    NOTICE_NO_MODEL,
+    NOTICE_NO_PROFILE,
+    NOTICE_PROFILE_EMPTY,
+    NOTICE_PROFILE_UNREADABLE,
+    Classification,
+    build_prompt,
+    classify,
+    parse_answers,
+    run_step,
+)
+from klarflux.storage import InMemoryStorage
+from tests.factories import posting
+from tests.fake_model import FakeModel, answer_all
+
+TODAY = date(2026, 11, 27)
+PRICES = Prices(input_eur=Decimal("1.0"), output_eur=Decimal("5.0"))
+PROFILE = "Synthetic role profile: interface of people, process and software."
+
+
+def postings(count: int) -> list[Posting]:
+    return [
+        posting(posting_key=f"https://jobs.example.com/{i}", url=f"https://jobs.example.com/{i}")
+        for i in range(count)
+    ]
+
+
+def run_classify(
+    items: list[Posting],
+    model: FakeModel,
+    max_postings: int = 100,
+    max_cost_eur: str = "1.0",
+) -> Classification:
+    return classify(
+        items,
+        PROFILE,
+        "2026-11-26T18:38:53Z",
+        model,
+        TODAY,
+        PRICES,
+        max_postings=max_postings,
+        max_cost_eur=Decimal(max_cost_eur),
+    )
+
+
+def test_prompt_numbers_postings_and_marks_unknown_location() -> None:
+    prompt = build_prompt(PROFILE, [posting(location=None), posting(location="Musterstadt")])
+    assert "1. Product Manager | Example Analytics GmbH | unknown" in prompt
+    assert "2. Product Manager | Example Analytics GmbH | Musterstadt" in prompt
+    assert prompt.startswith("Role profile:\n" + PROFILE)
+
+
+def test_answers_are_validated_strictly() -> None:
+    text = """Here you go: [
+      {"id": 1, "fit": "fits", "reason": "Good."},
+      {"id": 2, "fit": "maybe", "reason": "Invalid fit."},
+      {"id": 3, "fit": "unsure", "reason": "   "},
+      {"id": 9, "fit": "fits", "reason": "Out of range."},
+      {"id": 1, "fit": "does_not_fit", "reason": "Duplicate."}
+    ]"""
+    answers = parse_answers(text, 3)
+    assert list(answers) == [1]
+    assert answers[1].fit is RoleFit.FITS
+
+
+@pytest.mark.parametrize("text", ["", "no json", "[not json]", '{"id": 1}'])
+def test_unusable_replies_give_no_answers(text: str) -> None:
+    assert parse_answers(text, 2) == {}
+
+
+def test_classify_stores_every_posting_and_estimates_cost() -> None:
+    model = FakeModel(reply=answer_all("does_not_fit", new_for_you=True))
+    outcome = run_classify(postings(25), model)
+    assert len(outcome.results) == 25
+    assert outcome.calls == 2
+    assert {r.fit for r in outcome.results} == {RoleFit.DOES_NOT_FIT}
+    assert all(r.new_for_you for r in outcome.results)
+    assert outcome.cost_eur == Decimal("0.004")
+
+
+def test_missing_answers_become_unsure() -> None:
+    model = FakeModel(reply=lambda prompt: '[{"id": 1, "fit": "fits", "reason": "Ok."}]')
+    outcome = run_classify(postings(3), model)
+    fits = [r.fit for r in outcome.results]
+    assert fits == [RoleFit.FITS, RoleFit.UNSURE, RoleFit.UNSURE]
+    assert outcome.results[1].reason == INVALID_REASON
+    assert outcome.invalid == 2
+
+
+def test_failed_calls_leave_postings_unclassified() -> None:
+    outcome = run_classify(postings(3), FakeModel(fail=True))
+    assert outcome.results == []
+    assert outcome.failed_calls == 1
+
+
+def test_limits_stop_classification() -> None:
+    by_count = run_classify(postings(30), FakeModel(), max_postings=10)
+    assert len(by_count.results) == 10
+    assert by_count.stopped_by_cap
+    by_cost = run_classify(postings(60), FakeModel(), max_cost_eur="0.001")
+    assert len(by_cost.results) == 20
+    assert by_cost.stopped_by_cap
+
+
+def document(text: str = PROFILE) -> Document:
+    return Document(text=text, version="2026-11-26T18:38:53Z")
+
+
+ENV = {"KLARFLUX_ROLE_PROFILE_ID": "synthetic-document-id"}
+
+
+def test_step_classifies_unclassified_postings_newest_first() -> None:
+    store = InMemoryStorage(postings=postings(3))
+    model = FakeModel()
+    step = run_step(store, TODAY, ENV, lambda _: document(), lambda: model)
+    assert step.classified == 3
+    assert store.role_fits[0].posting_key == "https://jobs.example.com/2"
+    again = run_step(store, TODAY, ENV, lambda _: document(), lambda: model)
+    assert again.classified == 0
+
+
+def test_step_reports_what_is_missing() -> None:
+    store = InMemoryStorage(postings=postings(1))
+    model = FakeModel()
+
+    def unreadable(_: str) -> Document:
+        raise OSError("no access")
+
+    def no_model() -> FakeModel:
+        raise ModelError("no project")
+
+    assert run_step(store, TODAY, {}, lambda _: document(), lambda: model).notices == [
+        NOTICE_NO_PROFILE
+    ]
+    step = run_step(store, TODAY, ENV, unreadable, lambda: model)
+    assert step.notices == [NOTICE_PROFILE_UNREADABLE]
+    assert step.errors["role-profile-unreadable"] == 1
+    assert run_step(store, TODAY, ENV, lambda _: document(" "), lambda: model).notices == [
+        NOTICE_PROFILE_EMPTY
+    ]
+    assert run_step(store, TODAY, ENV, lambda _: document(), no_model).notices == [NOTICE_NO_MODEL]
+    assert store.role_fits == []
+
+
+def test_step_counts_errors_and_cap() -> None:
+    store = InMemoryStorage(postings=postings(5))
+    env = ENV | {"KLARFLUX_ROLE_FIT_MAX_POSTINGS": "2"}
+    step = run_step(store, TODAY, env, lambda _: document(), lambda: FakeModel(fail=True))
+    assert step.errors["role-fit-model-error"] == 1
+    assert NOTICE_CAP in step.notices

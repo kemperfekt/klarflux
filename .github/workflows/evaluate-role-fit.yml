@@ -1,0 +1,38 @@
+name: Evaluate role fit
+
+# Runs the role-fit prompt against the synthetic evaluation set with the real
+# model (ADR-0020). Started by hand after a prompt change. Logs counts only (P8).
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  evaluate:
+    name: Evaluate role fit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Authenticate via Workload Identity Federation
+        id: auth
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ secrets.KLARFLUX_WIF_PROVIDER }}
+          service_account: ${{ secrets.KLARFLUX_SERVICE_ACCOUNT }}
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v7
+
+      - name: Install dependencies from lock file
+        run: uv sync --locked --no-dev
+
+      - name: Evaluate
+        env:
+          KLARFLUX_AI_PROJECT: ${{ steps.auth.outputs.project_id }}
+        run: uv run --no-dev python tools/evaluate_role_fit.py

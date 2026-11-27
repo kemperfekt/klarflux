@@ -104,6 +104,18 @@ Each run shows a summary at the top of its run page (*Actions → Retrieve posti
 
 To pause the daily run, open *Actions → Retrieve postings → ⋯ → Disable workflow*; *Enable workflow* resumes it. In public repositories GitHub disables scheduled workflows after 60 days without repository activity; enabling the workflow resumes it.
 
+## 12. AI model access for role fit
+
+Role fit (ADR-0020) calls Claude Haiku on Vertex AI in the EU through the same keyless access (ADR-0021). In the Google Cloud console of the Klarflux project:
+
+1. **Enable the API:** *APIs & Services → Library →* the Vertex AI API, shown as *Agent Platform API* (`aiplatform.googleapis.com`). No credentials need to be created.
+2. **Enable the model:** *Model Garden →* Claude Haiku → *Enable*, for standard use cases, and accept Anthropic's terms. Request-response logging is not needed.
+3. **Allow the service account to call models:** *IAM →* the service account → add the role *Vertex AI User* (`roles/aiplatform.user`).
+4. **Share the target picture:** share the document *Klarflux – Zielbild* (drivers and role profile) in the Klarflux folder with the service account as *Viewer*, and store its ID (the part of the document's address between `/d/` and `/edit`) as the GitHub secret `KLARFLUX_ROLE_PROFILE_ID`.
+5. **Recommended:** set a budget with an alert for the project under *Billing → Budgets & alerts*.
+
+Each run classifies up to 100 postings and stops at an estimated 0.50 EUR; both limits can be changed with `KLARFLUX_ROLE_FIT_MAX_POSTINGS` and `KLARFLUX_ROLE_FIT_MAX_COST_EUR`. After a prompt change, start *Evaluate role fit* by hand; it checks the prompt against the synthetic evaluation set.
+
 ## What the script can and cannot do
 
 The script's permissions are limited by its scopes, not only by its code: `gmail.readonly` allows reading mail but not deleting, moving, labelling or marking it as read; `drive.file` allows access only to files the script created itself. Alert messages therefore stay unchanged in the mailbox; only the copies in the alert buffer are deleted after three days.
@@ -127,5 +139,10 @@ Look up the error type from the run summary or the run log. The run ID (`gh-<num
 | `no-postings` | partial | An alert e-mail contained no recognisable postings, for example a changed LinkedIn layout. | Usually harmless once; if it repeats, the parser needs an update |
 | `empty-body`, `invalid-record` | partial | A file in the alert buffer has no e-mail body or is not a valid export. | The export script (step 6) |
 | `invalid-posting` | partial | A posting in an alert has a field that fails validation. | The parser |
+| `role-profile-unreadable` | partial | The role profile document cannot be read. | Step 12.4: sharing and secret |
+| `role-fit-model-error` | partial | The AI model could not be called; the postings are classified in a later run. | Steps 12.1 to 12.3 |
+| `role-fit-invalid-answer` | partial | The model's answer for a posting did not validate; the posting is stored as *unsure*. | Usually harmless; if frequent, the prompt needs an update |
+
+The run summary also lists what is missing or limited, for example a role profile that is not configured or a classification limit that was reached.
 
 If the run fails in the step *Authenticate via Workload Identity Federation*, no summary is written: check the secrets `KLARFLUX_WIF_PROVIDER` and `KLARFLUX_SERVICE_ACCOUNT` and steps 4 and 5.

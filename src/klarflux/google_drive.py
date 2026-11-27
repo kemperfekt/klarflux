@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Iterator
+from dataclasses import dataclass
 from typing import Any
 
 DRIVE_READONLY = "https://www.googleapis.com/auth/drive.readonly"
@@ -17,7 +18,7 @@ FOLDER_ID = re.compile(r"^[A-Za-z0-9_-]{10,200}$")
 
 
 def validate_folder_id(folder_id: str) -> str:
-    """Folder IDs are interpolated into a Drive query, so only safe characters pass."""
+    """Drive IDs are interpolated into requests and queries, so only safe characters pass."""
     if not FOLDER_ID.match(folder_id):
         raise ValueError("invalid folder id")
     return folder_id
@@ -44,3 +45,22 @@ def buffer_files(folder_id: str) -> Iterator[bytes]:
         page_token = page.get("nextPageToken")
         if not page_token:
             return
+
+
+@dataclass(frozen=True)
+class Document:
+    text: str
+    version: str
+
+
+def read_document(document_id: str) -> Document:
+    """Read a Google Doc as plain text, with its last modification time as version."""
+    import google.auth
+    from googleapiclient.discovery import build
+
+    credentials, _ = google.auth.default(scopes=[DRIVE_READONLY])
+    service: Any = build("drive", "v3", credentials=credentials, cache_discovery=False)
+    file_id = validate_folder_id(document_id)
+    meta = service.files().get(fileId=file_id, fields="modifiedTime").execute()
+    content: bytes = service.files().export(fileId=file_id, mimeType="text/plain").execute()
+    return Document(text=content.decode("utf-8"), version=str(meta["modifiedTime"]))

@@ -9,6 +9,7 @@ Outside GitHub Actions nothing is written.
 from __future__ import annotations
 
 import os
+from collections.abc import Sequence
 
 from klarflux.models import Run, RunStatus
 
@@ -23,7 +24,12 @@ def troubleshooting_link() -> str:
     return TROUBLESHOOTING
 
 
-def render(run: Run, handed_over: int | None = None, foreign_tabs: int = 0) -> str:
+def render(
+    run: Run,
+    handed_over: int | None = None,
+    foreign_tabs: int = 0,
+    notices: Sequence[str] = (),
+) -> str:
     rows = [
         ("Run ID", f"`{run.run_id}`"),
         ("Trigger", run.trigger.value),
@@ -39,6 +45,10 @@ def render(run: Run, handed_over: int | None = None, foreign_tabs: int = 0) -> s
         rows.append(("Handed over", str(handed_over)))
     if foreign_tabs:
         rows.append(("Tabs outside the contract", str(foreign_tabs)))
+    rows += [
+        ("Role fit classified", str(run.postings_classified)),
+        ("AI cost (EUR, estimate)", f"{run.cost_eur:.4f}"),
+    ]
     lines = [
         f"## Retrieve postings — {run.status.value}",
         "",
@@ -46,6 +56,8 @@ def render(run: Run, handed_over: int | None = None, foreign_tabs: int = 0) -> s
         "| --- | --- |",
         *(f"| {label} | {value} |" for label, value in rows),
     ]
+    if notices:
+        lines += ["", "**Missing or limited:**", *(f"- {notice}" for notice in notices)]
     if run.status is not RunStatus.SUCCEEDED:
         lines += [
             "",
@@ -54,9 +66,14 @@ def render(run: Run, handed_over: int | None = None, foreign_tabs: int = 0) -> s
     return "\n".join(lines) + "\n"
 
 
-def write(run: Run, handed_over: int | None = None, foreign_tabs: int = 0) -> None:
+def write(
+    run: Run,
+    handed_over: int | None = None,
+    foreign_tabs: int = 0,
+    notices: Sequence[str] = (),
+) -> None:
     path = os.environ.get("GITHUB_STEP_SUMMARY")
     if not path:
         return
     with open(path, "a", encoding="utf-8") as summary:
-        summary.write(render(run, handed_over, foreign_tabs))
+        summary.write(render(run, handed_over, foreign_tabs, notices))

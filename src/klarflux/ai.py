@@ -1,0 +1,135 @@
+"""Provider-neutral access to AI models (ADR-0021).
+
+Callers hand over a system prompt and a user prompt and get text plus token
+counts back. Provider and model are configuration (P6). The only provider so
+far is Claude on Vertex AI, reached with the run's Google credentials through
+workload identity federation, so that no API key is needed.
+"""
+
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass
+from decimal import Decimal
+from typing import Any, Protocol
+
+CLOUD_PLATFORM = "https://www.googleapis.com/auth/cloud-platform"
+ANTHROPIC_VERSION = "vertex-2023-10-16"
+DEFAULT_MODEL = "claude-haiku-5-5"
+DEFAULT_REGION = "eu"
+
+
+class ModelError(Exception):
+    """The model could not be called or returned no usable answer."""
+
+
+@dataclass(frozen=True)
+class Completion:
+    text: str
+    input_tokens: int
+    output_tokens: int
+
+
+class Model(Protocol):
+    """What Klarflux needs from an AI model."""
+
+    @property
+    def name(self) -> str: ...
+
+    def complete(self, system: str, prompt: str, max_tokens: int) -> Completion: ...
+
+
+@dataclass(frozen=True)
+class Prices:
+    """Prices in EUR per million tokens, from configuration; used to estimate cost."""
+
+    input_eur: Decimal
+    output_eur: Decimal
+
+    @classmethod
+    def from_env(cls) -> Prices:
+        return cls(
+            input_eur=Decimal(os.environ.get("KLARFLUX_AI_PRICE_INPUT_EUR", "1.0")),
+            output_eur=Decimal(os.environ.get("KLARFLUX_AI_PRICE_OUTPUT_EUR", "5.0")),
+        )
+
+    def cost(self, completion: Completion) -> Decimal:
+        million = Decimal(1_000_000)
+        return (
+            Decimal(completion.input_tokens) * self.input_eur
+            + Decimal(completion.output_tokens) * self.output_eur
+        ) / million
+
+
+def endpoint(project: str, region: str, model: str) -> str:
+    """Vertex AI endpoint for an Anthropic model: global, multi-region or regional."""
+    if region == "global":
+        host = "aiplatform.googleapis.com"
+    elif region in ("eu", "us"):
+        host = f"aiplatform.{region}.rep.googleapis.com"
+    else:
+        host = f"{region}-aiplatform.googleapis.com"
+    return (
+        f"https://{host}/v1/projects/{project}/locations/{region}"
+        f"/publishers/anthropic/models/{model}:rawPredict"
+    )
+
+
+def parse_completion(reply: dict[str, Any]) -> Completion:
+    try:
+        text = "".join(block["text"] for block in reply["content"] if block.get("type") == "text")
+        usage = reply.get("usage", {})
+        return Completion(
+            text=text,
+            input_tokens=int(usage.get("input_tokens", 0)),
+            output_tokens=int(usage.get("output_tokens", 0)),
+        )
+    except (KeyError, TypeError, ValueError) as error:
+        raise ModelError("unexpected reply format") from error
+
+
+class VertexClaude:
+    """Claude on Vertex AI, called over REST with Application Default Credentials."""
+
+    def __init__(self, project: str, region: str = DEFAULT_REGION, model: str = DEFAULT_MODEL):
+        self.project = project
+        self.region = region
+        self.model = model
+
+    @property
+    def name(self) -> str:
+        return self.model
+
+    @classmethod
+    def from_env(cls) -> VertexClaude:
+        project = os.environ.get("KLARFLUX_AI_PROJECT") or os.environ.get(
+            "GOOGLE_CLOUD_PROJECT", ""
+        )
+        if not project:
+            raise ModelError("no Google Cloud project configured")
+        return cls(
+            project=project,
+            region=os.environ.get("KLARFLUX_AI_REGION", DEFAULT_REGION),
+            model=os.environ.get("KLARFLUX_ROLE_FIT_MODEL", DEFAULT_MODEL),
+        )
+
+    def complete(self, system: str, prompt: str, max_tokens: int) -> Completion:
+        import google.auth
+        import google.auth.transport.requests
+
+        # The transport module is untyped; access it through Any.
+        transport: Any = google.auth.transport.requests
+        credentials, _ = google.auth.default(scopes=[CLOUD_PLATFORM])
+        session = transport.AuthorizedSession(credentials)
+        body = {
+            "anthropic_version": ANTHROPIC_VERSION,
+            "max_tokens": max_tokens,
+            "system": system,
+            "messages": [{"role": "user", "content": prompt}],
+        }
+        response = session.post(
+            endpoint(self.project, self.region, self.model), json=body, timeout=120
+        )
+        if response.status_code != 200:
+            raise ModelError(f"model call failed with status {response.status_code}")
+        return parse_completion(response.json())

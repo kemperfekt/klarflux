@@ -1,9 +1,12 @@
+from collections import Counter
 from collections.abc import Callable, Iterable, Sequence
 from datetime import UTC, date, datetime, timedelta
+from decimal import Decimal
 from pathlib import Path
 
 import pytest
 
+from klarflux.google_drive import Document
 from klarflux.models import CoarseOutcome, Posting, RunStatus, RunTrigger
 from klarflux.retrieve import (
     Retrieval,
@@ -15,10 +18,12 @@ from klarflux.retrieve import (
     retrieve,
     run_and_log,
 )
+from klarflux.role_fit import Step, run_step
 from klarflux.sheets import SheetsStorage
 from klarflux.storage import InMemoryStorage, Storage
 from tests import synthetic
 from tests.factories import rule
+from tests.fake_model import FakeModel
 from tests.fake_sheets import FakeSheetsApi
 
 
@@ -220,8 +225,48 @@ def test_main_writes_summary_of_successful_run(step_summary: Path) -> None:
     text = step_summary.read_text(encoding="utf-8")
     assert "Retrieve postings — partial" in text
     assert "| Handed over | 4 |" in text
+    assert "Role profile not configured" in text
     for content in ("Product", "Beispiel", "Muster", "linkedin"):
         assert content not in text
+
+
+def test_role_fit_step_is_recorded_in_run_and_summary(step_summary: Path) -> None:
+    store = InMemoryStorage()
+    model = FakeModel()
+
+    def connector(folder_id: str, sheet_id: str) -> tuple[Iterable[bytes], Storage]:
+        return synthetic.alert_files(), store
+
+    def role_fit(storage: Storage, today: date) -> Step:
+        return run_step(
+            storage,
+            today,
+            {"KLARFLUX_ROLE_PROFILE_ID": "synthetic-document-id"},
+            lambda _: Document(text="Synthetic role profile.", version="v1"),
+            lambda: model,
+        )
+
+    assert main(connector, role_fit) == 0
+    assert len(store.role_fits) == 4
+    logged = store.runs[-1]
+    assert logged.postings_classified == 4
+    assert logged.cost_eur == Decimal("0.0020")
+    text = step_summary.read_text(encoding="utf-8")
+    assert "| Role fit classified | 4 |" in text
+    assert "Synthetic reason" not in text
+
+
+def test_role_fit_errors_make_the_run_partial() -> None:
+    store = InMemoryStorage()
+
+    def failing(storage: Storage, today: date) -> Step:
+        return Step(errors=Counter({"role-fit-model-error": 1}))
+
+    _, logged, _ = run_and_log(
+        synthetic.alert_files(), store, clock=ticking_clock(), role_fit=failing
+    )
+    assert logged.status is RunStatus.PARTIAL
+    assert "role-fit-model-error" in logged.error_types
 
 
 def test_main_writes_summary_when_sheet_is_unreachable(step_summary: Path) -> None:

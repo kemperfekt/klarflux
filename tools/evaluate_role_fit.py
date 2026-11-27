@@ -1,0 +1,77 @@
+"""Evaluate the role-fit prompt against the synthetic evaluation set (ADR-0020).
+
+Runs the real model on synthetic postings with expected classifications and
+reports counts only. Fails when a posting expected to fit is classified as not
+fitting — the costly error (H5) — or when fewer than 8 of 10 answers agree.
+
+Usage: ``python tools/evaluate_role_fit.py`` with Google credentials and
+``GOOGLE_CLOUD_PROJECT`` or ``KLARFLUX_AI_PROJECT`` set.
+"""
+
+from __future__ import annotations
+
+import json
+import sys
+from datetime import date
+from decimal import Decimal
+from pathlib import Path
+
+from klarflux.ai import Prices, VertexClaude
+from klarflux.logging import log_event
+from klarflux.models import Posting, RoleFit
+from klarflux.role_fit import PROMPT_VERSION, classify
+
+EVAL_SET = Path(__file__).parent.parent / "tests/fixtures/synthetic/role_fit_eval.json"
+MIN_AGREEMENT = 0.8
+
+
+def main() -> int:
+    data = json.loads(EVAL_SET.read_text(encoding="utf-8"))
+    postings = [
+        Posting(
+            posting_key=f"https://jobs.example.com/eval/{i}",
+            source_id="eval",
+            title=item["title"],
+            employer=item["employer"],
+            location=item["location"],
+            url=f"https://jobs.example.com/eval/{i}",
+            found_on=date.today(),
+        )
+        for i, item in enumerate(data["postings"])
+    ]
+    expected = {
+        p.posting_key: RoleFit(item["expected"])
+        for p, item in zip(postings, data["postings"], strict=True)
+    }
+    outcome = classify(
+        postings,
+        data["role_profile"],
+        "eval",
+        VertexClaude.from_env(),
+        date.today(),
+        Prices.from_env(),
+        max_postings=len(postings),
+        max_cost_eur=Decimal("0.10"),
+    )
+    agree = sum(1 for r in outcome.results if r.fit is expected[r.posting_key])
+    lost = sum(
+        1
+        for r in outcome.results
+        if expected[r.posting_key] is RoleFit.FITS and r.fit is RoleFit.DOES_NOT_FIT
+    )
+    log_event(
+        "role_fit.evaluate",
+        prompt_version=PROMPT_VERSION,
+        cases=len(postings),
+        classified=len(outcome.results),
+        agree=agree,
+        lost_fits=lost,
+        invalid=outcome.invalid,
+        failed_calls=outcome.failed_calls,
+    )
+    passed = len(outcome.results) == len(postings) and lost == 0
+    return 0 if passed and agree >= MIN_AGREEMENT * len(postings) else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -15,6 +15,7 @@ Every tab has exactly one writer.
 | `postings` | Posting inventory, with the result of coarse qualification | `Posting` | System | Candidate, Claude |
 | `review_queue` | Postings handed over to fine qualification | `ReviewItem` | System | Predecessor solution |
 | `runs` | Run log | `Run` | System | Candidate, Claude |
+| `role_fit` | Role fit of postings against the role profile, shadow mode (ADR-0020) | `RoleFitResult` | System | Candidate, Claude |
 
 ## Format rules
 
@@ -24,15 +25,15 @@ Every tab has exactly one writer.
 - An empty cell means *unknown* or *not set*. Unknown information never filters a posting (P9).
 - Lists are separated by `; `. The mapping `filtered_by_rule` is written as `rule-id=count; rule-id=count`.
 - Identifiers (`source_id`, `rule_id`, `run_id`) use lowercase letters, digits and hyphens.
-- `postings`, `review_queue` and `runs` are append-only. In `sources` and `rules`, rows are updated in place but never deleted; a removed source or retired rule keeps its row and history.
+- `postings`, `review_queue`, `runs` and `role_fit` are append-only. In `sources` and `rules`, rows are updated in place but never deleted; a removed source or retired rule keeps its row and history.
 - The `runs` tab contains technical information only: counts, durations, status, error types (P8).
 
 New columns are added by the story that needs them, together with the model change and an update of this document.
 
 ## Protection and validation
 
-- **Structure:** Klarflux creates missing tabs and header rows. A header that differs from this contract is updated only while the tab holds no data; otherwise the run stops, because existing rows would be misread. Tabs outside this contract are deleted when they hold no data, such as the default tab of a new sheet; tabs outside the contract that hold data are never changed, only counted in the log and the run summary.
-- **Write protection:** the tabs Klarflux writes (`postings`, `review_queue`, `runs`) are protected with a warning on manual edits. Nobody is locked out, but accidental edits are noticed.
+- **Structure:** Klarflux creates missing tabs and header rows. A header that differs from this contract is updated only while the tab holds no data, or when the contract only appends columns at the end, which existing rows read as empty; otherwise the run stops, because existing rows would be misread. Tabs outside this contract are deleted when they hold no data, such as the default tab of a new sheet; tabs outside the contract that hold data are never changed, only counted in the log and the run summary.
+- **Write protection:** the tabs Klarflux writes (`postings`, `review_queue`, `runs`, `role_fit`) are protected with a warning on manual edits. Nobody is locked out, but accidental edits are noticed.
 - **Plain text only:** values are written as plain text (`RAW`); Google Sheets never interprets them as formulas. This prevents formula injection through posting titles or employer names, which come from third parties.
 - **Clean input:** control and invisible format characters are removed, whitespace is collapsed, and text fields are limited to 500 characters.
 - **Validated reads:** every row read from the sheet is validated by its model. Invalid rows are counted and skipped, never used in part.
@@ -124,6 +125,22 @@ Every posting that passed coarse qualification is handed over exactly once. A ru
 | `filtered_by_rule` | no | Filtered postings per rule |
 | `errors` | yes | Number of errors |
 | `error_types` | no | Technical error types |
-| `cost_eur` | yes | AI cost of the run in euros |
+| `cost_eur` | yes | Estimated AI cost of the run in euros |
+| `postings_classified` | no | Number of postings classified for role fit |
 
 Every run that reaches the sheet appends exactly one row, also when it fails after it has started (`status` `failed`, then the workflow fails). `partial` means some messages could not be read. If the sheet cannot be reached at all, no row is written and the failed workflow is the signal. `run_id` is `gh-<run>-<attempt>` for GitHub Actions runs.
+
+### `role_fit`
+
+| Column | Required | Meaning |
+| --- | --- | --- |
+| `posting_key` | yes | Posting the result belongs to |
+| `classified_on` | yes | Date of classification |
+| `fit` | yes | `fits`, `does_not_fit` or `unsure` |
+| `reason` | yes | One-line reason given by the model |
+| `new_for_you` | no | `true` if the role type is not in the role profile but plausibly fits the drivers |
+| `model` | yes | Model that classified, e.g. `claude-haiku-5-5` |
+| `profile_version` | yes | Last modification time of the role profile the result is based on |
+
+Each posting is classified at most once; postings without a result are classified in later runs, newest first, within the limits per run. In shadow mode nothing is filtered: the result is for calibration (#82). An answer that does not validate is stored as `unsure` and counted as an error of type `role-fit-invalid-answer`.
+

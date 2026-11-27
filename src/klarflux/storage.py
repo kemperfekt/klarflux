@@ -15,6 +15,7 @@ from klarflux.models import (
     CoarseOutcome,
     Posting,
     ReviewItem,
+    RoleFitResult,
     Rule,
     RuleStatus,
     Run,
@@ -54,6 +55,18 @@ class Storage(Protocol):
         """Add postings that passed coarse qualification to the review queue."""
         ...
 
+    def all_postings(self) -> list[Posting]:
+        """Every valid posting in the inventory, oldest first."""
+        ...
+
+    def role_fit_keys(self) -> set[str]:
+        """Posting keys that already have a role fit result."""
+        ...
+
+    def append_role_fits(self, results: Sequence[RoleFitResult]) -> None:
+        """Append role fit results; a posting key is classified at most once."""
+        ...
+
     def append_run(self, run: Run) -> None:
         """Add an entry to the run log."""
         ...
@@ -68,6 +81,7 @@ class InMemoryStorage:
     postings: list[Posting] = field(default_factory=list)
     review_queue: list[ReviewItem] = field(default_factory=list)
     runs: list[Run] = field(default_factory=list)
+    role_fits: list[RoleFitResult] = field(default_factory=list)
 
     def active_sources(self) -> list[Source]:
         return [s for s in self.sources if s.status is SourceStatus.ACTIVE]
@@ -104,6 +118,18 @@ class InMemoryStorage:
                 raise StorageError("posting already in the review queue")
             queued.add(item.posting_key)
         self.review_queue.extend(items)
+
+    def all_postings(self) -> list[Posting]:
+        return list(self.postings)
+
+    def role_fit_keys(self) -> set[str]:
+        return {r.posting_key for r in self.role_fits}
+
+    def append_role_fits(self, results: Sequence[RoleFitResult]) -> None:
+        keys = [r.posting_key for r in results]
+        if len(set(keys)) != len(keys) or self.role_fit_keys().intersection(keys):
+            raise StorageError("posting already classified")
+        self.role_fits.extend(results)
 
     def append_run(self, run: Run) -> None:
         if any(r.run_id == run.run_id for r in self.runs):
