@@ -1,0 +1,142 @@
+"""Verdicts from the chat (#94). Synthetic data only (ADR-0011)."""
+
+from __future__ import annotations
+
+import json
+from datetime import date
+from typing import Any
+
+import pytest
+
+from klarflux.google_drive import Document
+from klarflux.models import PostingVerdict, Verdict, latest_verdicts
+from klarflux.storage import InMemoryStorage, StorageError
+from klarflux.verdicts import (
+    NOTICE_INBOX_EMPTY,
+    NOTICE_INBOX_UNREADABLE,
+    NOTICE_INVALID_LINES,
+    NOTICE_NO_INBOX,
+    parse_inbox,
+    run_step,
+)
+from tests.factories import posting
+
+TODAY = date(2026, 11, 28)
+KEY_A = "https://jobs.example.com/a"
+KEY_B = "https://jobs.example.com/b"
+ENV = {"KLARFLUX_VERDICT_INBOX_ID": "synthetic-inbox-id"}
+
+
+def line(**overrides: Any) -> str:
+    values: dict[str, Any] = {
+        "posting_key": KEY_A,
+        "verdict": "keep",
+        "reason": "Synthetic reason",
+        "given_on": "2026-11-27",
+    }
+    return json.dumps(values | overrides)
+
+
+def store() -> InMemoryStorage:
+    return InMemoryStorage(
+        postings=[posting(posting_key=KEY_A, url=KEY_A), posting(posting_key=KEY_B, url=KEY_B)]
+    )
+
+
+def inbox(*lines: str) -> Document:
+    return Document(text="\n".join(lines), version="v1")
+
+
+def test_valid_lines_are_parsed() -> None:
+    text = "﻿# Klarflux verdict inbox\n\n" + "\n".join(
+        [line(), line(posting_key=KEY_B, verdict="dismiss", reason=None)]
+    )
+    parsed = parse_inbox(text, {KEY_A, KEY_B}, TODAY)
+    assert parsed.invalid == 0
+    assert [v.verdict for v in parsed.verdicts] == [Verdict.KEEP, Verdict.DISMISS]
+    assert parsed.verdicts[1].reason is None
+    assert parsed.verdicts[0].taken_over_on == TODAY
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        "not json",
+        "[1, 2]",
+        line(verdict="maybe"),
+        line(given_on="27.11.2026"),
+        line(given_on="2026-11-29"),
+        line(posting_key="https://jobs.example.com/unknown"),
+        line(extra="field"),
+        line(taken_over_on="2026-11-27"),
+        json.dumps({"verdict": "keep", "given_on": "2026-11-27"}),
+    ],
+)
+def test_invalid_lines_are_counted_not_taken_over(bad: str) -> None:
+    parsed = parse_inbox(bad, {KEY_A, KEY_B}, TODAY)
+    assert parsed.verdicts == []
+    assert parsed.invalid == 1
+
+
+def test_step_takes_over_new_verdicts_once() -> None:
+    storage = store()
+    document = inbox(line(), line(posting_key=KEY_B, verdict="dismiss"))
+    step = run_step(storage, TODAY, ENV, lambda _: document)
+    assert step.taken_over == 2
+    again = run_step(storage, TODAY, ENV, lambda _: document)
+    assert again.taken_over == 0
+    assert len(storage.verdicts()) == 2
+
+
+def test_step_skips_duplicate_lines_in_the_inbox() -> None:
+    storage = store()
+    step = run_step(storage, TODAY, ENV, lambda _: inbox(line(), line()))
+    assert step.taken_over == 1
+
+
+def test_step_counts_invalid_lines_and_keeps_valid_ones() -> None:
+    storage = store()
+    step = run_step(storage, TODAY, ENV, lambda _: inbox(line(), "broken"))
+    assert step.taken_over == 1
+    assert step.invalid == 1
+    assert step.notices == [NOTICE_INVALID_LINES]
+    assert not step.errors
+
+
+def test_step_reports_what_is_missing() -> None:
+    storage = store()
+
+    def unreadable(_: str) -> Document:
+        raise OSError("no access")
+
+    assert run_step(storage, TODAY, {}, lambda _: inbox(line())).notices == [NOTICE_NO_INBOX]
+    step = run_step(storage, TODAY, ENV, unreadable)
+    assert step.notices == [NOTICE_INBOX_UNREADABLE]
+    assert step.errors["verdict-inbox-unreadable"] == 1
+    assert run_step(storage, TODAY, ENV, lambda _: inbox(" ")).notices == [NOTICE_INBOX_EMPTY]
+    assert storage.verdicts() == []
+
+
+def verdict(given_on: date, value: Verdict, key: str = KEY_A) -> PostingVerdict:
+    return PostingVerdict(posting_key=key, given_on=given_on, verdict=value, taken_over_on=TODAY)
+
+
+def test_latest_verdict_counts() -> None:
+    verdicts = [
+        verdict(date(2026, 11, 27), Verdict.KEEP),
+        verdict(date(2026, 11, 26), Verdict.DISMISS),
+        verdict(date(2026, 11, 27), Verdict.DISMISS, KEY_B),
+        verdict(date(2026, 11, 27), Verdict.KEEP, KEY_B),
+    ]
+    latest = latest_verdicts(verdicts)
+    assert latest[KEY_A].verdict is Verdict.KEEP
+    assert latest[KEY_B].verdict is Verdict.KEEP
+
+
+def test_storage_rejects_the_same_verdict_twice() -> None:
+    storage = store()
+    storage.append_verdicts([verdict(date(2026, 11, 27), Verdict.KEEP)])
+    with pytest.raises(StorageError):
+        storage.append_verdicts([verdict(date(2026, 11, 27), Verdict.KEEP)])
+    storage.append_verdicts([verdict(date(2026, 11, 28), Verdict.DISMISS)])
+    assert len(storage.verdicts()) == 2

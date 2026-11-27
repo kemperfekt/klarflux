@@ -115,6 +115,16 @@ Role fit (ADR-0020) calls Claude Haiku through the Anthropic API (ADR-0022).
 
 Each run classifies up to 100 postings and stops at an estimated 0.50 EUR; both limits can be changed with `KLARFLUX_ROLE_FIT_MAX_POSTINGS` and `KLARFLUX_ROLE_FIT_MAX_COST_EUR`. After a prompt change, start *Evaluate role fit* by hand; it checks the prompt against the synthetic evaluation set. Claude on Vertex AI remains available with `KLARFLUX_AI_PROVIDER=vertex` (ADR-0021), but needs quota for partner models in the Google Cloud project.
 
+## 13. Verdict inbox
+
+The candidate gives verdicts on postings in the chat; Claude appends them to the verdict inbox, and each run takes new verdicts over into the tab `verdicts` (#94).
+
+1. **Inbox:** Claude creates the Google Doc *Klarflux – Urteile* in the Klarflux folder; it may start with a comment line beginning with `#`.
+2. **Sharing:** share the document with the service account as *Viewer*; the run never changes it.
+3. **Secret:** store its ID (the part of the document's address between `/d/` and `/edit`) as the GitHub secret `KLARFLUX_VERDICT_INBOX_ID`.
+
+The run summary shows how many verdicts were taken over and how many lines were invalid, never their content. An invalid line is not taken over; correct it in the chat, and the next run takes it over.
+
 ## What the script can and cannot do
 
 The script's permissions are limited by its scopes, not only by its code: `gmail.readonly` allows reading mail but not deleting, moving, labelling or marking it as read; `drive.file` allows access only to files the script created itself. Alert messages therefore stay unchanged in the mailbox; only the copies in the alert buffer are deleted after three days.
@@ -143,6 +153,7 @@ Look up the error type from the run summary or the run log. The run ID (`gh-<num
 | `role-fit-model-error-400` | partial | Often: the prepaid credit is used up. | Step 12.2: credit and limit |
 | `role-fit-model-error-429`, `role-fit-model-error-529` | partial | Rate limit or temporary overload; the postings are classified in a later run. | Usually nothing to do |
 | `role-fit-model-error`, other statuses | partial | The AI model could not be called; the postings are classified in a later run. | Steps 12.1 to 12.3 |
+| `verdict-inbox-unreadable` | partial | The verdict inbox cannot be read. | Step 13: sharing and secret |
 | `role-fit-invalid-answer` | partial | The model's answer for a posting did not validate; the posting is stored as *unsure*. | Usually harmless; if frequent, the prompt needs an update |
 
 The run summary also lists what is missing or limited, for example a role profile that is not configured or a classification limit that was reached.

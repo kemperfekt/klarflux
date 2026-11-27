@@ -1,3 +1,4 @@
+import json
 from collections import Counter
 from collections.abc import Callable, Iterable, Sequence
 from datetime import UTC, date, datetime, timedelta
@@ -21,6 +22,8 @@ from klarflux.retrieve import (
 from klarflux.role_fit import Step, run_step
 from klarflux.sheets import SheetsStorage
 from klarflux.storage import InMemoryStorage, Storage
+from klarflux.verdicts import VerdictStep
+from klarflux.verdicts import run_step as verdict_run_step
 from tests import synthetic
 from tests.factories import rule
 from tests.fake_model import FakeModel
@@ -256,13 +259,47 @@ def test_role_fit_step_is_recorded_in_run_and_summary(step_summary: Path) -> Non
     assert "Synthetic reason" not in text
 
 
+def test_verdict_step_is_recorded_in_run_and_summary(step_summary: Path) -> None:
+    store = InMemoryStorage()
+
+    def connector(folder_id: str, sheet_id: str) -> tuple[Iterable[bytes], Storage]:
+        return synthetic.alert_files(), store
+
+    def verdicts(storage: Storage, today: date) -> VerdictStep:
+        key = storage.all_postings()[0].posting_key
+        line = json.dumps(
+            {
+                "posting_key": key,
+                "verdict": "keep",
+                "reason": "Synthetic reason",
+                "given_on": "2026-11-27",
+            }
+        )
+        return verdict_run_step(
+            storage,
+            date(2026, 11, 28),
+            {"KLARFLUX_VERDICT_INBOX_ID": "synthetic-inbox-id"},
+            lambda _: Document(text=f"{line}\nbroken", version="v1"),
+        )
+
+    assert main(connector, None, verdicts) == 0
+    logged = store.runs[-1]
+    assert logged.verdicts_taken_over == 1
+    assert logged.verdict_lines_invalid == 1
+    assert "verdict" not in " ".join(logged.error_types)
+    text = step_summary.read_text(encoding="utf-8")
+    assert "| Verdicts taken over | 1 |" in text
+    assert "| Verdict lines invalid | 1 |" in text
+    assert "Synthetic reason" not in text
+
+
 def test_role_fit_errors_make_the_run_partial() -> None:
     store = InMemoryStorage()
 
     def failing(storage: Storage, today: date) -> Step:
         return Step(errors=Counter({"role-fit-model-error": 1}))
 
-    _, logged, _ = run_and_log(
+    _, logged, _, _ = run_and_log(
         synthetic.alert_files(), store, clock=ticking_clock(), role_fit=failing
     )
     assert logged.status is RunStatus.PARTIAL

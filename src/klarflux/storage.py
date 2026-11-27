@@ -14,6 +14,7 @@ from typing import Protocol
 from klarflux.models import (
     CoarseOutcome,
     Posting,
+    PostingVerdict,
     ReviewItem,
     RoleFitResult,
     Rule,
@@ -67,6 +68,14 @@ class Storage(Protocol):
         """Append role fit results; a posting key is classified at most once."""
         ...
 
+    def verdicts(self) -> list[PostingVerdict]:
+        """Every valid verdict stored, in the order taken over."""
+        ...
+
+    def append_verdicts(self, verdicts: Sequence[PostingVerdict]) -> None:
+        """Append verdicts; the same verdict is stored at most once."""
+        ...
+
     def append_run(self, run: Run) -> None:
         """Add an entry to the run log."""
         ...
@@ -82,6 +91,7 @@ class InMemoryStorage:
     review_queue: list[ReviewItem] = field(default_factory=list)
     runs: list[Run] = field(default_factory=list)
     role_fits: list[RoleFitResult] = field(default_factory=list)
+    stored_verdicts: list[PostingVerdict] = field(default_factory=list)
 
     def active_sources(self) -> list[Source]:
         return [s for s in self.sources if s.status is SourceStatus.ACTIVE]
@@ -131,7 +141,23 @@ class InMemoryStorage:
             raise StorageError("posting already classified")
         self.role_fits.extend(results)
 
+    def verdicts(self) -> list[PostingVerdict]:
+        return list(self.stored_verdicts)
+
+    def append_verdicts(self, verdicts: Sequence[PostingVerdict]) -> None:
+        check_new_verdicts(self.stored_verdicts, verdicts)
+        self.stored_verdicts.extend(verdicts)
+
     def append_run(self, run: Run) -> None:
         if any(r.run_id == run.run_id for r in self.runs):
             raise StorageError("run id already logged")
         self.runs.append(run)
+
+
+def check_new_verdicts(stored: Sequence[PostingVerdict], new: Sequence[PostingVerdict]) -> None:
+    """Reject a write that would store the same verdict twice."""
+    identities = [v.identity() for v in new]
+    if len(set(identities)) != len(identities):
+        raise StorageError("duplicate verdicts in one write")
+    if {v.identity() for v in stored}.intersection(identities):
+        raise StorageError("verdict already stored")

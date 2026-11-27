@@ -7,6 +7,7 @@ not satisfy its model is rejected rather than stored.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from datetime import date
 from decimal import Decimal
 from enum import StrEnum
@@ -186,6 +187,39 @@ class RoleFitResult(Record):
     profile_version: Text
 
 
+class Verdict(StrEnum):
+    KEEP = "keep"
+    DISMISS = "dismiss"
+
+
+class PostingVerdict(Record):
+    """The candidate's verdict on one posting, given in the chat (#94).
+
+    Taken over from the verdict inbox by a run. Verdicts are only appended;
+    with several verdicts on a posting, the latest one counts.
+    """
+
+    posting_key: Text
+    given_on: date
+    verdict: Verdict
+    reason: Text | None = None
+    taken_over_on: date
+
+    def identity(self) -> tuple[str, date, Verdict, str | None]:
+        """What makes a verdict the same verdict, independent of when it was taken over."""
+        return (self.posting_key, self.given_on, self.verdict, self.reason)
+
+
+def latest_verdicts(verdicts: Sequence[PostingVerdict]) -> dict[str, PostingVerdict]:
+    """The verdict that counts per posting: the latest given, later entries win ties."""
+    latest: dict[str, PostingVerdict] = {}
+    for verdict in verdicts:
+        current = latest.get(verdict.posting_key)
+        if current is None or verdict.given_on >= current.given_on:
+            latest[verdict.posting_key] = verdict
+    return latest
+
+
 class ReviewItem(Record):
     """A posting handed over to fine qualification."""
 
@@ -246,6 +280,8 @@ class Run(Record):
     error_types: tuple[Identifier, ...] = ()
     cost_eur: Annotated[Decimal, Field(ge=0, decimal_places=4)] = Decimal(0)
     postings_classified: Count = 0
+    verdicts_taken_over: Count = 0
+    verdict_lines_invalid: Count = 0
 
     @model_validator(mode="after")
     def _check(self) -> Self:
