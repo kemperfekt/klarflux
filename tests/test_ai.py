@@ -50,3 +50,8 @@ def test_configuration_comes_from_environment(monkeypatch: pytest.MonkeyPatch) -
         "global",
         "claude-haiku-5-5",
     )
+
+
+def test_model_error_kind_includes_status() -> None:
+    assert ModelError("x", status=404).kind == "role-fit-model-error-404"
+    assert ModelError("x").kind == "role-fit-model-error"

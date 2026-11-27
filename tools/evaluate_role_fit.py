@@ -68,6 +68,7 @@ def main() -> int:
         lost_fits=lost,
         invalid=outcome.invalid,
         failed_calls=outcome.failed_calls,
+        **{kind.replace("-", "_"): count for kind, count in sorted(outcome.failures.items())},
     )
     passed = len(outcome.results) == len(postings) and lost == 0
     return 0 if passed and agree >= MIN_AGREEMENT * len(postings) else 1

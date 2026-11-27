@@ -25,6 +25,7 @@ def answer_all(fit: str = "fits", new_for_you: bool = False) -> Callable[[str], 
 class FakeModel:
     reply: Callable[[str], str] = field(default_factory=answer_all)
     fail: bool = False
+    fail_status: int | None = None
     input_tokens: int = 1000
     output_tokens: int = 200
     prompts: list[str] = field(default_factory=list)
@@ -36,5 +37,5 @@ class FakeModel:
     def complete(self, system: str, prompt: str, max_tokens: int) -> Completion:
         self.prompts.append(prompt)
         if self.fail:
-            raise ModelError("scripted failure")
+            raise ModelError("scripted failure", status=self.fail_status)
         return Completion(self.reply(prompt), self.input_tokens, self.output_tokens)

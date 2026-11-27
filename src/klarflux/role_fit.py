@@ -70,6 +70,7 @@ class Classification:
     results: list[RoleFitResult] = field(default_factory=list)
     calls: int = 0
     failed_calls: int = 0
+    failures: Counter[str] = field(default_factory=Counter)
     invalid: int = 0
     cost_eur: Decimal = Decimal(0)
     stopped_by_cap: bool = False
@@ -125,8 +126,9 @@ def classify(
         batch = todo[start : start + BATCH_SIZE]
         try:
             completion = model.complete(SYSTEM, build_prompt(profile, batch), MAX_TOKENS)
-        except ModelError:
+        except ModelError as error:
             outcome.failed_calls += 1
+            outcome.failures[error.kind] += 1
             continue
         outcome.calls += 1
         outcome.cost_eur += prices.cost(completion)
@@ -212,8 +214,7 @@ def run_step(
     storage.append_role_fits(outcome.results)
     step.classified = len(outcome.results)
     step.cost_eur = outcome.cost_eur
-    if outcome.failed_calls:
-        step.errors["role-fit-model-error"] += outcome.failed_calls
+    step.errors.update(outcome.failures)
     if outcome.invalid:
         step.errors["role-fit-invalid-answer"] += outcome.invalid
     if outcome.stopped_by_cap:

@@ -158,3 +158,10 @@ def test_step_counts_errors_and_cap() -> None:
     step = run_step(store, TODAY, env, lambda _: document(), lambda: FakeModel(fail=True))
     assert step.errors["role-fit-model-error"] == 1
     assert NOTICE_CAP in step.notices
+
+
+def test_failed_calls_record_the_http_status() -> None:
+    store = InMemoryStorage(postings=postings(2))
+    model = FakeModel(fail=True, fail_status=403)
+    step = run_step(store, TODAY, ENV, lambda _: document(), lambda: model)
+    assert step.errors == {"role-fit-model-error-403": 1}

@@ -20,7 +20,19 @@ DEFAULT_REGION = "eu"
 
 
 class ModelError(Exception):
-    """The model could not be called or returned no usable answer."""
+    """The model could not be called or returned no usable answer.
+
+    ``status`` is the HTTP status of a failed call, if there was one; it is
+    technical information and may be logged (P8).
+    """
+
+    def __init__(self, message: str, status: int | None = None) -> None:
+        super().__init__(message)
+        self.status = status
+
+    @property
+    def kind(self) -> str:
+        return f"role-fit-model-error-{self.status}" if self.status else "role-fit-model-error"
 
 
 @dataclass(frozen=True)
@@ -131,5 +143,8 @@ class VertexClaude:
             endpoint(self.project, self.region, self.model), json=body, timeout=120
         )
         if response.status_code != 200:
-            raise ModelError(f"model call failed with status {response.status_code}")
+            raise ModelError(
+                f"model call failed with status {response.status_code}",
+                status=response.status_code,
+            )
         return parse_completion(response.json())

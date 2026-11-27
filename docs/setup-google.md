@@ -140,7 +140,9 @@ Look up the error type from the run summary or the run log. The run ID (`gh-<num
 | `empty-body`, `invalid-record` | partial | A file in the alert buffer has no e-mail body or is not a valid export. | The export script (step 6) |
 | `invalid-posting` | partial | A posting in an alert has a field that fails validation. | The parser |
 | `role-profile-unreadable` | partial | The role profile document cannot be read. | Step 12.4: sharing and secret |
-| `role-fit-model-error` | partial | The AI model could not be called; the postings are classified in a later run. | Steps 12.1 to 12.3 |
+| `role-fit-model-error-403` | partial | The service account may not call the model, or the model is not enabled. | Steps 12.2 and 12.3 |
+| `role-fit-model-error-404` | partial | The model or endpoint is not available in this project or region. | Step 12.2; the model and region configuration |
+| `role-fit-model-error`, other statuses | partial | The AI model could not be called; the postings are classified in a later run. | Steps 12.1 to 12.3 |
 | `role-fit-invalid-answer` | partial | The model's answer for a posting did not validate; the posting is stored as *unsure*. | Usually harmless; if frequent, the prompt needs an update |
 
 The run summary also lists what is missing or limited, for example a role profile that is not configured or a classification limit that was reached.
