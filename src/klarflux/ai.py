@@ -115,10 +115,12 @@ class VertexClaude:
 
     def complete(self, system: str, prompt: str, max_tokens: int) -> Completion:
         import google.auth
-        from google.auth.transport.requests import AuthorizedSession
+        import google.auth.transport.requests
 
+        # The transport module is untyped; access it through Any.
+        transport: Any = google.auth.transport.requests
         credentials, _ = google.auth.default(scopes=[CLOUD_PLATFORM])
-        session: Any = AuthorizedSession(credentials)
+        session = transport.AuthorizedSession(credentials)
         body = {
             "anthropic_version": ANTHROPIC_VERSION,
             "max_tokens": max_tokens,
