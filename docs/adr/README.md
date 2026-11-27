@@ -26,3 +26,4 @@ New records: copy [`template.md`](template.md), use the next free number, and su
 | [0018](0018-domain-model.md) | Domain model | Accepted |
 | [0019](0019-aggregators-and-origins.md) | Aggregators and origins | Accepted |
 | [0020](0020-role-fit-from-drivers.md) | Role fit from the candidate's drivers | Accepted |
+| [0021](0021-ai-model-access.md) | AI model access | Accepted |

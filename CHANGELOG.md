@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- ADR-0021: provider-neutral AI interface; Claude Haiku on Vertex AI (EU) provisionally for role fit; the application-wide choice follows a blind comparison (H6).
 - Onboarding guide (`docs/onboarding.md`): four steps in a fixed order and where everything lives.
 - Career interview held (#81): drivers and role profile approved and stored in the candidate's private Drive folder.
 - Plan aligned with ADR-0019, ADR-0020 and the hypothesis register: README, vision, glossary, sheet contract and story map describe role fit and hard exclusions; the story map states the order of the next increments.

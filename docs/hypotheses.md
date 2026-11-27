@@ -78,3 +78,16 @@ Status: **open** (being tested), **confirmed**, **refuted**, **adapted** (change
 | **Status** | Open — critical: the value of Klarflux depends on it. |
 | **Result** | — |
 | **Note** | Measuring it needs the candidate's verdict per posting (keep or dismiss) and spot checks of filtered postings; both are prerequisites of calibration. |
+
+### H6 — Models differ by task: Claude for matching, ChatGPT for writing
+
+| | |
+| --- | --- |
+| **Statement** | Claude is stronger at matching requirements to experience; ChatGPT is stronger at stylistically appealing writing. |
+| **Origin** | The candidate's experience with both, for example in an application prepared with both models. |
+| **Used in** | ADR-0021 (AI model access) |
+| **Signals for** | In a blind comparison on the evaluation set, the candidate prefers Claude's requirement mappings and ChatGPT's texts. |
+| **Signals against** | One model is preferred for both, or differences are too small to justify two providers. |
+| **Review points** | When fine qualification and application documents are built. |
+| **Status** | Open |
+| **Result** | — |
