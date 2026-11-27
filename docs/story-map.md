@@ -49,7 +49,7 @@ Interaction principle: the candidate works in dialogue with Claude; the sheet is
 Revised by ADR-0020: coarse qualification judges role fit against a role profile derived from the candidate's drivers; keyword rules remain for a few hard exclusions.
 
 - **Career interview** (#81): Claude elicits purpose, enjoyment, effectiveness and development from the experience inventory and a dialogue; drivers and role profile take effect after approval (H1).
-- **Role fit in shadow mode** (#82): each posting is classified as fits, does not fit or unsure, with a reason and a new-for-you mark, without filtering; the candidate's verdict per posting is recorded (H1, H5).
+- **Role fit in shadow mode** (#82): each posting is classified as fits, does not fit or unsure, with a reason and a new-for-you mark, without filtering; the candidate's verdict per posting is recorded through chat in #94 (H1, H5).
 - **Hard exclusions** (#12): keyword rules (#13) for what never fits, such as internships.
 - **Spot checks** (#18): samples of filtered-out postings; flagged cases become proposed learnings (H5).
 - Unknown information never filters; changes take effect after approval and remain in the history.

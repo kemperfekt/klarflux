@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Changed
+
+- README status and story map: role fit in shadow mode (#82) is done; verdicts from chat (#94) come next.
+
 ### Added
 
 - ADR-0022: role fit calls Claude Haiku through the Anthropic API with a key from the secret `KLARFLUX_ANTHROPIC_API_KEY`; the provider is configurable and Vertex AI remains available. The evaluation workflow no longer needs Google access.

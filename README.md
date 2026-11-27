@@ -4,7 +4,7 @@
 
 An AI-assisted job search system that analyses job postings against a structured experience inventory, explains its assessment, and learns from the candidate's feedback — while every decision stays with the human.
 
-> **Status:** First increment in progress. Job alerts are exported securely and readable by the daily run; extracting postings from alerts comes next.
+> **Status:** First increment in progress. The daily run retrieves postings from job alerts and classifies their role fit in shadow mode; recording the candidate's verdicts comes next.
 
 ## Why
 
@@ -54,7 +54,8 @@ The mailbox never leaves Google: the daily run can read only the alert buffer, a
 | Daily run (#20) | Done |
 | Keyword rules for hard exclusions (#13) | Done |
 | Career interview (#81) | Done |
-| Role fit in shadow mode (#82) | In progress |
+| Role fit in shadow mode (#82) | Done |
+| Verdicts from chat (#94) | Next |
 
 Retrieval runs every morning at 04:30 UTC; the [setup guide](docs/setup-google.md#11-daily-run) explains how to pause it and how to troubleshoot a failed run.
 
