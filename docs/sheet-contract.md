@@ -16,6 +16,7 @@ Every tab has exactly one writer.
 | `review_queue` | Postings handed over to fine qualification | `ReviewItem` | System | Predecessor solution |
 | `runs` | Run log | `Run` | System | Candidate, Claude |
 | `role_fit` | Role fit of postings against the role profile, shadow mode (ADR-0020) | `RoleFitResult` | System | Candidate, Claude |
+| `verdicts` | The candidate's verdicts on postings, taken over from the verdict inbox (#94) | `PostingVerdict` | System | Candidate, Claude |
 
 ## Format rules
 
@@ -25,7 +26,7 @@ Every tab has exactly one writer.
 - An empty cell means *unknown* or *not set*. Unknown information never filters a posting (P9).
 - Lists are separated by `; `. The mapping `filtered_by_rule` is written as `rule-id=count; rule-id=count`.
 - Identifiers (`source_id`, `rule_id`, `run_id`) use lowercase letters, digits and hyphens.
-- `postings`, `review_queue`, `runs` and `role_fit` are append-only. In `sources` and `rules`, rows are updated in place but never deleted; a removed source or retired rule keeps its row and history.
+- `postings`, `review_queue`, `runs`, `role_fit` and `verdicts` are append-only. In `sources` and `rules`, rows are updated in place but never deleted; a removed source or retired rule keeps its row and history.
 - The `runs` tab contains technical information only: counts, durations, status, error types (P8).
 
 New columns are added by the story that needs them, together with the model change and an update of this document.
@@ -33,7 +34,7 @@ New columns are added by the story that needs them, together with the model chan
 ## Protection and validation
 
 - **Structure:** Klarflux creates missing tabs and header rows. A header that differs from this contract is updated only while the tab holds no data, or when the contract only appends columns at the end, which existing rows read as empty; otherwise the run stops, because existing rows would be misread. Tabs outside this contract are deleted when they hold no data, such as the default tab of a new sheet; tabs outside the contract that hold data are never changed, only counted in the log and the run summary.
-- **Write protection:** the tabs Klarflux writes (`postings`, `review_queue`, `runs`, `role_fit`) are protected with a warning on manual edits. Nobody is locked out, but accidental edits are noticed.
+- **Write protection:** the tabs Klarflux writes (`postings`, `review_queue`, `runs`, `role_fit`, `verdicts`) are protected with a warning on manual edits. Nobody is locked out, but accidental edits are noticed.
 - **Plain text only:** values are written as plain text (`RAW`); Google Sheets never interprets them as formulas. This prevents formula injection through posting titles or employer names, which come from third parties.
 - **Clean input:** control and invisible format characters are removed, whitespace is collapsed, and text fields are limited to 500 characters.
 - **Validated reads:** every row read from the sheet is validated by its model. Invalid rows are counted and skipped, never used in part.
@@ -127,6 +128,8 @@ Every posting that passed coarse qualification is handed over exactly once. A ru
 | `error_types` | no | Technical error types |
 | `cost_eur` | yes | Estimated AI cost of the run in euros |
 | `postings_classified` | no | Number of postings classified for role fit |
+| `verdicts_taken_over` | no | Number of verdicts taken over from the verdict inbox |
+| `verdict_lines_invalid` | no | Number of lines in the verdict inbox that were invalid and not taken over |
 
 Every run that reaches the sheet appends exactly one row, also when it fails after it has started (`status` `failed`, then the workflow fails). `partial` means some messages could not be read. If the sheet cannot be reached at all, no row is written and the failed workflow is the signal. `run_id` is `gh-<run>-<attempt>` for GitHub Actions runs.
 
@@ -144,3 +147,14 @@ Every run that reaches the sheet appends exactly one row, also when it fails aft
 
 Each posting is classified at most once; postings without a result are classified in later runs, newest first, within the limits per run. In shadow mode nothing is filtered: the result is for calibration (#82). An answer that does not validate is stored as `unsure` and counted as an error of type `role-fit-invalid-answer`.
 
+### `verdicts`
+
+| Column | Required | Meaning |
+| --- | --- | --- |
+| `posting_key` | yes | Posting the verdict belongs to |
+| `given_on` | yes | Date the candidate gave the verdict |
+| `verdict` | yes | `keep` or `dismiss` |
+| `reason` | no | The candidate's reason, if given |
+| `taken_over_on` | yes | Date the run took the verdict over from the inbox |
+
+The candidate gives verdicts in the chat; Claude appends them to the verdict inbox, a Google Doc in the candidate's Klarflux folder, one verdict per line as JSON with the fields `posting_key`, `verdict`, `reason` (optional) and `given_on`. Empty lines and lines starting with `#` are ignored. Each run validates every line in code: the posting must be stored, the verdict valid and the date not in the future. Valid verdicts not yet stored are appended; reading the inbox again changes nothing. Invalid lines are counted in the run log, never stored. A posting can receive several verdicts; the latest `given_on` counts, and on the same day the one taken over last.

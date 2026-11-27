@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 from pydantic import BaseModel
 
-from klarflux.models import Posting, ReviewItem, Rule, Run, Source
+from klarflux.models import Posting, PostingVerdict, ReviewItem, RoleFitResult, Rule, Run, Source
 
 CONTRACT = Path(__file__).resolve().parent.parent / "docs" / "sheet-contract.md"
 TABS: dict[str, type[BaseModel]] = {
@@ -15,6 +15,8 @@ TABS: dict[str, type[BaseModel]] = {
     "postings": Posting,
     "review_queue": ReviewItem,
     "runs": Run,
+    "role_fit": RoleFitResult,
+    "verdicts": PostingVerdict,
 }
 
 

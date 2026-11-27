@@ -20,6 +20,7 @@ from pydantic import BaseModel, ValidationError
 from klarflux.models import (
     CoarseOutcome,
     Posting,
+    PostingVerdict,
     ReviewItem,
     RoleFitResult,
     Rule,
@@ -28,7 +29,7 @@ from klarflux.models import (
     Source,
     SourceStatus,
 )
-from klarflux.storage import StorageError
+from klarflux.storage import StorageError, check_new_verdicts
 
 SPREADSHEETS = "https://www.googleapis.com/auth/spreadsheets"
 LIST_SEPARATOR = "; "
@@ -40,8 +41,9 @@ TABS: dict[str, type[BaseModel]] = {
     "review_queue": ReviewItem,
     "runs": Run,
     "role_fit": RoleFitResult,
+    "verdicts": PostingVerdict,
 }
-SYSTEM_TABS = ("postings", "review_queue", "runs", "role_fit")
+SYSTEM_TABS = ("postings", "review_queue", "runs", "role_fit", "verdicts")
 PROTECTION_NOTE = "Written by Klarflux. Edit only if you know why (sheet contract)."
 
 
@@ -212,6 +214,14 @@ class SheetsStorage:
             raise StorageError("posting already classified")
         if results:
             self.api.append("role_fit", [to_row(r) for r in results])
+
+    def verdicts(self) -> list[PostingVerdict]:
+        return self._records("verdicts", PostingVerdict)
+
+    def append_verdicts(self, verdicts: Sequence[PostingVerdict]) -> None:
+        check_new_verdicts(self.verdicts(), verdicts)
+        if verdicts:
+            self.api.append("verdicts", [to_row(v) for v in verdicts])
 
     def awaiting_hand_over(self) -> list[Posting]:
         queued = {i.posting_key for i in self._records("review_queue", ReviewItem)}

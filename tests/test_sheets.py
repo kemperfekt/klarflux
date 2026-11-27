@@ -5,7 +5,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from klarflux.models import ReviewItem, RoleFit, RoleFitResult, Run
+from klarflux.models import PostingVerdict, ReviewItem, RoleFit, RoleFitResult, Run, Verdict
 from klarflux.sheets import (
     SYSTEM_TABS,
     TABS,
@@ -84,13 +84,13 @@ def test_header_of_a_tab_with_data_is_never_changed() -> None:
 def test_columns_appended_by_the_contract_extend_a_tab_with_data() -> None:
     api = FakeSheetsApi()
     api.add_tab("runs")
-    old_header = [c for c in columns(Run) if c != "postings_classified"]
+    old_header = columns(Run)[: columns(Run).index("verdicts_taken_over")]
     old_row = to_row(run())[: len(old_header)]
     api.data["runs"] = [old_header, old_row]
     store = SheetsStorage(api)
     store.ensure_structure()
     assert api.data["runs"][0] == columns(Run)
-    assert store._records("runs", Run)[0].postings_classified == 0
+    assert store._records("runs", Run)[0].verdicts_taken_over == 0
 
 
 def test_role_fit_results_are_appended_once() -> None:
@@ -109,6 +109,22 @@ def test_role_fit_results_are_appended_once() -> None:
     assert store.role_fit_keys() == {"https://jobs.example.com/1"}
     with pytest.raises(StorageError):
         store.append_role_fits([result])
+
+
+def test_verdicts_are_appended_once_and_read_back() -> None:
+    store, api = storage()
+    verdict = PostingVerdict(
+        posting_key="https://jobs.example.com/1",
+        given_on=DAY,
+        verdict=Verdict.DISMISS,
+        taken_over_on=DAY,
+    )
+    store.append_verdicts([verdict])
+    assert store.verdicts() == [verdict]
+    assert api.data["verdicts"][1][3] == ""
+    with pytest.raises(StorageError):
+        store.append_verdicts([verdict])
+    assert "verdicts" in SYSTEM_TABS
 
 
 def test_header_of_an_empty_tab_is_updated_to_the_contract() -> None:

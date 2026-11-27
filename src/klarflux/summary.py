@@ -48,7 +48,10 @@ def render(
     rows += [
         ("Role fit classified", str(run.postings_classified)),
         ("AI cost (EUR, estimate)", f"{run.cost_eur:.4f}"),
+        ("Verdicts taken over", str(run.verdicts_taken_over)),
     ]
+    if run.verdict_lines_invalid:
+        rows.append(("Verdict lines invalid", str(run.verdict_lines_invalid)))
     lines = [
         f"## Retrieve postings — {run.status.value}",
         "",
