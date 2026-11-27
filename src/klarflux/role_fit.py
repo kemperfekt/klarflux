@@ -168,7 +168,7 @@ NOTICE_PROFILE_UNREADABLE = (
     "Role profile could not be read: check that it is shared with the service account."
 )
 NOTICE_PROFILE_EMPTY = "Role profile is empty."
-NOTICE_NO_MODEL = "AI model not configured: no Google Cloud project known."
+NOTICE_NO_MODEL = "AI model not configured: set the secret KLARFLUX_ANTHROPIC_API_KEY."
 NOTICE_CAP = "Classification limit reached; remaining postings follow in the next runs."
 
 

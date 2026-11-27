@@ -49,5 +49,5 @@ jobs:
           KLARFLUX_BUFFER_FOLDER_ID: ${{ secrets.KLARFLUX_BUFFER_FOLDER_ID }}
           KLARFLUX_SHEET_ID: ${{ secrets.KLARFLUX_SHEET_ID }}
           KLARFLUX_ROLE_PROFILE_ID: ${{ secrets.KLARFLUX_ROLE_PROFILE_ID }}
-          KLARFLUX_AI_PROJECT: ${{ steps.auth.outputs.project_id }}
+          KLARFLUX_ANTHROPIC_API_KEY: ${{ secrets.KLARFLUX_ANTHROPIC_API_KEY }}
         run: uv run --no-dev python -m klarflux.retrieve

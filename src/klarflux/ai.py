@@ -1,13 +1,14 @@
 """Provider-neutral access to AI models (ADR-0021).
 
 Callers hand over a system prompt and a user prompt and get text plus token
-counts back. Provider and model are configuration (P6). The only provider so
-far is Claude on Vertex AI, reached with the run's Google credentials through
-workload identity federation, so that no API key is needed.
+counts back. Provider and model are configuration (P6). The default provider
+is the Anthropic API with a key from a secret (ADR-0022); Claude on Vertex AI
+remains available as an alternative (ADR-0021).
 """
 
 from __future__ import annotations
 
+import importlib
 import os
 from dataclasses import dataclass
 from decimal import Decimal
@@ -15,6 +16,8 @@ from typing import Any, Protocol
 
 CLOUD_PLATFORM = "https://www.googleapis.com/auth/cloud-platform"
 ANTHROPIC_VERSION = "vertex-2023-10-16"
+ANTHROPIC_API_URL = "https://api.anthropic.com/v1/messages"
+ANTHROPIC_API_VERSION = "2023-06-01"
 DEFAULT_MODEL = "claude-haiku-5-5"
 DEFAULT_REGION = "eu"
 
@@ -148,3 +151,57 @@ class VertexClaude:
                 status=response.status_code,
             )
         return parse_completion(response.json())
+
+
+class AnthropicClaude:
+    """Claude through the Anthropic API, authenticated with an API key (ADR-0022)."""
+
+    def __init__(self, api_key: str, model: str = DEFAULT_MODEL) -> None:
+        self._api_key = api_key
+        self.model = model
+
+    @property
+    def name(self) -> str:
+        return self.model
+
+    @classmethod
+    def from_env(cls) -> AnthropicClaude:
+        api_key = os.environ.get("KLARFLUX_ANTHROPIC_API_KEY", "")
+        if not api_key:
+            raise ModelError("no Anthropic API key configured")
+        return cls(api_key, os.environ.get("KLARFLUX_ROLE_FIT_MODEL", DEFAULT_MODEL))
+
+    def complete(self, system: str, prompt: str, max_tokens: int) -> Completion:
+        # requests is untyped; access it through Any.
+        requests: Any = importlib.import_module("requests")
+        response = requests.post(
+            ANTHROPIC_API_URL,
+            headers={
+                "x-api-key": self._api_key,
+                "anthropic-version": ANTHROPIC_API_VERSION,
+                "content-type": "application/json",
+            },
+            json={
+                "model": self.model,
+                "max_tokens": max_tokens,
+                "system": system,
+                "messages": [{"role": "user", "content": prompt}],
+            },
+            timeout=120,
+        )
+        if response.status_code != 200:
+            raise ModelError(
+                f"model call failed with status {response.status_code}",
+                status=response.status_code,
+            )
+        return parse_completion(response.json())
+
+
+def model_from_env() -> Model:
+    """The configured model: Anthropic API by default, Vertex AI on request."""
+    provider = os.environ.get("KLARFLUX_AI_PROVIDER", "anthropic")
+    if provider == "anthropic":
+        return AnthropicClaude.from_env()
+    if provider == "vertex":
+        return VertexClaude.from_env()
+    raise ModelError(f"unknown AI provider {provider!r}")
