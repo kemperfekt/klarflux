@@ -111,7 +111,7 @@ Role fit (ADR-0020) calls Claude Haiku on Vertex AI in the EU through the same k
 1. **Enable the API:** *APIs & Services → Library →* the Vertex AI API, shown as *Agent Platform API* (`aiplatform.googleapis.com`). No credentials need to be created.
 2. **Enable the model:** *Model Garden →* Claude Haiku → *Enable*, for standard use cases, and accept Anthropic's terms. Request-response logging is not needed.
 3. **Allow the service account to call models:** *IAM →* the service account → add the role *Vertex AI User* (`roles/aiplatform.user`).
-4. **Share the role profile:** share the document *Antriebe und Rollenprofil* in the Klarflux folder with the service account as *Viewer*, and store its ID (the part of the document's address between `/d/` and `/edit`) as the GitHub secret `KLARFLUX_ROLE_PROFILE_ID`.
+4. **Share the target picture:** share the document *Klarflux – Zielbild* (drivers and role profile) in the Klarflux folder with the service account as *Viewer*, and store its ID (the part of the document's address between `/d/` and `/edit`) as the GitHub secret `KLARFLUX_ROLE_PROFILE_ID`.
 5. **Recommended:** set a budget with an alert for the project under *Billing → Budgets & alerts*.
 
 Each run classifies up to 100 postings and stops at an estimated 0.50 EUR; both limits can be changed with `KLARFLUX_ROLE_FIT_MAX_POSTINGS` and `KLARFLUX_ROLE_FIT_MAX_COST_EUR`. After a prompt change, start *Evaluate role fit* by hand; it checks the prompt against the synthetic evaluation set.

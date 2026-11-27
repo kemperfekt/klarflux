@@ -8,7 +8,7 @@ How a candidate starts using Klarflux: four steps in a fixed order, and where ev
 | --- | --- | --- | --- | --- |
 | 1 | **Set up Google** | Candidate, guided by Claude, once (about 30 minutes) | Klarflux folder with limited access, sheet, alert buffer, export script, access for GitHub | [Google setup](setup-google.md), steps 1–11 |
 | 2 | **Set up job alerts** | Candidate, guided by Claude | Job alerts arrive in the Gmail label; the next daily run fills the sheet | [Google setup](setup-google.md), step 6; guidance for further portals in #5 |
-| 3 | **Career interview** | Candidate and Claude in the chat (about 30–45 minutes) | Drivers and role profile, approved by the candidate, as a document in the Klarflux folder | [ADR-0020](adr/0020-role-fit-from-drivers.md) |
+| 3 | **Career interview** | Candidate and Claude in the chat (about 30–45 minutes) | Target picture with drivers and role profile, approved by the candidate, as the document *Klarflux – Zielbild* in the Klarflux folder | [ADR-0020](adr/0020-role-fit-from-drivers.md) |
 | 4 | **Calibration** | Klarflux classifies in shadow mode; candidate and Claude review in the chat | Candidate switches filtering on when classifications fit | #82, [hypotheses](hypotheses.md) H1 and H5 |
 
 The experience inventory (career stations and evidence, ADR-0003) is the starting point of the career interview. If it does not exist yet, it is built from the CV at the beginning of step 3.
@@ -17,7 +17,7 @@ The experience inventory (career stations and evidence, ADR-0003) is the startin
 
 | Place | Holds |
 | --- | --- |
-| **Klarflux folder** in the candidate's Google Drive, access limited to the candidate and the service account | Sheet (memory of the system), alert buffer, drivers and role profile, later the inbox for changes from the chat |
+| **Klarflux folder** in the candidate's Google Drive, access limited to the candidate and the service account | Sheet (memory of the system), alert buffer, target picture (drivers and role profile), later the inbox for changes from the chat |
 | **Experience inventory** in the candidate's Google Drive | Career stations and evidence (ADR-0003) |
 | **Repository** | Code and documentation only, never personal content (ADR-0011) |
 
