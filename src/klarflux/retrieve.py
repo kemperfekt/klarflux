@@ -191,11 +191,11 @@ def run_and_log(
 
 
 def role_fit_step(storage: Storage, today: date) -> Step:
-    from klarflux.ai import VertexClaude
+    from klarflux.ai import model_from_env
     from klarflux.google_drive import read_document
     from klarflux.role_fit import run_step
 
-    return run_step(storage, today, os.environ, read_document, VertexClaude.from_env)
+    return run_step(storage, today, os.environ, read_document, model_from_env)
 
 
 def connect(folder_id: str, sheet_id: str) -> tuple[Iterable[bytes], Storage]:

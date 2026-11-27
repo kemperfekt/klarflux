@@ -4,8 +4,7 @@ Runs the real model on synthetic postings with expected classifications and
 reports counts only. Fails when a posting expected to fit is classified as not
 fitting — the costly error (H5) — or when fewer than 8 of 10 answers agree.
 
-Usage: ``python tools/evaluate_role_fit.py`` with Google credentials and
-``GOOGLE_CLOUD_PROJECT`` or ``KLARFLUX_AI_PROJECT`` set.
+Usage: ``python tools/evaluate_role_fit.py`` with ``KLARFLUX_ANTHROPIC_API_KEY`` set.
 """
 
 from __future__ import annotations
@@ -16,7 +15,7 @@ from datetime import date
 from decimal import Decimal
 from pathlib import Path
 
-from klarflux.ai import Prices, VertexClaude
+from klarflux.ai import Prices, model_from_env
 from klarflux.logging import log_event
 from klarflux.models import Posting, RoleFit
 from klarflux.role_fit import PROMPT_VERSION, classify
@@ -47,7 +46,7 @@ def main() -> int:
         postings,
         data["role_profile"],
         "eval",
-        VertexClaude.from_env(),
+        model_from_env(),
         date.today(),
         Prices.from_env(),
         max_postings=len(postings),
@@ -68,6 +67,7 @@ def main() -> int:
         lost_fits=lost,
         invalid=outcome.invalid,
         failed_calls=outcome.failed_calls,
+        **{kind.replace("-", "_"): count for kind, count in sorted(outcome.failures.items())},
     )
     passed = len(outcome.results) == len(postings) and lost == 0
     return 0 if passed and agree >= MIN_AGREEMENT * len(postings) else 1

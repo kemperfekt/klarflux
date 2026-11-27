@@ -85,7 +85,7 @@ Status: **open** (being tested), **confirmed**, **refuted**, **adapted** (change
 | --- | --- |
 | **Statement** | Claude is stronger at matching requirements to experience; ChatGPT is stronger at stylistically appealing writing. |
 | **Origin** | The candidate's experience with both, for example in an application prepared with both models. |
-| **Used in** | ADR-0021 (AI model access) |
+| **Used in** | ADR-0021 (AI model access), ADR-0022 (Anthropic API for role fit) |
 | **Signals for** | In a blind comparison on the evaluation set, the candidate prefers Claude's requirement mappings and ChatGPT's texts. |
 | **Signals against** | One model is preferred for both, or differences are too small to justify two providers. |
 | **Review points** | When fine qualification and application documents are built. |

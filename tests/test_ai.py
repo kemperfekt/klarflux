@@ -1,8 +1,18 @@
+import sys
 from decimal import Decimal
 
 import pytest
 
-from klarflux.ai import Completion, ModelError, Prices, VertexClaude, endpoint, parse_completion
+from klarflux.ai import (
+    AnthropicClaude,
+    Completion,
+    ModelError,
+    Prices,
+    VertexClaude,
+    endpoint,
+    model_from_env,
+    parse_completion,
+)
 
 
 def test_endpoint_hosts_by_region() -> None:
@@ -50,3 +60,68 @@ def test_configuration_comes_from_environment(monkeypatch: pytest.MonkeyPatch) -
         "global",
         "claude-haiku-5-5",
     )
+
+
+def test_model_error_kind_includes_status() -> None:
+    assert ModelError("x", status=404).kind == "role-fit-model-error-404"
+    assert ModelError("x").kind == "role-fit-model-error"
+
+
+class FakeResponse:
+    def __init__(self, status: int, body: dict[str, object]) -> None:
+        self.status_code = status
+        self._body = body
+
+    def json(self) -> dict[str, object]:
+        return self._body
+
+
+class FakeRequests:
+    def __init__(self, response: FakeResponse) -> None:
+        self.response = response
+        self.calls: list[dict[str, object]] = []
+
+    def post(self, url: str, **kwargs: object) -> FakeResponse:
+        self.calls.append({"url": url, **kwargs})
+        return self.response
+
+
+def test_anthropic_api_call_sends_key_and_reads_reply(monkeypatch: pytest.MonkeyPatch) -> None:
+    fake = FakeRequests(
+        FakeResponse(
+            200,
+            {
+                "content": [{"type": "text", "text": "OK"}],
+                "usage": {"input_tokens": 5, "output_tokens": 1},
+            },
+        )
+    )
+    monkeypatch.setitem(sys.modules, "requests", fake)
+    completion = AnthropicClaude("synthetic-key").complete("system", "prompt", 10)
+    assert completion == Completion("OK", 5, 1)
+    call = fake.calls[0]
+    assert call["url"] == "https://api.anthropic.com/v1/messages"
+    assert call["headers"]["x-api-key"] == "synthetic-key"  # type: ignore[index]
+    assert call["json"]["model"] == "claude-haiku-5-5"  # type: ignore[index]
+
+
+def test_anthropic_api_error_carries_status(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setitem(sys.modules, "requests", FakeRequests(FakeResponse(401, {})))
+    with pytest.raises(ModelError) as raised:
+        AnthropicClaude("synthetic-key").complete("system", "prompt", 10)
+    assert raised.value.kind == "role-fit-model-error-401"
+
+
+def test_provider_is_chosen_by_configuration(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("KLARFLUX_AI_PROVIDER", raising=False)
+    monkeypatch.delenv("KLARFLUX_ANTHROPIC_API_KEY", raising=False)
+    with pytest.raises(ModelError):
+        model_from_env()
+    monkeypatch.setenv("KLARFLUX_ANTHROPIC_API_KEY", "synthetic-key")
+    assert isinstance(model_from_env(), AnthropicClaude)
+    monkeypatch.setenv("KLARFLUX_AI_PROVIDER", "vertex")
+    monkeypatch.setenv("GOOGLE_CLOUD_PROJECT", "example-project")
+    assert isinstance(model_from_env(), VertexClaude)
+    monkeypatch.setenv("KLARFLUX_AI_PROVIDER", "other")
+    with pytest.raises(ModelError):
+        model_from_env()

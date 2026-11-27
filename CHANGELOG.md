@@ -8,6 +8,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- ADR-0022: role fit calls Claude Haiku through the Anthropic API with a key from the secret `KLARFLUX_ANTHROPIC_API_KEY`; the provider is configurable and Vertex AI remains available. The evaluation workflow no longer needs Google access.
+- Failed model calls record their HTTP status in the run log, the run summary and the evaluation, for example `role-fit-model-error-403` (#82).
 - Role fit in shadow mode (#82): each run classifies postings without role fit against the role profile as fits, does not fit or unsure, with a reason and a new-for-you mark, in the new tab `role_fit`; nothing is filtered. Provider-neutral AI interface with Claude Haiku on Vertex AI (EU), limits per run, cost estimate in the run log, notices in the run summary, and an evaluation workflow on synthetic data. The sheet contract allows appending columns to tabs with data.
 - ADR-0021: provider-neutral AI interface; Claude Haiku on Vertex AI (EU) provisionally for role fit; the application-wide choice follows a blind comparison (H6).
 - Onboarding guide (`docs/onboarding.md`): four steps in a fixed order and where everything lives.
