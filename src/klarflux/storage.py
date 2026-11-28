@@ -36,6 +36,14 @@ class Storage(Protocol):
         """Sources with status ``active``."""
         ...
 
+    def source_ids(self) -> set[str]:
+        """Identifiers of every source in the register, whatever its status."""
+        ...
+
+    def append_sources(self, sources: Sequence[Source]) -> None:
+        """Add new sources to the register. Known identifiers are rejected."""
+        ...
+
     def active_rules(self) -> list[Rule]:
         """Rules with status ``active``."""
         ...
@@ -95,6 +103,13 @@ class InMemoryStorage:
 
     def active_sources(self) -> list[Source]:
         return [s for s in self.sources if s.status is SourceStatus.ACTIVE]
+
+    def source_ids(self) -> set[str]:
+        return {s.source_id for s in self.sources}
+
+    def append_sources(self, sources: Sequence[Source]) -> None:
+        check_new_sources(self.source_ids(), sources)
+        self.sources.extend(sources)
 
     def active_rules(self) -> list[Rule]:
         return [r for r in self.rules if r.status is RuleStatus.ACTIVE]
@@ -161,3 +176,12 @@ def check_new_verdicts(stored: Sequence[PostingVerdict], new: Sequence[PostingVe
         raise StorageError("duplicate verdicts in one write")
     if {v.identity() for v in stored}.intersection(identities):
         raise StorageError("verdict already stored")
+
+
+def check_new_sources(known: set[str], new: Sequence[Source]) -> None:
+    """Reject a write that would store a source identifier twice."""
+    ids = [s.source_id for s in new]
+    if len(set(ids)) != len(ids):
+        raise StorageError("duplicate source identifiers in one write")
+    if known.intersection(ids):
+        raise StorageError("source already in the register")

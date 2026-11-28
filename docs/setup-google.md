@@ -125,6 +125,16 @@ The candidate gives verdicts on postings in the chat; Claude appends them to the
 
 The run summary shows how many verdicts were taken over and how many lines were invalid, never their content. An invalid line is not taken over; correct it in the chat, and the next run takes it over.
 
+## 14. Source inbox and career sitemaps
+
+Approved sources reach the source register through the source inbox (#104); active career sitemaps are read in every run (ADR-0023).
+
+1. **Inbox:** Claude creates the Google Doc *Klarflux – Quellen-Eingang* in the Klarflux folder; it may start with a comment line beginning with `#`.
+2. **Sharing:** share the document with the service account as *Viewer*; the run never changes it.
+3. **Secret:** store its ID (the part of the document's address between `/d/` and `/edit`) as the GitHub secret `KLARFLUX_SOURCE_INBOX_ID`.
+
+Each run fetches at most 50 new posting pages (`KLARFLUX_SITEMAP_MAX_PAGES`), one second apart (`KLARFLUX_SITEMAP_DELAY_SECONDS`), and respects each site's robots.txt; a large first load spreads over several days. The run summary shows sources taken over and pages fetched, never content.
+
 ## What the script can and cannot do
 
 The script's permissions are limited by its scopes, not only by its code: `gmail.readonly` allows reading mail but not deleting, moving, labelling or marking it as read; `drive.file` allows access only to files the script created itself. Alert messages therefore stay unchanged in the mailbox; only the copies in the alert buffer are deleted after three days.
@@ -154,6 +164,10 @@ Look up the error type from the run summary or the run log. The run ID (`gh-<num
 | `role-fit-model-error-429`, `role-fit-model-error-529` | partial | Rate limit or temporary overload; the postings are classified in a later run. | Usually nothing to do |
 | `role-fit-model-error`, other statuses | partial | The AI model could not be called; the postings are classified in a later run. | Steps 12.1 to 12.3 |
 | `verdict-inbox-unreadable` | partial | The verdict inbox cannot be read. | Step 13: sharing and secret |
+| `source-inbox-unreadable` | partial | The source inbox cannot be read. | Step 14: sharing and secret |
+| `sitemap-blocked` | partial | A career sitemap is disallowed by the site's robots.txt, or the robots.txt could not be read. | Check the address; if the site disallows access, set the source to `paused` |
+| `sitemap-unreadable` | partial | A career sitemap could not be fetched or parsed; the next run tries again. | Check the address in the source register |
+| `posting-page-unreadable` | partial | Some posting pages could not be fetched or had no title; the next run tries again. | Recurs: the site layout may have changed |
 | `role-fit-invalid-answer` | partial | The model's answer for a posting did not validate; the posting is stored as *unsure*. | Usually harmless; if frequent, the prompt needs an update |
 
 The run summary also lists what is missing or limited, for example a role profile that is not configured or a classification limit that was reached.

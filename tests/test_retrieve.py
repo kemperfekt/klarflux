@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 
+from klarflux.career_sitemap import SitemapStep
 from klarflux.google_drive import Document
 from klarflux.models import CoarseOutcome, Posting, RunStatus, RunTrigger
 from klarflux.retrieve import (
@@ -293,15 +294,42 @@ def test_verdict_step_is_recorded_in_run_and_summary(step_summary: Path) -> None
     assert "Synthetic reason" not in text
 
 
+def test_sitemap_postings_join_the_run(step_summary: Path) -> None:
+    store = InMemoryStorage()
+
+    def connector(folder_id: str, sheet_id: str) -> tuple[Iterable[bytes], Storage]:
+        return synthetic.alert_files(), store
+
+    def sitemaps(storage: Storage, today: date) -> SitemapStep:
+        posting = Posting(
+            posting_key="https://careers.example.com/job/a-1",
+            source_id="example-careers",
+            title="Product Owner (m/w/d)",
+            employer="Example Corp",
+            url="https://careers.example.com/job/a-1",
+            found_on=today,
+        )
+        return SitemapStep(postings=[posting], sources=1, pages_fetched=1)
+
+    assert main(connector, None, None, None, sitemaps) == 0
+    keys = {p.posting_key for p in store.postings}
+    assert "https://careers.example.com/job/a-1" in keys
+    assert any(i.posting_key == "https://careers.example.com/job/a-1" for i in store.review_queue)
+    logged = store.runs[-1]
+    assert logged.pages_fetched == 1
+    assert logged.sources_queried == 2
+    assert "| Pages fetched | 1 |" in step_summary.read_text(encoding="utf-8")
+
+
 def test_role_fit_errors_make_the_run_partial() -> None:
     store = InMemoryStorage()
 
     def failing(storage: Storage, today: date) -> Step:
         return Step(errors=Counter({"role-fit-model-error": 1}))
 
-    _, logged, _, _ = run_and_log(
+    logged = run_and_log(
         synthetic.alert_files(), store, clock=ticking_clock(), role_fit=failing
-    )
+    ).run
     assert logged.status is RunStatus.PARTIAL
     assert "role-fit-model-error" in logged.error_types
 

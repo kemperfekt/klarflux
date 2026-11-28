@@ -29,7 +29,7 @@ from klarflux.models import (
     Source,
     SourceStatus,
 )
-from klarflux.storage import StorageError, check_new_verdicts
+from klarflux.storage import StorageError, check_new_sources, check_new_verdicts
 
 SPREADSHEETS = "https://www.googleapis.com/auth/spreadsheets"
 LIST_SEPARATOR = "; "
@@ -43,7 +43,7 @@ TABS: dict[str, type[BaseModel]] = {
     "role_fit": RoleFitResult,
     "verdicts": PostingVerdict,
 }
-SYSTEM_TABS = ("postings", "review_queue", "runs", "role_fit", "verdicts")
+SYSTEM_TABS = ("sources", "postings", "review_queue", "runs", "role_fit", "verdicts")
 PROTECTION_NOTE = "Written by Klarflux. Edit only if you know why (sheet contract)."
 
 
@@ -182,6 +182,14 @@ class SheetsStorage:
 
     def active_sources(self) -> list[Source]:
         return [s for s in self._records("sources", Source) if s.status is SourceStatus.ACTIVE]
+
+    def source_ids(self) -> set[str]:
+        return {s.source_id for s in self._records("sources", Source)}
+
+    def append_sources(self, sources: Sequence[Source]) -> None:
+        check_new_sources(self.source_ids(), sources)
+        if sources:
+            self.api.append("sources", [to_row(s) for s in sources])
 
     def active_rules(self) -> list[Rule]:
         return [r for r in self._records("rules", Rule) if r.status is RuleStatus.ACTIVE]
