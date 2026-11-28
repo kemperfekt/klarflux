@@ -1,13 +1,16 @@
 """Role fit in shadow mode (ADR-0020, #82).
 
-A small model classifies postings from title, employer and location against
-the candidate's role profile as *fits*, *does not fit* or *unsure*, with a
+A small model classifies postings from title, employer and location — and
+from the posting text where a source provides it (#105) — against the
+candidate's role profile as *fits*, *does not fit* or *unsure*, with a
 one-line reason and a *new for you* mark. Nothing is filtered: results are
 stored next to the postings for calibration.
 
 The prompt is code and holds no personal content; the role profile is read at
-run time. Answers are validated strictly; anything that does not validate
-becomes *unsure* (P9). Nothing of the content is logged (P8).
+run time. Posting texts are read at classification time and passed to the
+model only; they are neither stored nor logged. Answers are validated
+strictly; anything that does not validate becomes *unsure* (P9). Nothing of the
+content is logged (P8).
 """
 
 from __future__ import annotations
@@ -24,27 +27,32 @@ from pydantic import BaseModel, ValidationError
 
 from klarflux.ai import Model, ModelError, Prices
 from klarflux.google_drive import Document
-from klarflux.models import Posting, RoleFit, RoleFitResult
+from klarflux.models import Posting, RoleFit, RoleFitResult, SourceType
 from klarflux.sanitize import clean_text
 from klarflux.storage import Storage
 
-PROMPT_VERSION = 1
+PROMPT_VERSION = 2
 BATCH_SIZE = 20
 MAX_TOKENS = 4000
 INVALID_REASON = "No valid answer from the model; left unsure."
 
+TextFor = Callable[[Posting], str | None]
+"""Gives the posting text of a posting, or ``None`` where there is none."""
+
 SYSTEM = """You support a job search. You receive a candidate's role profile and a
-numbered list of job postings, each with title, employer and location only.
+numbered list of job postings, each with title, employer and location. Some
+postings also carry the posting text.
 
 For each posting, judge whether the advertised role roughly fits the role
 profile. Judge the role, not the employer: the employer's culture cannot be
 known from a title. Titles vary and new role types appear; judge by what the
-role is likely to involve, not by matching words.
+role is likely to involve, not by matching words. Where a posting carries its
+text, judge by what the text says the role involves; the title can mislead.
 
 Answer for every posting with one of:
 - "fits": the role plausibly fits the profile.
 - "does_not_fit": the role clearly conflicts with the profile.
-- "unsure": the title is too vague or the fit depends on details not given.
+- "unsure": the information is too vague or the fit depends on details not given.
 When in doubt, answer "unsure". A posting that is wrongly sorted out costs more
 than one that is wrongly kept.
 
@@ -52,7 +60,7 @@ Set "new_for_you" to true when the role type is not mentioned in the profile but
 plausibly fits what drives the candidate.
 
 Give a reason of at most one short sentence, in English, without repeating the
-title.
+title and without quoting the posting text.
 
 Reply with a JSON array only, one object per posting, in the given order:
 [{"id": 1, "fit": "fits", "new_for_you": false, "reason": "..."}]"""
@@ -74,13 +82,18 @@ class Classification:
     invalid: int = 0
     cost_eur: Decimal = Decimal(0)
     stopped_by_cap: bool = False
+    with_text: int = 0
 
 
-def build_prompt(profile: str, postings: Sequence[Posting]) -> str:
-    lines = [
-        f"{i}. {p.title} | {p.employer} | {p.location or 'unknown'}"
-        for i, p in enumerate(postings, 1)
-    ]
+def build_prompt(
+    profile: str, postings: Sequence[Posting], texts: Sequence[str | None] = ()
+) -> str:
+    lines = []
+    for i, p in enumerate(postings, 1):
+        lines.append(f"{i}. {p.title} | {p.employer} | {p.location or 'unknown'}")
+        text = texts[i - 1] if i <= len(texts) else None
+        if text:
+            lines.append(f"   Text: {text}")
     return "Role profile:\n" + profile.strip() + "\n\nPostings:\n" + "\n".join(lines)
 
 
@@ -115,8 +128,12 @@ def classify(
     prices: Prices,
     max_postings: int,
     max_cost_eur: Decimal,
+    text_for: TextFor | None = None,
 ) -> Classification:
-    """Classify up to ``max_postings`` postings in batches, within the cost cap."""
+    """Classify up to ``max_postings`` postings in batches, within the cost cap.
+
+    Posting texts are read per batch, so pages beyond the cap are not fetched.
+    """
     outcome = Classification()
     todo = list(postings)[:max_postings]
     for start in range(0, len(todo), BATCH_SIZE):
@@ -124,14 +141,16 @@ def classify(
             outcome.stopped_by_cap = True
             break
         batch = todo[start : start + BATCH_SIZE]
+        texts = [text_for(p) if text_for else None for p in batch]
         try:
-            completion = model.complete(SYSTEM, build_prompt(profile, batch), MAX_TOKENS)
+            completion = model.complete(SYSTEM, build_prompt(profile, batch, texts), MAX_TOKENS)
         except ModelError as error:
             outcome.failed_calls += 1
             outcome.failures[error.kind] += 1
             continue
         outcome.calls += 1
         outcome.cost_eur += prices.cost(completion)
+        outcome.with_text += sum(1 for text in texts if text)
         answers = parse_answers(completion.text, len(batch))
         for number, posting in enumerate(batch, 1):
             answer = answers.get(number)
@@ -158,6 +177,7 @@ class Step:
     """Outcome of the role fit step of a run: technical figures and notices only."""
 
     classified: int = 0
+    with_text: int = 0
     cost_eur: Decimal = Decimal(0)
     errors: Counter[str] = field(default_factory=Counter)
     notices: list[str] = field(default_factory=list)
@@ -178,8 +198,13 @@ def run_step(
     env: Mapping[str, str],
     reader: Callable[[str], Document],
     model_factory: Callable[[], Model],
+    text_reader: Callable[[str], str | None] | None = None,
 ) -> Step:
-    """Classify postings without role fit, newest first; never fails the run."""
+    """Classify postings without role fit, newest first; never fails the run.
+
+    Postings from career sitemap sources are classified with their posting
+    text where ``text_reader`` can read it; all others from the title.
+    """
     step = Step()
     document_id = env.get("KLARFLUX_ROLE_PROFILE_ID", "")
     if not document_id:
@@ -199,6 +224,7 @@ def run_step(
     except ModelError:
         step.notices.append(NOTICE_NO_MODEL)
         return step
+    text_for = _text_for(storage, text_reader) if text_reader else None
     classified = storage.role_fit_keys()
     todo = [p for p in reversed(storage.all_postings()) if p.posting_key not in classified]
     outcome = classify(
@@ -210,9 +236,11 @@ def run_step(
         Prices.from_env(),
         max_postings=int(env.get("KLARFLUX_ROLE_FIT_MAX_POSTINGS", "100")),
         max_cost_eur=Decimal(env.get("KLARFLUX_ROLE_FIT_MAX_COST_EUR", "0.50")),
+        text_for=text_for,
     )
     storage.append_role_fits(outcome.results)
     step.classified = len(outcome.results)
+    step.with_text = outcome.with_text
     step.cost_eur = outcome.cost_eur
     step.errors.update(outcome.failures)
     if outcome.invalid:
@@ -220,3 +248,18 @@ def run_step(
     if outcome.stopped_by_cap:
         step.notices.append(NOTICE_CAP)
     return step
+
+
+def _text_for(storage: Storage, reader: Callable[[str], str | None]) -> TextFor | None:
+    """Reads texts only for postings of career sitemap sources."""
+    try:
+        sitemap_ids = {
+            s.source_id for s in storage.active_sources() if s.type is SourceType.CAREER_SITEMAP
+        }
+    except Exception:
+        return None
+
+    def text_for(posting: Posting) -> str | None:
+        return reader(posting.url) if posting.source_id in sitemap_ids else None
+
+    return text_for

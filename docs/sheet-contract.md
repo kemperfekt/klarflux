@@ -139,6 +139,7 @@ Every posting that passed coarse qualification is handed over exactly once. A ru
 | `sources_taken_over` | no | Number of sources taken over from the source inbox |
 | `pages_fetched` | no | Number of posting pages fetched from career sitemaps |
 | `pages_skipped` | no | Number of new sitemap entries skipped before fetching because their address matched an exclusion rule (#113) |
+| `postings_with_text` | no | Number of postings classified for role fit with their posting text; the others were classified from the title only (#105) |
 
 Every run that reaches the sheet appends exactly one row, also when it fails after it has started (`status` `failed`, then the workflow fails). `partial` means some messages could not be read. If the sheet cannot be reached at all, no row is written and the failed workflow is the signal. `run_id` is `gh-<run>-<attempt>` for GitHub Actions runs.
 

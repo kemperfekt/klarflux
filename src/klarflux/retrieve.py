@@ -182,6 +182,7 @@ def build_run(
         error_types=tuple(identifier(kind) for kind in sorted(kinds)),
         cost_eur=(step.cost_eur if step else Decimal(0)).quantize(Decimal("0.0001")),
         postings_classified=step.classified if step else 0,
+        postings_with_text=step.with_text if step else 0,
         verdicts_taken_over=verdicts.taken_over if verdicts else 0,
         verdict_lines_invalid=verdicts.invalid if verdicts else 0,
         sources_taken_over=sources.taken_over if sources else 0,
@@ -263,10 +264,16 @@ def run_and_log(
 
 def role_fit_step(storage: Storage, today: date) -> Step:
     from klarflux.ai import model_from_env
+    from klarflux.career_sitemap import DEFAULT_DELAY_SECONDS, TextReader, UrlFetcher
     from klarflux.google_drive import read_document
     from klarflux.role_fit import run_step
 
-    return run_step(storage, today, os.environ, read_document, model_from_env)
+    try:
+        delay = float(os.environ.get("KLARFLUX_SITEMAP_DELAY_SECONDS", DEFAULT_DELAY_SECONDS))
+    except ValueError:
+        delay = DEFAULT_DELAY_SECONDS
+    reader = TextReader(UrlFetcher(delay_seconds=delay))
+    return run_step(storage, today, os.environ, read_document, model_from_env, reader)
 
 
 def verdict_step(storage: Storage, today: date) -> VerdictStep:
@@ -343,7 +350,13 @@ def main(
         notices=len(outcome.sitemaps.notices),
     )
     report(result, invalid_rows=getattr(storage, "invalid_rows", 0), foreign_tabs=foreign_tabs)
-    log_event("postings.role_fit", classified=step.classified, notices=len(step.notices))
+    log_event(
+        "postings.role_fit",
+        classified=step.classified,
+        with_text=step.with_text,
+        title_only=step.classified - step.with_text,
+        notices=len(step.notices),
+    )
     log_event(
         "postings.verdicts",
         taken_over=taken.taken_over,

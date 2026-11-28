@@ -257,6 +257,8 @@ def test_role_fit_step_is_recorded_in_run_and_summary(step_summary: Path) -> Non
     assert logged.cost_eur == Decimal("0.0020")
     text = step_summary.read_text(encoding="utf-8")
     assert "| Role fit classified | 4 |" in text
+    assert "| Role fit with posting text | 0 |" in text
+    assert "| Role fit from title only | 4 |" in text
     assert "Synthetic reason" not in text
 
 

@@ -14,11 +14,13 @@ from klarflux.career_sitemap import (
     NOTICE_PAGES_FAILED,
     USER_AGENT,
     FetchError,
+    TextReader,
     UrlFetcher,
     canonical,
     collect,
     parse_page,
     parse_sitemap,
+    posting_text,
     run_step,
     slug_words,
 )
@@ -387,3 +389,71 @@ def test_run_step_applies_the_rules_of_the_register() -> None:
     step = run_step(storage, TODAY, {}, fetcher=fetcher)
     assert step.pages_skipped == 1
     assert [p.title for p in step.postings] == ["Analyst"]
+
+
+def posting_page(description: object) -> str:
+    data: dict[str, object] = {"@context": "https://schema.org", "@type": "JobPosting"}
+    data["description"] = description
+    return (
+        f'<html><head><script type="application/ld+json">{json.dumps(data)}</script></head></html>'
+    )
+
+
+def test_posting_text_is_plain_text_from_job_posting_data() -> None:
+    html = posting_page(
+        "<p>Shape the <b>product</b> roadmap.</p><ul><li>Work with customers</li></ul>"
+    )
+    assert posting_text(html) == "Shape the product roadmap. Work with customers"
+
+
+def test_posting_text_unescapes_encoded_html() -> None:
+    html = posting_page("&lt;p&gt;Own the backlog&lt;/p&gt;&lt;p&gt;Hybrid&lt;/p&gt;")
+    assert posting_text(html) == "Own the backlog Hybrid"
+
+
+def test_posting_text_is_shortened() -> None:
+    text = posting_text(posting_page("word " * 2000))
+    assert len(text) == 4000
+    assert text.endswith("…")
+
+
+@pytest.mark.parametrize(
+    "html",
+    [
+        "<html><head><title>No data</title></head></html>",
+        posting_page(None),
+        posting_page("   "),
+        '<script type="application/ld+json">{broken</script>',
+    ],
+)
+def test_posting_text_is_empty_without_description(html: str) -> None:
+    assert posting_text(html) == ""
+
+
+def test_text_reader_respects_robots_and_reads_robots_once() -> None:
+    allowed, blocked = f"{HOST}/jobs/1", f"{HOST}/private/2"
+    fetcher = FakeFetcher(
+        {
+            f"{HOST}/robots.txt": b"User-agent: *\nDisallow: /private/",
+            allowed: posting_page("Own the roadmap.").encode(),
+            f"{HOST}/jobs/3": posting_page("Lead discovery.").encode(),
+        }
+    )
+    reader = TextReader(fetcher)
+    assert reader(allowed) == "Own the roadmap."
+    assert reader(blocked) is None
+    assert reader(f"{HOST}/jobs/3") == "Lead discovery."
+    assert fetcher.requested.count(f"{HOST}/robots.txt") == 1
+    assert blocked not in fetcher.requested
+
+
+def test_text_reader_gives_none_on_failure_or_missing_text() -> None:
+    fetcher = FakeFetcher(
+        {
+            f"{HOST}/robots.txt": FetchError("not found", 404),
+            f"{HOST}/jobs/2": b"<html><title>Plain page</title></html>",
+        }
+    )
+    reader = TextReader(fetcher)
+    assert reader(f"{HOST}/jobs/1") is None
+    assert reader(f"{HOST}/jobs/2") is None

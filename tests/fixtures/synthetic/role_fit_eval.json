@@ -10,6 +10,8 @@
     {"title": "IT Support Specialist", "employer": "Muster IT Services", "location": "Musterstadt", "expected": "does_not_fit"},
     {"title": "Werkstudent Produktmanagement", "employer": "Beispiel Software GmbH", "location": "Musterstadt", "expected": "does_not_fit"},
     {"title": "Product Specialist", "employer": "Example Medical GmbH", "location": "Musterstadt", "expected": "unsure"},
-    {"title": "Manager", "employer": "Muster Holding", "location": null, "expected": "unsure"}
+    {"title": "Manager", "employer": "Muster Holding", "location": null, "expected": "unsure"},
+    {"title": "Product Manager", "employer": "Example Sales GmbH", "location": "Remote", "text": "You win new customers for our software and own a personal sales quota. You run demos, negotiate contracts and report your pipeline weekly. Your bonus depends on closed deals.", "expected": "does_not_fit"},
+    {"title": "Consultant Digital Solutions", "employer": "Beispiel Cloud GmbH", "location": "Musterstadt (Hybrid)", "text": "You own the roadmap of our B2B software product. Together with customers and our engineering team you decide what we build next, write the backlog and measure the impact of each release.", "expected": "fits"}
   ]
 }
