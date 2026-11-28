@@ -91,3 +91,16 @@ Status: **open** (being tested), **confirmed**, **refuted**, **adapted** (change
 | **Review points** | When fine qualification and application documents are built. |
 | **Status** | Open |
 | **Result** | — |
+
+### H7 — AI discovery finds fitting postings beyond the candidate's own search
+
+| | |
+| --- | --- |
+| **Statement** | A free AI search from the candidate's profile and drivers finds fitting postings, employers and sources that the candidate's own searches and alerts do not reach, for example regional employers not on the candidate's radar. |
+| **Origin** | The candidate's idea, developed during the work on Klarflux. |
+| **Used in** | Experiment: free AI search compared with the job alerts (spike #101 follow-up). If confirmed, AI discovery runs alongside the configured sources; later, discovered sources are proposed for monitoring and added only with the candidate's approval (P1), while code monitors approved sources (P4). |
+| **Signals for** | The search finds postings worth a look that were in no alert; it names sources or employers the candidate did not know; approved sources keep yielding relevant postings. |
+| **Signals against** | Results repeat the alerts or are outdated; the search misses relevant postings the alerts had; discovered sources yield little. |
+| **Review points** | After the first experiment; after four weeks of discovery alongside the sources. |
+| **Status** | Open |
+| **Result** | — |
