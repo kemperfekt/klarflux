@@ -1,0 +1,199 @@
+"""Job boards of applicant tracking systems as a source (#7). Synthetic boards only (ADR-0011)."""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Iterable
+from datetime import date
+from pathlib import Path
+
+import pytest
+
+from klarflux.ats_board import (
+    NOTICE_FAILED,
+    NOTICE_UNSUPPORTED,
+    BoardStep,
+    BoardTexts,
+    board_url,
+    collect,
+    parse_ashby,
+    run_step,
+)
+from klarflux.career_sitemap import FetchError
+from klarflux.models import Source
+from klarflux.retrieve import main, text_reader
+from klarflux.storage import InMemoryStorage, Storage
+from tests import synthetic
+from tests.factories import rule, source
+
+TODAY = date(2026, 11, 28)
+API = "https://api.ashbyhq.com/posting-api/job-board/example-board"
+BOARD = source(
+    source_id="example-board",
+    type="ats_board",
+    address="ashby:example-board",
+    name="Example Cloud GmbH",
+)
+
+
+class FakeFetcher:
+    def __init__(self, responses: dict[str, bytes | FetchError]) -> None:
+        self.responses = responses
+        self.requested: list[str] = []
+
+    def get(self, url: str) -> bytes:
+        self.requested.append(url)
+        response = self.responses.get(url, FetchError("not found", 404))
+        if isinstance(response, FetchError):
+            raise response
+        return response
+
+
+def job(number: int, title: str, **overrides: object) -> dict[str, object]:
+    values: dict[str, object] = {
+        "title": title,
+        "location": "Musterstadt",
+        "workplaceType": "OnSite",
+        "isRemote": False,
+        "descriptionPlain": f"Synthetic posting text {number}.\nShape the product.",
+        "publishedAt": "2026-11-20T09:15:00.000+00:00",
+        "jobUrl": f"https://jobs.ashbyhq.com/example-board/{number}?utm_source=feed",
+        "isListed": True,
+    }
+    return values | overrides
+
+
+@pytest.fixture
+def step_summary(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    path = tmp_path / "summary.md"
+    monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(path))
+    monkeypatch.setenv("KLARFLUX_BUFFER_FOLDER_ID", "folder")
+    monkeypatch.setenv("KLARFLUX_SHEET_ID", "sheet")
+    return path
+
+
+def reply(*jobs: object) -> bytes:
+    return json.dumps({"apiVersion": "1", "jobs": list(jobs)}).encode()
+
+
+def test_board_url_names_provider_and_board() -> None:
+    assert board_url("ashby:example-board") is not None
+    url, _ = board_url(" ashby:example-board ") or ("", None)
+    assert url == API
+    assert board_url("greenhouse:example") is None
+    assert board_url("ashby:") is None
+    assert board_url("https://jobs.ashbyhq.com/example-board") is None
+    assert board_url("ashby:../other") is None
+
+
+def test_ashby_reply_gives_listed_postings() -> None:
+    postings = parse_ashby(
+        reply(
+            job(1, "Product Manager", workplaceType="Hybrid"),
+            job(2, "Product Owner", location="", workplaceType="Remote"),
+            job(3, "Hidden role", isListed=False),
+            job(4, "  "),
+            {"title": "No address"},
+            "not a job",
+        )
+    )
+    assert [p.title for p in postings] == ["Product Manager", "Product Owner"]
+    first, second = postings
+    assert first.url == "https://jobs.ashbyhq.com/example-board/1"
+    assert first.location == "Musterstadt (Hybrid)"
+    assert second.location == "Remote"
+    assert first.published_on == date(2026, 11, 20)
+    assert first.text == "Synthetic posting text 1. Shape the product."
+
+
+@pytest.mark.parametrize("body", [b"{}", b"[]", b'{"jobs": "none"}'])
+def test_unexpected_ashby_reply_is_an_error(body: bytes) -> None:
+    with pytest.raises(ValueError):
+        parse_ashby(body)
+
+
+def test_collect_keeps_new_postings_and_skips_excluded_titles_early() -> None:
+    fetcher = FakeFetcher(
+        {API: reply(job(1, "Product Manager"), job(2, "Product Intern"), job(3, "Known"))}
+    )
+    known = {"https://jobs.ashbyhq.com/example-board/3"}
+    step = collect([BOARD], known, fetcher, TODAY, rules=[rule(keywords=("Intern",))])
+    assert [p.title for p in step.postings] == ["Product Manager"]
+    posting = step.postings[0]
+    assert posting.employer == "Example Cloud GmbH"
+    assert posting.source_id == "example-board"
+    assert posting.found_on == TODAY
+    assert step.sources == 1
+    assert step.skipped == 1
+    assert fetcher.requested == [API]
+    assert "https://jobs.ashbyhq.com/example-board/1" in known
+
+
+def test_collect_reports_failing_and_unknown_boards() -> None:
+    unknown = source(
+        source_id="other-board", type="ats_board", address="workday:x", name="Other GmbH"
+    )
+    step = collect(
+        [BOARD, unknown, source()], set(), FakeFetcher({API: FetchError("down", 503)}), TODAY
+    )
+    assert step.postings == []
+    assert step.sources == 2
+    assert step.errors == {"ats-board-unreadable": 1, "ats-board-unsupported": 1}
+    assert step.notices == [NOTICE_FAILED, NOTICE_UNSUPPORTED]
+
+
+def test_board_texts_read_each_board_once() -> None:
+    fetcher = FakeFetcher({API: reply(job(1, "Product Manager"), job(2, "Owner"))})
+    texts = BoardTexts(fetcher)
+    assert texts(BOARD, "https://jobs.ashbyhq.com/example-board/1") == (
+        "Synthetic posting text 1. Shape the product."
+    )
+    assert texts(BOARD, "https://jobs.ashbyhq.com/example-board/2?utm_source=x") is not None
+    assert texts(BOARD, "https://jobs.ashbyhq.com/example-board/9") is None
+    assert fetcher.requested == [API]
+
+
+def test_text_reader_dispatches_by_source_type() -> None:
+    fetcher = FakeFetcher({API: reply(job(1, "Product Manager"))})
+    read = text_reader(fetcher)
+    assert read(BOARD, "https://jobs.ashbyhq.com/example-board/1") is not None
+    assert read(source(), "https://jobs.example.com/1") is None
+    assert fetcher.requested == [API]
+
+
+def test_step_reads_active_boards_with_rules() -> None:
+    store = InMemoryStorage(sources=[BOARD], rules=[rule(keywords=("Intern",))])
+    fetcher = FakeFetcher({API: reply(job(1, "Product Manager"), job(2, "Intern"))})
+    step = run_step(store, TODAY, {}, fetcher)
+    assert len(step.postings) == 1
+    assert step.skipped == 1
+
+
+def test_board_postings_join_the_run(step_summary: Path) -> None:
+    store = InMemoryStorage()
+
+    def connector(folder_id: str, sheet_id: str) -> tuple[Iterable[bytes], Storage]:
+        return synthetic.alert_files(), store
+
+    def boards(storage: Storage, today: date) -> BoardStep:
+        listed = collect([BOARD], set(), FakeFetcher({API: reply(job(1, "Product Owner"))}), today)
+        listed.skipped = 2
+        return listed
+
+    assert main(connector, None, None, None, None, boards) == 0
+    key = "https://jobs.ashbyhq.com/example-board/1"
+    assert key in {p.posting_key for p in store.postings}
+    assert any(item.posting_key == key for item in store.review_queue)
+    logged = store.runs[-1]
+    assert logged.board_postings == 1
+    assert logged.board_postings_skipped == 2
+    assert logged.sources_queried == 2
+    text = step_summary.read_text(encoding="utf-8")
+    assert "| Job board postings | 1 |" in text
+    assert "| Job board postings skipped early | 2 |" in text
+    assert "Example Cloud" not in text
+
+
+def test_board_sources_need_a_name() -> None:
+    with pytest.raises(ValueError):
+        Source.model_validate(BOARD.model_dump() | {"name": None})

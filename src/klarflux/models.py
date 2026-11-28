@@ -68,7 +68,7 @@ class Source(Record):
     """An entry in the source register.
 
     ``name`` is shown to the candidate and used as employer for postings of a
-    career sitemap; ``origin`` says whether the candidate named the source or
+    career sitemap or a job board; ``origin`` says whether the candidate named the source or
     an AI discovery proposed it (H7); ``full_text`` says whether the source
     provides the posting text (ADR-0023); ``path_pattern`` is a glob on the
     page path, such as ``/jobs/*``, that selects the postings among the
@@ -90,8 +90,8 @@ class Source(Record):
 
     @model_validator(mode="after")
     def _check(self) -> Self:
-        if self.type is SourceType.CAREER_SITEMAP and self.name is None:
-            raise ValueError("a career sitemap needs a name, used as employer")
+        if self.type in (SourceType.CAREER_SITEMAP, SourceType.ATS_BOARD) and self.name is None:
+            raise ValueError("a career sitemap or job board needs a name, used as employer")
         if self.status is SourceStatus.NOT_SUPPORTED and self.status_reason is None:
             raise ValueError("a source that is not supported needs a status_reason")
         if self.changed_on < self.added_on:
@@ -306,6 +306,8 @@ class Run(Record):
     pages_fetched: Count = 0
     pages_skipped: Count = 0
     postings_with_text: Count = 0
+    board_postings: Count = 0
+    board_postings_skipped: Count = 0
 
     @model_validator(mode="after")
     def _check(self) -> Self:

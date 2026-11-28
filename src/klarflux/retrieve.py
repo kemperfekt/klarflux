@@ -15,8 +15,9 @@ only passed postings are handed over to the review queue. Afterwards, postings
 without role fit are classified in shadow mode (#82), and new verdicts from
 the verdict inbox are taken over (#94); these steps never fail the run and
 report what is missing. Before retrieval, approved sources are taken over
-from the source inbox and active career sitemaps are read (#104); their
-postings go through the same qualification as alert postings.
+from the source inbox, active career sitemaps (#104) and job boards of
+applicant tracking systems (#7) are read; their postings go through the same
+qualification as alert postings.
 """
 
 from __future__ import annotations
@@ -31,9 +32,19 @@ from datetime import UTC, date, datetime
 from decimal import Decimal
 
 from klarflux.alerts import Extraction, extract
-from klarflux.career_sitemap import SitemapStep
+from klarflux.ats_board import BoardStep
+from klarflux.career_sitemap import Fetcher, SitemapStep
 from klarflux.logging import log_event
-from klarflux.models import CoarseOutcome, Posting, ReviewItem, Run, RunStatus, RunTrigger
+from klarflux.models import (
+    CoarseOutcome,
+    Posting,
+    ReviewItem,
+    Run,
+    RunStatus,
+    RunTrigger,
+    Source,
+    SourceType,
+)
 from klarflux.role_fit import Step
 from klarflux.rules import qualify
 from klarflux.source_inbox import SourceStep
@@ -148,6 +159,7 @@ def build_run(
     verdicts: VerdictStep | None = None,
     sources: SourceStep | None = None,
     sitemaps: SitemapStep | None = None,
+    boards: BoardStep | None = None,
 ) -> Run:
     """The run log row: technical figures only (P8)."""
     if failure is not None or result is None:
@@ -163,7 +175,10 @@ def build_run(
         kinds.update(sources.errors)
     if sitemaps is not None:
         kinds.update(sitemaps.errors)
+    if boards is not None:
+        kinds.update(boards.errors)
     sitemap_ids = {p.source_id for p in sitemaps.postings} if sitemaps else set()
+    sitemap_ids |= {p.source_id for p in boards.postings} if boards else set()
     errors = sum(kinds.values())
     return Run(
         run_id=run_id(started_at),
@@ -172,7 +187,8 @@ def build_run(
         finished_at=finished_at,
         status=RunStatus.PARTIAL if errors else RunStatus.SUCCEEDED,
         sources_queried=len({p.source_id for p in e.postings} - sitemap_ids)
-        + (sitemaps.sources if sitemaps else 0),
+        + (sitemaps.sources if sitemaps else 0)
+        + (boards.sources if boards else 0),
         postings_found=len(e.postings),
         postings_new=result.new,
         postings_passed=result.passed,
@@ -188,6 +204,8 @@ def build_run(
         sources_taken_over=sources.taken_over if sources else 0,
         pages_fetched=sitemaps.pages_fetched if sitemaps else 0,
         pages_skipped=sitemaps.pages_skipped if sitemaps else 0,
+        board_postings=len(boards.postings) if boards else 0,
+        board_postings_skipped=boards.skipped if boards else 0,
     )
 
 
@@ -217,12 +235,14 @@ class Outcome:
     verdicts: VerdictStep
     sources: SourceStep
     sitemaps: SitemapStep
+    boards: BoardStep = field(default_factory=BoardStep)
 
     @property
     def notices(self) -> list[str]:
         return [
             *self.sources.notices,
             *self.sitemaps.notices,
+            *self.boards.notices,
             *self.step.notices,
             *self.verdicts.notices,
         ]
@@ -236,14 +256,18 @@ def run_and_log(
     verdicts: Callable[[Storage, date], VerdictStep] | None = None,
     sources: Callable[[Storage, date], SourceStep] | None = None,
     sitemaps: Callable[[Storage, date], SitemapStep] | None = None,
+    boards: Callable[[Storage, date], BoardStep] | None = None,
 ) -> Outcome:
     """Run all steps of a run; append one row to the run log, also on failure."""
     started_at = clock()
     today = started_at.date()
     taken_sources = sources(storage, today) if sources else SourceStep()
     collected = sitemaps(storage, today) if sitemaps else SitemapStep()
+    listed = boards(storage, today) if boards else BoardStep()
     try:
-        result = retrieve(files, storage, today=today, extra=collected.postings)
+        result = retrieve(
+            files, storage, today=today, extra=[*collected.postings, *listed.postings]
+        )
     except Exception as failure:
         storage.append_run(build_run(None, started_at, clock(), failure))
         raise
@@ -257,14 +281,15 @@ def run_and_log(
         verdicts=taken,
         sources=taken_sources,
         sitemaps=collected,
+        boards=listed,
     )
     storage.append_run(run)
-    return Outcome(result, run, step, taken, taken_sources, collected)
+    return Outcome(result, run, step, taken, taken_sources, collected, listed)
 
 
 def role_fit_step(storage: Storage, today: date) -> Step:
     from klarflux.ai import model_from_env
-    from klarflux.career_sitemap import DEFAULT_DELAY_SECONDS, TextReader, UrlFetcher
+    from klarflux.career_sitemap import DEFAULT_DELAY_SECONDS, UrlFetcher
     from klarflux.google_drive import read_document
     from klarflux.role_fit import run_step
 
@@ -272,8 +297,25 @@ def role_fit_step(storage: Storage, today: date) -> Step:
         delay = float(os.environ.get("KLARFLUX_SITEMAP_DELAY_SECONDS", DEFAULT_DELAY_SECONDS))
     except ValueError:
         delay = DEFAULT_DELAY_SECONDS
-    reader = TextReader(UrlFetcher(delay_seconds=delay))
+    reader = text_reader(UrlFetcher(delay_seconds=delay))
     return run_step(storage, today, os.environ, read_document, model_from_env, reader)
+
+
+def text_reader(fetcher: Fetcher) -> Callable[[Source, str], str | None]:
+    """Posting texts for role fit (#105): read per source type, ``None`` where there is none."""
+    from klarflux.ats_board import BoardTexts
+    from klarflux.career_sitemap import TextReader
+
+    pages, boards = TextReader(fetcher), BoardTexts(fetcher)
+
+    def read(source: Source, url: str) -> str | None:
+        if source.type is SourceType.CAREER_SITEMAP:
+            return pages(url)
+        if source.type is SourceType.ATS_BOARD:
+            return boards(source, url)
+        return None
+
+    return read
 
 
 def verdict_step(storage: Storage, today: date) -> VerdictStep:
@@ -296,6 +338,12 @@ def sitemap_step(storage: Storage, today: date) -> SitemapStep:
     return run_step(storage, today, os.environ)
 
 
+def board_step(storage: Storage, today: date) -> BoardStep:
+    from klarflux.ats_board import run_step
+
+    return run_step(storage, today, os.environ)
+
+
 def connect(folder_id: str, sheet_id: str) -> tuple[Iterable[bytes], Storage]:
     from klarflux.google_drive import buffer_files
     from klarflux.sheets import GoogleSheetsApi, SheetsStorage
@@ -311,6 +359,7 @@ def main(
     verdicts: Callable[[Storage, date], VerdictStep] | None = verdict_step,
     sources: Callable[[Storage, date], SourceStep] | None = source_step,
     sitemaps: Callable[[Storage, date], SitemapStep] | None = sitemap_step,
+    boards: Callable[[Storage, date], BoardStep] | None = board_step,
 ) -> int:
     started_at = now()
     folder_id = os.environ.get("KLARFLUX_BUFFER_FOLDER_ID", "")
@@ -328,6 +377,7 @@ def main(
             verdicts=verdicts,
             sources=sources,
             sitemaps=sitemaps,
+            boards=boards,
         )
     except Exception as failure:
         write_summary(build_run(None, started_at, now(), failure))
@@ -348,6 +398,13 @@ def main(
         postings=len(outcome.sitemaps.postings),
         pending=outcome.sitemaps.pending,
         notices=len(outcome.sitemaps.notices),
+    )
+    log_event(
+        "postings.ats_boards",
+        sources=outcome.boards.sources,
+        postings=len(outcome.boards.postings),
+        skipped=outcome.boards.skipped,
+        notices=len(outcome.boards.notices),
     )
     report(result, invalid_rows=getattr(storage, "invalid_rows", 0), foreign_tabs=foreign_tabs)
     log_event(

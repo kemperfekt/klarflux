@@ -27,7 +27,7 @@ from pydantic import BaseModel, ValidationError
 
 from klarflux.ai import Model, ModelError, Prices
 from klarflux.google_drive import Document
-from klarflux.models import Posting, RoleFit, RoleFitResult, SourceType
+from klarflux.models import Posting, RoleFit, RoleFitResult, Source
 from klarflux.sanitize import clean_text
 from klarflux.storage import Storage
 
@@ -198,12 +198,12 @@ def run_step(
     env: Mapping[str, str],
     reader: Callable[[str], Document],
     model_factory: Callable[[], Model],
-    text_reader: Callable[[str], str | None] | None = None,
+    text_reader: Callable[[Source, str], str | None] | None = None,
 ) -> Step:
     """Classify postings without role fit, newest first; never fails the run.
 
-    Postings from career sitemap sources are classified with their posting
-    text where ``text_reader`` can read it; all others from the title.
+    ``text_reader`` gives the posting text for a posting's source and address,
+    or ``None``; postings without a text are classified from the title.
     """
     step = Step()
     document_id = env.get("KLARFLUX_ROLE_PROFILE_ID", "")
@@ -250,16 +250,15 @@ def run_step(
     return step
 
 
-def _text_for(storage: Storage, reader: Callable[[str], str | None]) -> TextFor | None:
-    """Reads texts only for postings of career sitemap sources."""
+def _text_for(storage: Storage, reader: Callable[[Source, str], str | None]) -> TextFor | None:
+    """Reads texts for postings of active sources; the reader decides per source type."""
     try:
-        sitemap_ids = {
-            s.source_id for s in storage.active_sources() if s.type is SourceType.CAREER_SITEMAP
-        }
+        sources = {s.source_id: s for s in storage.active_sources()}
     except Exception:
         return None
 
     def text_for(posting: Posting) -> str | None:
-        return reader(posting.url) if posting.source_id in sitemap_ids else None
+        source = sources.get(posting.source_id)
+        return reader(source, posting.url) if source else None
 
     return text_for

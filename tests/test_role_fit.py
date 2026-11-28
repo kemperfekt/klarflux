@@ -5,7 +5,7 @@ import pytest
 
 from klarflux.ai import ModelError, Prices
 from klarflux.google_drive import Document
-from klarflux.models import Posting, RoleFit
+from klarflux.models import Posting, RoleFit, Source, SourceType
 from klarflux.role_fit import (
     INVALID_REASON,
     NOTICE_CAP,
@@ -229,7 +229,9 @@ def test_step_reads_texts_only_for_career_sitemap_postings() -> None:
     )
     read: list[str] = []
 
-    def reader(url: str) -> str | None:
+    def reader(source: Source, url: str) -> str | None:
+        if source.type is not SourceType.CAREER_SITEMAP:
+            return None
         read.append(url)
         return "Own the product roadmap." if url.endswith("/1") else None
 
