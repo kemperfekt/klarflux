@@ -104,3 +104,16 @@ Status: **open** (being tested), **confirmed**, **refuted**, **adapted** (change
 | **Review points** | After the first experiment; after four weeks of discovery alongside the sources. |
 | **Status** | Open |
 | **Result** | — |
+
+### H8 — A few source types cover most relevant postings
+
+| | |
+| --- | --- |
+| **Statement** | A small set of source types — ATS feeds, career sitemaps with structured posting data, an aggregator query and e-mail alerts — covers at least 80 % of the postings relevant to the candidate. |
+| **Origin** | The candidate's target, set during the spike on source coverage (#111). |
+| **Used in** | ADR-0024 (source types, AI discovery and early selection) |
+| **Signals for** | Most relevant findings of the daily open AI search are already known to Klarflux; new sources found by discovery fit an existing source type. |
+| **Signals against** | The open search keeps finding relevant postings that no configured source delivers; many employers need a new source type or cannot be read at all. |
+| **Review points** | After four weeks of the daily coverage check; before adding a new source type. |
+| **Status** | Open |
+| **Result** | — |

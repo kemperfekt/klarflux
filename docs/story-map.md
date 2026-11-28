@@ -57,9 +57,10 @@ Revised by ADR-0020: coarse qualification judges role fit against a role profile
 ## Order of the next increments
 
 1. Career interview (#81), then role fit in shadow mode (#82) with spot checks (#18) — the crux of Klarflux (H5).
-2. A first source with full posting text (ADR-0023, spike #101): employer career sitemaps, then Personio career feeds once checked against the candidate's target employers; role fit then judges the posting content.
-3. Spike on origin resolution (#83, H2); depending on the result, finding the origin (#84), employer as entity (#85) with litmus test (#17, H3), watched employers (#86) and single postings handed over by the candidate (#87) (ADR-0019).
-4. Further aggregators such as StepStone or Indeed (#5): only after role fit works, because more listings help only if coarse qualification separates relevant from irrelevant postings; they bring no content gain over LinkedIn (spike #101).
+2. A first source with full posting text (ADR-0023, spike #101): employer career sitemaps; role fit then judges the posting content.
+3. Coverage in breadth (ADR-0024, spike #111, H8): structured posting data and ATS adapters (Personio first, after a sample of the candidate's target employers), an aggregator query, AI discovery of employers including employers seen in alerts and a daily coverage check.
+4. Spike on origin resolution (#83, H2); depending on the result, finding the origin (#84), employer as entity (#85) with litmus test (#17, H3), watched employers (#86) and single postings handed over by the candidate (#87) (ADR-0019).
+5. Further aggregators such as StepStone, Indeed and the job search of the Bundesagentur für Arbeit (#5) through e-mail alerts and the shared extractor (ADR-0024): they add findings, not full text; the full text comes from the employer's origin.
 
 ## Later (not in the MVP)
 

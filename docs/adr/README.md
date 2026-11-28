@@ -29,3 +29,4 @@ New records: copy [`template.md`](template.md), use the next free number, and su
 | [0021](0021-ai-model-access.md) | AI model access | Accepted; provisional provider choice superseded by ADR-0022 |
 | [0022](0022-anthropic-api-for-role-fit.md) | Anthropic API for role fit | Accepted |
 | [0023](0023-first-full-text-source.md) | Employer career sitemaps as the first full-text source | Accepted |
+| [0024](0024-source-types-and-ai-discovery.md) | Source types, AI discovery and early selection | Accepted |
