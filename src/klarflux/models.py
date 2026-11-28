@@ -305,6 +305,7 @@ class Run(Record):
     sources_taken_over: Count = 0
     pages_fetched: Count = 0
     pages_skipped: Count = 0
+    postings_with_text: Count = 0
 
     @model_validator(mode="after")
     def _check(self) -> Self:

@@ -47,6 +47,8 @@ def render(
         rows.append(("Tabs outside the contract", str(foreign_tabs)))
     rows += [
         ("Role fit classified", str(run.postings_classified)),
+        ("Role fit with posting text", str(run.postings_with_text)),
+        ("Role fit from title only", str(run.postings_classified - run.postings_with_text)),
         ("AI cost (EUR, estimate)", f"{run.cost_eur:.4f}"),
         ("Verdicts taken over", str(run.verdicts_taken_over)),
         ("Sources taken over", str(run.sources_taken_over)),

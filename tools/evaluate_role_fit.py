@@ -1,8 +1,10 @@
 """Evaluate the role-fit prompt against the synthetic evaluation set (ADR-0020).
 
 Runs the real model on synthetic postings with expected classifications and
-reports counts only. Fails when a posting expected to fit is classified as not
-fitting — the costly error (H5) — or when fewer than 8 of 10 answers agree.
+reports counts only. Some postings carry a synthetic posting text whose
+content contradicts or clarifies the title (#105). Fails when a posting
+expected to fit is classified as not fitting — the costly error (H5) — or when
+fewer than 80 % of the answers agree.
 
 Usage: ``python tools/evaluate_role_fit.py`` with ``KLARFLUX_ANTHROPIC_API_KEY`` set.
 """
@@ -38,6 +40,9 @@ def main() -> int:
         )
         for i, item in enumerate(data["postings"])
     ]
+    texts = {
+        p.posting_key: item.get("text") for p, item in zip(postings, data["postings"], strict=True)
+    }
     expected = {
         p.posting_key: RoleFit(item["expected"])
         for p, item in zip(postings, data["postings"], strict=True)
@@ -51,6 +56,7 @@ def main() -> int:
         Prices.from_env(),
         max_postings=len(postings),
         max_cost_eur=Decimal("0.10"),
+        text_for=lambda posting: texts[posting.posting_key],
     )
     agree = sum(1 for r in outcome.results if r.fit is expected[r.posting_key])
     lost = sum(
@@ -65,6 +71,7 @@ def main() -> int:
         classified=len(outcome.results),
         agree=agree,
         lost_fits=lost,
+        with_text=outcome.with_text,
         invalid=outcome.invalid,
         failed_calls=outcome.failed_calls,
         **{kind.replace("-", "_"): count for kind, count in sorted(outcome.failures.items())},

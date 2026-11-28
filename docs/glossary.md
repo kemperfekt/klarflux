@@ -57,7 +57,8 @@ Conditions are described on two sides: what a posting offers, and what the candi
 | **Drivers** | Antriebe | What moves the candidate: purpose, enjoyment, effectiveness (where and under which conditions the candidate was self-effective) and development. Elicited in the career interview; a hypothesis under test (ADR-0020). |
 | **Career interview** | Karriere-Interview | The dialogue in which Claude and the candidate elicit the drivers, starting from the experience inventory. |
 | **Role profile** | Rollenprofil | Plain-words description of which roles fit and why, derived from the drivers; example roles illustrate it. |
-| **Role fit** | Rollenpassung | Coarse qualification by a small AI model: *fits*, *does not fit* or *unsure* against the role profile, with a reason; only *does not fit* filters. |
+| **Role fit** | Rollenpassung | Coarse qualification by a small AI model: *fits*, *does not fit* or *unsure* against the role profile, with a reason; only *does not fit* filters. Uses the posting text where a source provides it, otherwise the title (#105). |
+| **Posting text** | Anzeigentext | The description of a posting as published by the employer, read at classification time for role fit; never stored or logged (#105). |
 | **New for you** | Neu für dich | Mark for a role type the role profile does not mention but that plausibly fits the drivers; such postings pass. |
 | **Verdict** | Urteil | The candidate's decision on a posting, *keep* or *dismiss*, optionally with a reason; given in the chat, the latest one counts. Measures role fit (H1, H5). |
 | **Source inbox** | Quellen-Eingang | Google Doc in the candidate's Klarflux folder into which Claude appends sources the candidate approved in the chat, one per line; each run takes new sources over into the source register. |

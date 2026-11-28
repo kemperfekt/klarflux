@@ -117,3 +117,16 @@ Status: **open** (being tested), **confirmed**, **refuted**, **adapted** (change
 | **Review points** | After four weeks of the daily coverage check; before adding a new source type. |
 | **Status** | Open |
 | **Result** | — |
+
+### H9 — Full-text role fit stays in the cent range
+
+| | |
+| --- | --- |
+| **Statement** | Classifying postings with their posting text costs below 1.50 EUR per month, so every posting with a text can be read and no rule is needed for when to trust the title. |
+| **Origin** | Estimate when planning #105: about 0.2 cents per posting with text, 5 to 20 new postings per day from career sitemaps. |
+| **Used in** | #105 (role fit on the posting text) |
+| **Signals for** | Run summaries show role fit cost of a few cents per day with most sitemap postings classified with text. |
+| **Signals against** | Monthly role fit cost exceeds 1.50 EUR, or the cost cap per run regularly defers postings to later runs. |
+| **Review points** | After four weeks of daily runs with full-text role fit; before adding text for e-mail alert postings (#84). |
+| **Status** | Open |
+| **Result** | — |

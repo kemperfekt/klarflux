@@ -1,6 +1,7 @@
 """A scripted AI model for tests: no network, no real model."""
 
 import json
+import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
@@ -11,7 +12,8 @@ def answer_all(fit: str = "fits", new_for_you: bool = False) -> Callable[[str], 
     """Reply with the same verdict for every numbered posting in the prompt."""
 
     def reply(prompt: str) -> str:
-        count = prompt.split("Postings:\n", 1)[1].count("\n") + 1
+        listed = prompt.split("Postings:\n", 1)[1]
+        count = len(re.findall(r"^\d+\. ", listed, re.MULTILINE))
         items = [
             {"id": i, "fit": fit, "new_for_you": new_for_you, "reason": "Synthetic reason."}
             for i in range(1, count + 1)

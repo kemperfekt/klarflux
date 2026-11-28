@@ -13,6 +13,11 @@ rule on the title are dropped before their page is fetched (ADR-0024, early
 selection) and only counted. Title and location come from schema.org
 ``JobPosting`` data where a page carries it, otherwise from the page head.
 
+Role fit reads the posting text of these pages at classification time (#105):
+``TextReader`` fetches a page again, takes the ``description`` of its
+``JobPosting`` data and shortens it. The text is passed to the model only;
+it is neither stored nor logged.
+
 Access is fair: requests identify Klarflux, respect robots.txt, stay on the
 sitemap's host, are spaced, and are capped per run, so a large first load
 spreads over several days. Logs and summary carry counts only (P8). A blocked
@@ -21,6 +26,7 @@ or failing source gives a notice and never fails the run.
 
 from __future__ import annotations
 
+import html as html_lib
 import json
 import re
 import time
@@ -50,6 +56,7 @@ from klarflux.models import (
     SourceType,
 )
 from klarflux.rules import contains
+from klarflux.sanitize import clean_text
 from klarflux.storage import Storage
 
 USER_AGENT = "Klarflux/1.0 (personal job search; respects robots.txt)"
@@ -57,6 +64,7 @@ MAX_BYTES = 5_000_000
 MAX_CHILD_SITEMAPS = 10
 DEFAULT_MAX_PAGES = 50
 DEFAULT_DELAY_SECONDS = 1.0
+MAX_POSTING_TEXT = 4000
 
 NOTICE_CAP = "Not every new posting of the career sitemaps was fetched; the next run continues."
 NOTICE_BLOCKED = "A career sitemap is blocked by robots.txt and was skipped."
@@ -219,6 +227,48 @@ def _structured(blocks: Iterable[str]) -> tuple[str, str]:
     return "", ""
 
 
+class _TextParser(HTMLParser):
+    """Collects the visible text of an HTML fragment, one space between elements."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.parts: list[str] = []
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        self.parts.append(" ")
+
+    def handle_endtag(self, tag: str) -> None:
+        self.parts.append(" ")
+
+    def handle_data(self, data: str) -> None:
+        self.parts.append(data)
+
+
+def _plain(fragment: str) -> str:
+    parser = _TextParser()
+    parser.feed(html_lib.unescape(fragment))
+    parser.close()
+    return "".join(parser.parts)
+
+
+def posting_text(html: str) -> str:
+    """The posting text from the page's JobPosting data, plain and shortened; '' if none."""
+    parser = _PageParser()
+    parser.feed(html)
+    for block in parser.json_ld:
+        try:
+            document = json.loads(block)
+        except ValueError:
+            continue
+        for job in _job_postings(document):
+            description = job.get("description")
+            if isinstance(description, str):
+                text = clean_text(_plain(description), MAX_POSTING_TEXT)
+                if text:
+                    return text
+    return ""
+
+
 def parse_page(html: str) -> tuple[str, str | None]:
     """Title and location of a posting page; raises ValueError without a title."""
     parser = _PageParser()
@@ -281,6 +331,30 @@ def _robots(fetcher: Fetcher, url: str) -> RobotFileParser:
         return robots
     robots.parse(text.decode("utf-8", "replace").splitlines())
     return robots
+
+
+class TextReader:
+    """Reads posting texts of career sitemap pages for role fit (#105).
+
+    Respects robots.txt per host and returns ``None`` when a page is blocked,
+    fails or carries no posting text. Nothing is kept beyond the call.
+    """
+
+    def __init__(self, fetcher: Fetcher) -> None:
+        self.fetcher = fetcher
+        self._robots: dict[str, RobotFileParser] = {}
+
+    def __call__(self, url: str) -> str | None:
+        host = urlsplit(url).netloc.lower()
+        if host not in self._robots:
+            self._robots[host] = _robots(self.fetcher, url)
+        if not self._robots[host].can_fetch(USER_AGENT, url):
+            return None
+        try:
+            page = self.fetcher.get(url).decode("utf-8", "replace")
+        except FetchError:
+            return None
+        return posting_text(page) or None
 
 
 def _page_addresses(

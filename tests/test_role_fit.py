@@ -20,7 +20,7 @@ from klarflux.role_fit import (
     run_step,
 )
 from klarflux.storage import InMemoryStorage
-from tests.factories import posting
+from tests.factories import posting, source
 from tests.fake_model import FakeModel, answer_all
 
 TODAY = date(2026, 11, 27)
@@ -58,6 +58,43 @@ def test_prompt_numbers_postings_and_marks_unknown_location() -> None:
     assert "1. Product Manager | Example Analytics GmbH | unknown" in prompt
     assert "2. Product Manager | Example Analytics GmbH | Musterstadt" in prompt
     assert prompt.startswith("Role profile:\n" + PROFILE)
+
+
+def test_prompt_carries_posting_text_where_given() -> None:
+    items = [posting(title="Consultant"), posting(title="Product Owner")]
+    prompt = build_prompt(PROFILE, items, ["Own the product roadmap.", None])
+    assert (
+        "1. Consultant | Example Analytics GmbH | unknown\n   Text: Own the product roadmap."
+        in (prompt)
+    )
+    assert "2. Product Owner | Example Analytics GmbH | unknown" in prompt
+    assert prompt.count("Text:") == 1
+
+
+def test_classify_reads_texts_per_batch_and_counts_them() -> None:
+    items = postings(25)
+    asked: list[str] = []
+
+    def text_for(p: Posting) -> str | None:
+        asked.append(p.posting_key)
+        return "Synthetic posting text." if p.posting_key.endswith(("0", "2")) else None
+
+    model = FakeModel()
+    outcome = classify(
+        items,
+        PROFILE,
+        "v1",
+        model,
+        TODAY,
+        PRICES,
+        max_postings=100,
+        max_cost_eur=Decimal("0.001"),
+        text_for=text_for,
+    )
+    assert len(outcome.results) == 20
+    assert len(asked) == 20
+    assert outcome.with_text == 4
+    assert model.prompts[0].count("Text: Synthetic posting text.") == 4
 
 
 def test_answers_are_validated_strictly() -> None:
@@ -165,3 +202,47 @@ def test_failed_calls_record_the_http_status() -> None:
     model = FakeModel(fail=True, fail_status=403)
     step = run_step(store, TODAY, ENV, lambda _: document(), lambda: model)
     assert step.errors == {"role-fit-model-error-403": 1}
+
+
+SITEMAP_SOURCE = source(
+    source_id="example-careers",
+    type="career_sitemap",
+    address="https://careers.example.com/sitemap.xml",
+    name="Example Careers GmbH",
+)
+
+
+def test_step_reads_texts_only_for_career_sitemap_postings() -> None:
+    from_sitemap = posting(
+        posting_key="https://careers.example.com/jobs/1",
+        url="https://careers.example.com/jobs/1",
+        source_id="example-careers",
+    )
+    from_alert = posting()
+    missing_text = posting(
+        posting_key="https://careers.example.com/jobs/2",
+        url="https://careers.example.com/jobs/2",
+        source_id="example-careers",
+    )
+    store = InMemoryStorage(
+        sources=[SITEMAP_SOURCE, source()], postings=[from_alert, from_sitemap, missing_text]
+    )
+    read: list[str] = []
+
+    def reader(url: str) -> str | None:
+        read.append(url)
+        return "Own the product roadmap." if url.endswith("/1") else None
+
+    model = FakeModel()
+    step = run_step(store, TODAY, ENV, lambda _: document(), lambda: model, reader)
+    assert step.classified == 3
+    assert step.with_text == 1
+    assert sorted(read) == [from_sitemap.url, missing_text.url]
+    assert model.prompts[0].count("Text: Own the product roadmap.") == 1
+
+
+def test_step_without_reader_classifies_from_titles() -> None:
+    store = InMemoryStorage(sources=[SITEMAP_SOURCE], postings=postings(2))
+    step = run_step(store, TODAY, ENV, lambda _: document(), lambda: FakeModel())
+    assert step.classified == 2
+    assert step.with_text == 0
