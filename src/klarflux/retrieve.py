@@ -14,7 +14,9 @@ New postings pass coarse qualification with the active keyword rules (#13);
 only passed postings are handed over to the review queue. Afterwards, postings
 without role fit are classified in shadow mode (#82), and new verdicts from
 the verdict inbox are taken over (#94); these steps never fail the run and
-report what is missing.
+report what is missing. Before retrieval, approved sources are taken over
+from the source inbox and active career sitemaps are read (#104); their
+postings go through the same qualification as alert postings.
 """
 
 from __future__ import annotations
@@ -23,16 +25,18 @@ import os
 import re
 import sys
 from collections import Counter
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime
 from decimal import Decimal
 
 from klarflux.alerts import Extraction, extract
+from klarflux.career_sitemap import SitemapStep
 from klarflux.logging import log_event
-from klarflux.models import CoarseOutcome, ReviewItem, Run, RunStatus, RunTrigger
+from klarflux.models import CoarseOutcome, Posting, ReviewItem, Run, RunStatus, RunTrigger
 from klarflux.role_fit import Step
 from klarflux.rules import qualify
+from klarflux.source_inbox import SourceStep
 from klarflux.storage import Storage
 from klarflux.summary import write as write_summary
 from klarflux.verdicts import VerdictStep
@@ -52,8 +56,21 @@ class Retrieval:
         return self.new - self.filtered
 
 
-def retrieve(files: Iterable[bytes], storage: Storage, today: date | None = None) -> Retrieval:
+def retrieve(
+    files: Iterable[bytes],
+    storage: Storage,
+    today: date | None = None,
+    extra: Sequence[Posting] = (),
+) -> Retrieval:
+    """Store new postings from the alert buffer and from ``extra`` (career sitemaps)."""
     extraction = extract(files)
+    seen = {p.posting_key for p in extraction.postings}
+    for posting in extra:
+        if posting.posting_key in seen:
+            extraction.duplicates += 1
+            continue
+        seen.add(posting.posting_key)
+        extraction.postings.append(posting)
     known_keys = storage.known_posting_keys()
     rules = storage.active_rules()
     new = [
@@ -129,6 +146,8 @@ def build_run(
     failure: Exception | None = None,
     step: Step | None = None,
     verdicts: VerdictStep | None = None,
+    sources: SourceStep | None = None,
+    sitemaps: SitemapStep | None = None,
 ) -> Run:
     """The run log row: technical figures only (P8)."""
     if failure is not None or result is None:
@@ -140,6 +159,11 @@ def build_run(
         kinds.update(step.errors)
     if verdicts is not None:
         kinds.update(verdicts.errors)
+    if sources is not None:
+        kinds.update(sources.errors)
+    if sitemaps is not None:
+        kinds.update(sitemaps.errors)
+    sitemap_ids = {p.source_id for p in sitemaps.postings} if sitemaps else set()
     errors = sum(kinds.values())
     return Run(
         run_id=run_id(started_at),
@@ -147,7 +171,8 @@ def build_run(
         started_at=started_at,
         finished_at=finished_at,
         status=RunStatus.PARTIAL if errors else RunStatus.SUCCEEDED,
-        sources_queried=len({p.source_id for p in e.postings}),
+        sources_queried=len({p.source_id for p in e.postings} - sitemap_ids)
+        + (sitemaps.sources if sitemaps else 0),
         postings_found=len(e.postings),
         postings_new=result.new,
         postings_passed=result.passed,
@@ -159,6 +184,8 @@ def build_run(
         postings_classified=step.classified if step else 0,
         verdicts_taken_over=verdicts.taken_over if verdicts else 0,
         verdict_lines_invalid=verdicts.invalid if verdicts else 0,
+        sources_taken_over=sources.taken_over if sources else 0,
+        pages_fetched=sitemaps.pages_fetched if sitemaps else 0,
     )
 
 
@@ -178,25 +205,59 @@ def now() -> datetime:
     return datetime.now(UTC)
 
 
+@dataclass
+class Outcome:
+    """Everything one run produced, for logging and the summary."""
+
+    result: Retrieval
+    run: Run
+    step: Step
+    verdicts: VerdictStep
+    sources: SourceStep
+    sitemaps: SitemapStep
+
+    @property
+    def notices(self) -> list[str]:
+        return [
+            *self.sources.notices,
+            *self.sitemaps.notices,
+            *self.step.notices,
+            *self.verdicts.notices,
+        ]
+
+
 def run_and_log(
     files: Iterable[bytes],
     storage: Storage,
     clock: Callable[[], datetime] = now,
     role_fit: Callable[[Storage, date], Step] | None = None,
     verdicts: Callable[[Storage, date], VerdictStep] | None = None,
-) -> tuple[Retrieval, Run, Step, VerdictStep]:
-    """Run retrieval, role fit and verdicts; append one row to the run log, also on failure."""
+    sources: Callable[[Storage, date], SourceStep] | None = None,
+    sitemaps: Callable[[Storage, date], SitemapStep] | None = None,
+) -> Outcome:
+    """Run all steps of a run; append one row to the run log, also on failure."""
     started_at = clock()
+    today = started_at.date()
+    taken_sources = sources(storage, today) if sources else SourceStep()
+    collected = sitemaps(storage, today) if sitemaps else SitemapStep()
     try:
-        result = retrieve(files, storage, today=started_at.date())
+        result = retrieve(files, storage, today=today, extra=collected.postings)
     except Exception as failure:
         storage.append_run(build_run(None, started_at, clock(), failure))
         raise
-    step = role_fit(storage, started_at.date()) if role_fit else Step()
-    taken = verdicts(storage, started_at.date()) if verdicts else VerdictStep()
-    run = build_run(result, started_at, clock(), step=step, verdicts=taken)
+    step = role_fit(storage, today) if role_fit else Step()
+    taken = verdicts(storage, today) if verdicts else VerdictStep()
+    run = build_run(
+        result,
+        started_at,
+        clock(),
+        step=step,
+        verdicts=taken,
+        sources=taken_sources,
+        sitemaps=collected,
+    )
     storage.append_run(run)
-    return result, run, step, taken
+    return Outcome(result, run, step, taken, taken_sources, collected)
 
 
 def role_fit_step(storage: Storage, today: date) -> Step:
@@ -214,6 +275,19 @@ def verdict_step(storage: Storage, today: date) -> VerdictStep:
     return run_step(storage, today, os.environ, read_document)
 
 
+def source_step(storage: Storage, today: date) -> SourceStep:
+    from klarflux.google_drive import read_document
+    from klarflux.source_inbox import run_step
+
+    return run_step(storage, today, os.environ, read_document)
+
+
+def sitemap_step(storage: Storage, today: date) -> SitemapStep:
+    from klarflux.career_sitemap import run_step
+
+    return run_step(storage, today, os.environ)
+
+
 def connect(folder_id: str, sheet_id: str) -> tuple[Iterable[bytes], Storage]:
     from klarflux.google_drive import buffer_files
     from klarflux.sheets import GoogleSheetsApi, SheetsStorage
@@ -227,6 +301,8 @@ def main(
     connector: Callable[[str, str], tuple[Iterable[bytes], Storage]] = connect,
     role_fit: Callable[[Storage, date], Step] | None = role_fit_step,
     verdicts: Callable[[Storage, date], VerdictStep] | None = verdict_step,
+    sources: Callable[[Storage, date], SourceStep] | None = source_step,
+    sitemaps: Callable[[Storage, date], SitemapStep] | None = sitemap_step,
 ) -> int:
     started_at = now()
     folder_id = os.environ.get("KLARFLUX_BUFFER_FOLDER_ID", "")
@@ -237,11 +313,33 @@ def main(
         return 1
     try:
         files, storage = connector(folder_id, sheet_id)
-        result, run, step, taken = run_and_log(files, storage, role_fit=role_fit, verdicts=verdicts)
+        outcome = run_and_log(
+            files,
+            storage,
+            role_fit=role_fit,
+            verdicts=verdicts,
+            sources=sources,
+            sitemaps=sitemaps,
+        )
     except Exception as failure:
         write_summary(build_run(None, started_at, now(), failure))
         raise
     foreign_tabs = getattr(storage, "foreign_tabs", 0)
+    result, step, taken = outcome.result, outcome.step, outcome.verdicts
+    log_event(
+        "postings.sources",
+        taken_over=outcome.sources.taken_over,
+        invalid=outcome.sources.invalid,
+        notices=len(outcome.sources.notices),
+    )
+    log_event(
+        "postings.sitemaps",
+        sources=outcome.sitemaps.sources,
+        pages_fetched=outcome.sitemaps.pages_fetched,
+        postings=len(outcome.sitemaps.postings),
+        pending=outcome.sitemaps.pending,
+        notices=len(outcome.sitemaps.notices),
+    )
     report(result, invalid_rows=getattr(storage, "invalid_rows", 0), foreign_tabs=foreign_tabs)
     log_event("postings.role_fit", classified=step.classified, notices=len(step.notices))
     log_event(
@@ -251,10 +349,10 @@ def main(
         notices=len(taken.notices),
     )
     write_summary(
-        run,
+        outcome.run,
         handed_over=result.handed_over,
         foreign_tabs=foreign_tabs,
-        notices=[*step.notices, *taken.notices],
+        notices=outcome.notices,
     )
     return 0
 

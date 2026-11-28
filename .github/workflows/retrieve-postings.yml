@@ -50,5 +50,6 @@ jobs:
           KLARFLUX_SHEET_ID: ${{ secrets.KLARFLUX_SHEET_ID }}
           KLARFLUX_ROLE_PROFILE_ID: ${{ secrets.KLARFLUX_ROLE_PROFILE_ID }}
           KLARFLUX_VERDICT_INBOX_ID: ${{ secrets.KLARFLUX_VERDICT_INBOX_ID }}
+          KLARFLUX_SOURCE_INBOX_ID: ${{ secrets.KLARFLUX_SOURCE_INBOX_ID }}
           KLARFLUX_ANTHROPIC_API_KEY: ${{ secrets.KLARFLUX_ANTHROPIC_API_KEY }}
         run: uv run --no-dev python -m klarflux.retrieve

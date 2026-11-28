@@ -49,6 +49,7 @@ class SourceType(StrEnum):
     ATS_BOARD = "ats_board"
     CAREER_PAGE = "career_page"
     PORTAL = "portal"
+    CAREER_SITEMAP = "career_sitemap"
 
 
 class SourceStatus(StrEnum):
@@ -58,8 +59,19 @@ class SourceStatus(StrEnum):
     NOT_SUPPORTED = "not_supported"
 
 
+class SourceOrigin(StrEnum):
+    CANDIDATE = "candidate"
+    DISCOVERY = "discovery"
+
+
 class Source(Record):
-    """An entry in the source register."""
+    """An entry in the source register.
+
+    ``name`` is shown to the candidate and used as employer for postings of a
+    career sitemap; ``origin`` says whether the candidate named the source or
+    an AI discovery proposed it (H7); ``full_text`` says whether the source
+    provides the posting text (ADR-0023).
+    """
 
     source_id: Identifier
     type: SourceType
@@ -69,9 +81,14 @@ class Source(Record):
     status_reason: Text | None = None
     added_on: date
     changed_on: date
+    name: Text | None = None
+    origin: SourceOrigin = SourceOrigin.CANDIDATE
+    full_text: bool = False
 
     @model_validator(mode="after")
     def _check(self) -> Self:
+        if self.type is SourceType.CAREER_SITEMAP and self.name is None:
+            raise ValueError("a career sitemap needs a name, used as employer")
         if self.status is SourceStatus.NOT_SUPPORTED and self.status_reason is None:
             raise ValueError("a source that is not supported needs a status_reason")
         if self.changed_on < self.added_on:
@@ -282,6 +299,8 @@ class Run(Record):
     postings_classified: Count = 0
     verdicts_taken_over: Count = 0
     verdict_lines_invalid: Count = 0
+    sources_taken_over: Count = 0
+    pages_fetched: Count = 0
 
     @model_validator(mode="after")
     def _check(self) -> Self:

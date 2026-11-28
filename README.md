@@ -56,6 +56,7 @@ The mailbox never leaves Google: the daily run can read only the alert buffer, a
 | Career interview (#81) | Done |
 | Role fit in shadow mode (#82) | Done |
 | Verdicts from chat (#94) | In progress |
+| Source register with career sitemaps (#104) | In progress |
 
 Retrieval runs every morning at 04:30 UTC; the [setup guide](docs/setup-google.md#11-daily-run) explains how to pause it and how to troubleshoot a failed run.
 

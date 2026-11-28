@@ -8,11 +8,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- The source register is written by Klarflux from the source inbox; it gains the columns `name`, `origin` and `full_text`, appended so the tab migrates additively (#104).
+
 - Story map: a first source with full posting text comes before origin resolution and further aggregators (ADR-0023).
 - README status and story map: role fit in shadow mode (#82) is done; verdicts from chat (#94) come next.
 
 ### Added
 
+- Source register with career sitemaps (#104): Claude appends sources the candidate approved in the chat to the source inbox (secret `KLARFLUX_SOURCE_INBOX_ID`); each run takes new sources over, reads every active career sitemap, fetches new posting pages once within a cap per run while respecting robots.txt, and stores title, location and the source's name as employer; the posting text is not stored. Run log columns `sources_taken_over` and `pages_fetched`.
 - Hypothesis H7: AI discovery finds fitting postings beyond the candidate's own search.
 - Spike #101 on the first source with full posting text (`docs/spikes/0001-first-full-text-source.md`) and ADR-0023: employer career sitemaps as the first full-text source, as a generic source type.
 - Verdicts from the chat (#94): Claude appends the candidate's verdicts (keep or dismiss, optionally with a reason) to the verdict inbox, a Google Doc read through the secret `KLARFLUX_VERDICT_INBOX_ID`; each run validates every line in code and appends new verdicts to the new tab `verdicts`, without duplicates. The run log and summary count verdicts taken over and invalid lines; a missing or unreadable inbox gives a notice and never fails the run.

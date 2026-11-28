@@ -10,7 +10,7 @@ Every tab has exactly one writer.
 
 | Tab | Content | Model | Written by | Read by |
 | --- | --- | --- | --- | --- |
-| `sources` | Source register | `Source` | Claude in the chat, after the candidate's approval | System |
+| `sources` | Source register, taken over from the source inbox (#104) | `Source` | System, from sources Claude appends to the source inbox after the candidate's approval | System, Candidate, Claude |
 | `rules` | Keyword rules for hard exclusions (ADR-0020) | `Rule` | Claude in the chat, after the candidate's approval | System |
 | `postings` | Posting inventory, with the result of coarse qualification | `Posting` | System | Candidate, Claude |
 | `review_queue` | Postings handed over to fine qualification | `ReviewItem` | System | Predecessor solution |
@@ -47,13 +47,18 @@ New columns are added by the story that needs them, together with the model chan
 | Column | Required | Meaning |
 | --- | --- | --- |
 | `source_id` | yes | Stable identifier of the source |
-| `type` | yes | `email_alert`, `ats_board`, `career_page` or `portal` |
+| `type` | yes | `email_alert`, `ats_board`, `career_page`, `portal` or `career_sitemap` |
 | `address` | yes | URL, search query or Gmail label, depending on the type |
 | `interval_days` | yes | Query interval in days; default 1 |
 | `status` | yes | `active`, `paused`, `removed` or `not_supported` |
 | `status_reason` | no | Reason for the status; required for `not_supported` |
 | `added_on` | yes | Date the source was added |
 | `changed_on` | yes | Date of the last change |
+| `name` | no | Name shown to the candidate; for `career_sitemap` required and used as employer |
+| `origin` | yes | `candidate` (named by the candidate) or `discovery` (proposed by an AI search and approved, H7) |
+| `full_text` | yes | `True` if the source provides the posting text (ADR-0023) |
+
+The register is written by Klarflux from the source inbox (#104): the candidate approves a source in the chat, and Claude appends it to the source inbox, a Google Doc in the candidate's Klarflux folder, one source per line as JSON with the fields `source_id`, `type`, `address`, `name`, `origin`, `full_text`, `interval_days` (optional) and `added_on`. Each run validates every line in code and appends sources whose identifier is not yet in the register, as `active`. Invalid lines are counted in the run log, never stored. Active `career_sitemap` sources are read in every run: for each posting not yet stored, the employer's page is fetched once, within a cap per run; title and location come from the page, the posting text is not stored.
 
 ### `rules`
 
@@ -130,6 +135,8 @@ Every posting that passed coarse qualification is handed over exactly once. A ru
 | `postings_classified` | no | Number of postings classified for role fit |
 | `verdicts_taken_over` | no | Number of verdicts taken over from the verdict inbox |
 | `verdict_lines_invalid` | no | Number of lines in the verdict inbox that were invalid and not taken over |
+| `sources_taken_over` | no | Number of sources taken over from the source inbox |
+| `pages_fetched` | no | Number of posting pages fetched from career sitemaps |
 
 Every run that reaches the sheet appends exactly one row, also when it fails after it has started (`status` `failed`, then the workflow fails). `partial` means some messages could not be read. If the sheet cannot be reached at all, no row is written and the failed workflow is the signal. `run_id` is `gh-<run>-<attempt>` for GitHub Actions runs.
 

@@ -60,6 +60,8 @@ Conditions are described on two sides: what a posting offers, and what the candi
 | **Role fit** | Rollenpassung | Coarse qualification by a small AI model: *fits*, *does not fit* or *unsure* against the role profile, with a reason; only *does not fit* filters. |
 | **New for you** | Neu für dich | Mark for a role type the role profile does not mention but that plausibly fits the drivers; such postings pass. |
 | **Verdict** | Urteil | The candidate's decision on a posting, *keep* or *dismiss*, optionally with a reason; given in the chat, the latest one counts. Measures role fit (H1, H5). |
+| **Source inbox** | Quellen-Eingang | Google Doc in the candidate's Klarflux folder into which Claude appends sources the candidate approved in the chat, one per line; each run takes new sources over into the source register. |
+| **Career sitemap** | Karriere-Sitemap | Sitemap of an employer's career site listing every open posting; a source type whose postings Klarflux fetches from the employer's own pages (ADR-0023). |
 | **Verdict inbox** | Urteilseingang | Google Doc in the candidate's Klarflux folder into which Claude appends verdicts from the chat, one per line; each run takes new verdicts over. |
 
 ## Experience
