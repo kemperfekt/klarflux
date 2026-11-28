@@ -15,6 +15,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Spike #111 on source coverage in breadth (`docs/spikes/0002-source-coverage.md`), ADR-0024 (sources added by type, AI discovery and alert extraction, early selection) and hypothesis H8: a few source types cover at least 80 % of relevant postings.
 - Source register with career sitemaps (#104): Claude appends sources the candidate approved in the chat to the source inbox (secret `KLARFLUX_SOURCE_INBOX_ID`); each run takes new sources over, reads every active career sitemap, fetches new posting pages once within a cap per run while respecting robots.txt, and stores title, location and the source's name as employer; the posting text is not stored. Run log columns `sources_taken_over` and `pages_fetched`.
 - Hypothesis H7: AI discovery finds fitting postings beyond the candidate's own search.
 - Spike #101 on the first source with full posting text (`docs/spikes/0001-first-full-text-source.md`) and ADR-0023: employer career sitemaps as the first full-text source, as a generic source type.
