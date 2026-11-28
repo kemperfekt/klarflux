@@ -62,6 +62,8 @@ Conditions are described on two sides: what a posting offers, and what the candi
 | **Verdict** | Urteil | The candidate's decision on a posting, *keep* or *dismiss*, optionally with a reason; given in the chat, the latest one counts. Measures role fit (H1, H5). |
 | **Source inbox** | Quellen-Eingang | Google Doc in the candidate's Klarflux folder into which Claude appends sources the candidate approved in the chat, one per line; each run takes new sources over into the source register. |
 | **Career sitemap** | Karriere-Sitemap | Sitemap of an employer's career site listing every open posting; a source type whose postings Klarflux fetches from the employer's own pages (ADR-0023). |
+| **Path pattern** | Adressmuster | Glob on the page path of a career sitemap source, such as `/jobs/*`, that selects the postings among the sitemap's entries (#113). |
+| **Early selection** | Frühe Auswahl | Dropping irrelevant postings as early as a source allows, before their pages are fetched, by query parameters or by exclusion rules applied to the address; dropped postings are counted, not stored (ADR-0024). |
 | **Verdict inbox** | Urteilseingang | Google Doc in the candidate's Klarflux folder into which Claude appends verdicts from the chat, one per line; each run takes new verdicts over. |
 
 ## Experience

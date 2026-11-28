@@ -101,3 +101,14 @@ def test_storage_rejects_a_known_source() -> None:
     storage.append_sources([source])
     with pytest.raises(StorageError):
         storage.append_sources([source])
+
+
+def test_path_pattern_is_taken_over() -> None:
+    line = (
+        '{"source_id": "example-careers", "type": "career_sitemap",'
+        ' "address": "https://careers.example.com/sitemap.xml", "name": "Example Corp",'
+        ' "added_on": "2026-11-28", "path_pattern": "/jobs/*"}'
+    )
+    parsed = parse_inbox(line, date(2026, 11, 28))
+    assert parsed.invalid == 0
+    assert parsed.sources[0].path_pattern == "/jobs/*"

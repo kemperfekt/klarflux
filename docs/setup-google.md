@@ -133,7 +133,7 @@ Approved sources reach the source register through the source inbox (#104); acti
 2. **Sharing:** share the document with the service account as *Viewer*; the run never changes it.
 3. **Secret:** store its ID (the part of the document's address between `/d/` and `/edit`) as the GitHub secret `KLARFLUX_SOURCE_INBOX_ID`.
 
-Each run fetches at most 50 new posting pages (`KLARFLUX_SITEMAP_MAX_PAGES`), one second apart (`KLARFLUX_SITEMAP_DELAY_SECONDS`), and respects each site's robots.txt; a large first load spreads over several days. The run summary shows sources taken over and pages fetched, never content.
+Each run fetches at most 50 new posting pages (`KLARFLUX_SITEMAP_MAX_PAGES`), one second apart (`KLARFLUX_SITEMAP_DELAY_SECONDS`), and respects each site's robots.txt; a large first load spreads over several days. A sitemap that lists a whole website needs a `path_pattern` in its inbox line, such as `/jobs/*`, so that only postings count (#113). Entries whose address contains a keyword of an active exclusion rule on the title are skipped before fetching. The run summary shows sources taken over, pages fetched and pages skipped, never content.
 
 ## What the script can and cannot do
 

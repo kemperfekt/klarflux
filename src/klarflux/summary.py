@@ -51,6 +51,7 @@ def render(
         ("Verdicts taken over", str(run.verdicts_taken_over)),
         ("Sources taken over", str(run.sources_taken_over)),
         ("Pages fetched", str(run.pages_fetched)),
+        ("Pages skipped early", str(run.pages_skipped)),
     ]
     if run.verdict_lines_invalid:
         rows.append(("Verdict lines invalid", str(run.verdict_lines_invalid)))

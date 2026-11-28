@@ -15,6 +15,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Career sitemaps for any employer (#113): a source may carry a `path_pattern` that selects the postings among a sitemap's entries; new entries whose address contains a keyword of an active must-have exclusion rule on the title are skipped before fetching and counted in the new run log column `pages_skipped`; title and location come from schema.org `JobPosting` data where a page carries it.
 - Spike #111 on source coverage in breadth (`docs/spikes/0002-source-coverage.md`), ADR-0024 (sources added by type, AI discovery and alert extraction, early selection) and hypothesis H8: a few source types cover at least 80 % of relevant postings.
 - Source register with career sitemaps (#104): Claude appends sources the candidate approved in the chat to the source inbox (secret `KLARFLUX_SOURCE_INBOX_ID`); each run takes new sources over, reads every active career sitemap, fetches new posting pages once within a cap per run while respecting robots.txt, and stores title, location and the source's name as employer; the posting text is not stored. Run log columns `sources_taken_over` and `pages_fetched`.
 - Hypothesis H7: AI discovery finds fitting postings beyond the candidate's own search.
