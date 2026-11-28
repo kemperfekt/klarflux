@@ -10,8 +10,9 @@
   {
     "source_id": "muster-media-board",
     "type": "ats_board",
-    "address": "https://boards.example.com/muster-media",
+    "address": "ashby:muster-media",
     "status": "active",
+    "name": "Muster Media GmbH",
     "added_on": "2026-11-02",
     "changed_on": "2026-11-02"
   },

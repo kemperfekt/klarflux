@@ -1,0 +1,237 @@
+"""Public job boards of applicant tracking systems as a source (ADR-0024, #7).
+
+An ``ats_board`` source names a provider and a board, such as ``ashby:example``.
+Each run reads the complete posting list of every active board once through
+the provider's official public job posting API, which is meant for programs.
+The source's name is the employer.
+
+Postings whose title contains a keyword of an active must-have exclusion rule
+on the title are dropped before they are stored and only counted (ADR-0024,
+early selection). Unlisted postings are ignored. The posting text that the
+API delivers is not stored; role fit reads it again at classification time
+(#105). Logs and summary carry counts only (P8). A failing board gives a
+notice and never fails the run.
+
+Supported providers: Ashby. Further providers are added as one parser each.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from collections import Counter
+from collections.abc import Callable, Iterable, Mapping
+from dataclasses import dataclass, field
+from datetime import date
+from urllib.parse import quote
+
+from pydantic import ValidationError
+
+from klarflux.career_sitemap import (
+    DEFAULT_DELAY_SECONDS,
+    MAX_POSTING_TEXT,
+    Fetcher,
+    FetchError,
+    UrlFetcher,
+    canonical,
+    exclusion_rules,
+)
+from klarflux.models import Posting, Rule, Source, SourceType
+from klarflux.rules import contains
+from klarflux.sanitize import clean_text
+from klarflux.storage import Storage
+
+ASHBY_API = "https://api.ashbyhq.com/posting-api/job-board/{board}"
+BOARD = re.compile(r"^(?P<provider>[a-z]+):(?P<board>[A-Za-z0-9._-]+)$")
+
+NOTICE_FAILED = "A job board could not be read; the next run tries again."
+NOTICE_UNSUPPORTED = "A job board names an unknown provider or board and was skipped."
+
+
+@dataclass(frozen=True)
+class BoardPosting:
+    """One posting as a board lists it; ``text`` is used for role fit only."""
+
+    url: str
+    title: str
+    location: str | None
+    published_on: date | None
+    text: str
+
+
+def _date(value: object) -> date | None:
+    if not isinstance(value, str):
+        return None
+    try:
+        return date.fromisoformat(value[:10])
+    except ValueError:
+        return None
+
+
+def _ashby_location(job: Mapping[str, object]) -> str | None:
+    value = job.get("location")
+    location = clean_text(value) if isinstance(value, str) else ""
+    workplace = job.get("workplaceType")
+    if workplace in ("Remote", "Hybrid") and workplace not in location:
+        location = f"{location} ({workplace})" if location else str(workplace)
+    return location or None
+
+
+def parse_ashby(body: bytes) -> list[BoardPosting]:
+    """Listed postings of an Ashby job board; raises ValueError on an unexpected reply."""
+    document = json.loads(body)
+    jobs = document.get("jobs") if isinstance(document, dict) else None
+    if not isinstance(jobs, list):
+        raise ValueError("no job list in the reply")
+    postings: list[BoardPosting] = []
+    for job in jobs:
+        if not isinstance(job, dict) or job.get("isListed") is False:
+            continue
+        url, title = job.get("jobUrl"), job.get("title")
+        if not isinstance(url, str) or not isinstance(title, str) or not title.strip():
+            continue
+        text = job.get("descriptionPlain")
+        postings.append(
+            BoardPosting(
+                url=canonical(url),
+                title=clean_text(title),
+                location=_ashby_location(job),
+                published_on=_date(job.get("publishedAt")),
+                text=clean_text(text, MAX_POSTING_TEXT) if isinstance(text, str) else "",
+            )
+        )
+    return postings
+
+
+PROVIDERS: dict[str, tuple[str, Callable[[bytes], list[BoardPosting]]]] = {
+    "ashby": (ASHBY_API, parse_ashby),
+}
+
+
+def board_url(address: str) -> tuple[str, Callable[[bytes], list[BoardPosting]]] | None:
+    """API address and parser for a board address such as ``ashby:example``."""
+    match = BOARD.match(address.strip())
+    if not match or match["provider"] not in PROVIDERS:
+        return None
+    template, parser = PROVIDERS[match["provider"]]
+    return template.format(board=quote(match["board"])), parser
+
+
+def read_board(fetcher: Fetcher, address: str) -> list[BoardPosting]:
+    """All listed postings of a board; raises ValueError or FetchError."""
+    target = board_url(address)
+    if target is None:
+        raise LookupError("unsupported board")
+    url, parser = target
+    return parser(fetcher.get(url))
+
+
+@dataclass
+class BoardStep:
+    """Outcome of the job board step: postings plus counts and notices."""
+
+    postings: list[Posting] = field(default_factory=list)
+    sources: int = 0
+    skipped: int = 0
+    errors: Counter[str] = field(default_factory=Counter)
+    notices: list[str] = field(default_factory=list)
+
+
+def _excluded(title: str, rules: Iterable[Rule]) -> bool:
+    return any(contains(title, keyword) for rule in rules for keyword in rule.keywords)
+
+
+def collect(
+    sources: Iterable[Source],
+    known_keys: set[str],
+    fetcher: Fetcher,
+    today: date,
+    rules: Iterable[Rule] = (),
+) -> BoardStep:
+    """Read every active job board once and keep new postings that pass early selection."""
+    step = BoardStep()
+    exclusions = exclusion_rules(rules)
+    for source in sources:
+        if source.type is not SourceType.ATS_BOARD or source.name is None:
+            continue
+        step.sources += 1
+        try:
+            listed = read_board(fetcher, source.address)
+        except LookupError:
+            step.errors["ats-board-unsupported"] += 1
+            step.notices.append(NOTICE_UNSUPPORTED)
+            continue
+        except (FetchError, ValueError):
+            step.errors["ats-board-unreadable"] += 1
+            step.notices.append(NOTICE_FAILED)
+            continue
+        for item in listed:
+            if item.url in known_keys:
+                continue
+            if _excluded(item.title, exclusions):
+                step.skipped += 1
+                continue
+            try:
+                posting = Posting(
+                    posting_key=item.url,
+                    source_id=source.source_id,
+                    title=item.title,
+                    employer=source.name,
+                    url=item.url,
+                    location=item.location,
+                    found_on=today,
+                    published_on=item.published_on,
+                )
+            except ValidationError:
+                step.errors["ats-board-invalid-posting"] += 1
+                continue
+            known_keys.add(item.url)
+            step.postings.append(posting)
+    return step
+
+
+class BoardTexts:
+    """Posting texts of job board postings for role fit (#105); one request per board."""
+
+    def __init__(self, fetcher: Fetcher) -> None:
+        self.fetcher = fetcher
+        self._boards: dict[str, dict[str, str]] = {}
+
+    def __call__(self, source: Source, url: str) -> str | None:
+        if source.address not in self._boards:
+            try:
+                listed = read_board(self.fetcher, source.address)
+            except (LookupError, FetchError, ValueError):
+                listed = []
+            self._boards[source.address] = {p.url: p.text for p in listed if p.text}
+        return self._boards[source.address].get(canonical(url))
+
+
+def run_step(
+    storage: Storage,
+    today: date,
+    env: Mapping[str, str],
+    fetcher: Fetcher | None = None,
+) -> BoardStep:
+    """Collect postings from all active job boards; never fails the run."""
+    try:
+        delay = float(env.get("KLARFLUX_SITEMAP_DELAY_SECONDS", DEFAULT_DELAY_SECONDS))
+    except ValueError:
+        delay = DEFAULT_DELAY_SECONDS
+    try:
+        sources = storage.active_sources()
+    except Exception:
+        step = BoardStep()
+        step.errors["source-register-unreadable"] += 1
+        return step
+    try:
+        rules = storage.active_rules()
+    except Exception:
+        rules = []
+    return collect(
+        sources,
+        storage.known_posting_keys(),
+        fetcher or UrlFetcher(delay_seconds=delay),
+        today,
+        rules=rules,
+    )

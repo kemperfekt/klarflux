@@ -54,6 +54,8 @@ def render(
         ("Sources taken over", str(run.sources_taken_over)),
         ("Pages fetched", str(run.pages_fetched)),
         ("Pages skipped early", str(run.pages_skipped)),
+        ("Job board postings", str(run.board_postings)),
+        ("Job board postings skipped early", str(run.board_postings_skipped)),
     ]
     if run.verdict_lines_invalid:
         rows.append(("Verdict lines invalid", str(run.verdict_lines_invalid)))

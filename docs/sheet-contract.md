@@ -48,18 +48,18 @@ New columns are added by the story that needs them, together with the model chan
 | --- | --- | --- |
 | `source_id` | yes | Stable identifier of the source |
 | `type` | yes | `email_alert`, `ats_board`, `career_page`, `portal` or `career_sitemap` |
-| `address` | yes | URL, search query or Gmail label, depending on the type |
+| `address` | yes | URL, search query or Gmail label, depending on the type; for `ats_board` the provider and board, such as `ashby:example` (#7) |
 | `interval_days` | yes | Query interval in days; default 1 |
 | `status` | yes | `active`, `paused`, `removed` or `not_supported` |
 | `status_reason` | no | Reason for the status; required for `not_supported` |
 | `added_on` | yes | Date the source was added |
 | `changed_on` | yes | Date of the last change |
-| `name` | no | Name shown to the candidate; for `career_sitemap` required and used as employer |
+| `name` | no | Name shown to the candidate; for `career_sitemap` and `ats_board` required and used as employer |
 | `origin` | yes | `candidate` (named by the candidate) or `discovery` (proposed by an AI search and approved, H7) |
 | `full_text` | yes | `True` if the source provides the posting text (ADR-0023) |
 | `path_pattern` | no | For a career sitemap: glob on the page path, such as `/jobs/*`, that selects the postings among the sitemap's entries; empty means every entry (#113) |
 
-The register is written by Klarflux from the source inbox (#104): the candidate approves a source in the chat, and Claude appends it to the source inbox, a Google Doc in the candidate's Klarflux folder, one source per line as JSON with the fields `source_id`, `type`, `address`, `name`, `origin`, `full_text`, `interval_days` (optional), `path_pattern` (optional) and `added_on`. Each run validates every line in code and appends sources whose identifier is not yet in the register, as `active`. Invalid lines are counted in the run log, never stored. Active `career_sitemap` sources are read in every run: for each posting not yet stored, the employer's page is fetched once, within a cap per run; only entries matching `path_pattern` count as postings, entries whose address contains a keyword of an active must-have exclusion rule on the title are skipped before fetching (#113); title and location come from schema.org `JobPosting` data on the page or else from its head, the posting text is not stored.
+The register is written by Klarflux from the source inbox (#104): the candidate approves a source in the chat, and Claude appends it to the source inbox, a Google Doc in the candidate's Klarflux folder, one source per line as JSON with the fields `source_id`, `type`, `address`, `name`, `origin`, `full_text`, `interval_days` (optional), `path_pattern` (optional) and `added_on`. Each run validates every line in code and appends sources whose identifier is not yet in the register, as `active`. Invalid lines are counted in the run log, never stored. Active `career_sitemap` sources are read in every run: for each posting not yet stored, the employer's page is fetched once, within a cap per run; only entries matching `path_pattern` count as postings, entries whose address contains a keyword of an active must-have exclusion rule on the title are skipped before fetching (#113); title and location come from schema.org `JobPosting` data on the page or else from its head, the posting text is not stored. Active `ats_board` sources are read in every run through the provider's official public job posting API, one request per board; supported provider: Ashby. Unlisted postings are ignored, new postings whose title contains a keyword of an active must-have exclusion rule on the title are dropped before storing and counted (#7); the posting text is not stored.
 
 ### `rules`
 
@@ -140,6 +140,8 @@ Every posting that passed coarse qualification is handed over exactly once. A ru
 | `pages_fetched` | no | Number of posting pages fetched from career sitemaps |
 | `pages_skipped` | no | Number of new sitemap entries skipped before fetching because their address matched an exclusion rule (#113) |
 | `postings_with_text` | no | Number of postings classified for role fit with their posting text; the others were classified from the title only (#105) |
+| `board_postings` | no | Number of new postings read from job boards of applicant tracking systems (#7) |
+| `board_postings_skipped` | no | Number of new job board postings dropped before storing because their title matched an exclusion rule (#7) |
 
 Every run that reaches the sheet appends exactly one row, also when it fails after it has started (`status` `failed`, then the workflow fails). `partial` means some messages could not be read. If the sheet cannot be reached at all, no row is written and the failed workflow is the signal. `run_id` is `gh-<run>-<attempt>` for GitHub Actions runs.
 

@@ -17,6 +17,7 @@ When a new term is introduced, add it here in the same pull request.
 | **Posting inventory** | Stellenbestand | The raw, deduplicated collection of all postings found, before assessment. |
 | **Source** | Quelle | A place postings come from, in one of three roles: aggregator, origin or candidate (ADR-0019). |
 | **Aggregator** | Aggregator | A source that distributes postings of many employers, such as a job portal or its e-mail alerts. Delivers findings, not postings. |
+| **Job board** | Stellenbörse eines Bewerbersystems | The public list of all open postings of one employer, published by its applicant tracking system (such as Ashby) through an API meant for programs; a source of type `ats_board` (#7). |
 | **Origin** | Ursprung | Where an employer publishes its own postings: its career page or the public job board of its applicant tracking system. The authoritative version of a posting. |
 | **Origin not found** | Ursprung nicht gefunden | State of a finding whose origin could not be found unambiguously; kept with its link and a note that it can be completed in the chat or by hand. |
 | **Source connector** | — | A code module that retrieves postings from one type of source deterministically. |
