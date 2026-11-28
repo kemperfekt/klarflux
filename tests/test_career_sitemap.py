@@ -177,8 +177,31 @@ def test_page_without_title_is_rejected() -> None:
         parse_page("<html><body><p>nothing</p></body></html>")
 
 
-def test_canonical_drops_query_and_fragment() -> None:
+def test_canonical_drops_tracking_and_fragment() -> None:
     assert canonical("https://Careers.Example.com/job/a-1?utm=x#top") == f"{HOST}/job/a-1"
+    assert canonical(f"{HOST}/job/a-1?utm_source=x&gclid=1&fbclid=2") == f"{HOST}/job/a-1"
+
+
+def test_canonical_keeps_parameters_that_identify_a_posting() -> None:
+    first = canonical(f"{HOST}/?id=262687")
+    second = canonical(f"{HOST}/?id=fefb72")
+    assert first == f"{HOST}/?id=262687"
+    assert first != second
+    assert canonical(f"{HOST}/?lang=de&id=1&utm_medium=mail") == f"{HOST}/?id=1&lang=de"
+
+
+def test_postings_identified_by_a_parameter_are_all_stored() -> None:
+    fetcher = FakeFetcher(
+        responses(
+            **{
+                SITEMAP: urlset("/?id=262687", "/?id=fefb72"),
+                f"{HOST}/?id=262687": page("Analyst"),
+                f"{HOST}/?id=fefb72": page("Consultant"),
+            }
+        )
+    )
+    step = collect([source()], set(), fetcher, TODAY)
+    assert [p.title for p in step.postings] == ["Analyst", "Consultant"]
 
 
 def test_run_step_reads_active_sitemaps_from_the_register() -> None:
