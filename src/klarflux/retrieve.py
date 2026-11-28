@@ -186,6 +186,7 @@ def build_run(
         verdict_lines_invalid=verdicts.invalid if verdicts else 0,
         sources_taken_over=sources.taken_over if sources else 0,
         pages_fetched=sitemaps.pages_fetched if sitemaps else 0,
+        pages_skipped=sitemaps.pages_skipped if sitemaps else 0,
     )
 
 
@@ -336,6 +337,7 @@ def main(
         "postings.sitemaps",
         sources=outcome.sitemaps.sources,
         pages_fetched=outcome.sitemaps.pages_fetched,
+        pages_skipped=outcome.sitemaps.pages_skipped,
         postings=len(outcome.sitemaps.postings),
         pending=outcome.sitemaps.pending,
         notices=len(outcome.sitemaps.notices),

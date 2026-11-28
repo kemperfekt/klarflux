@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from datetime import date
 
 import pytest
@@ -19,8 +20,19 @@ from klarflux.career_sitemap import (
     parse_page,
     parse_sitemap,
     run_step,
+    slug_words,
 )
-from klarflux.models import Source, SourceStatus, SourceType
+from klarflux.models import (
+    Rule,
+    RuleMatch,
+    RuleOrigin,
+    RuleStatus,
+    RuleStrength,
+    RuleTarget,
+    Source,
+    SourceStatus,
+    SourceType,
+)
 from klarflux.storage import InMemoryStorage
 
 TODAY = date(2026, 11, 28)
@@ -183,3 +195,172 @@ def test_url_fetcher_refuses_plain_http_and_spaces_requests() -> None:
         fetcher.get("http://careers.example.com/")
     assert pauses == []
     assert "Klarflux" in USER_AGENT
+
+
+# Career sitemaps for any employer (#113)
+
+
+def rule(keywords: tuple[str, ...], **overrides: object) -> Rule:
+    values: dict[str, object] = {
+        "rule_id": "no-internships",
+        "strength": RuleStrength.MUST_HAVE,
+        "target": RuleTarget.TITLE,
+        "match": RuleMatch.EXCLUDE,
+        "keywords": keywords,
+        "statement": "Internships never fit.",
+        "status": RuleStatus.ACTIVE,
+        "origin": RuleOrigin.CHAT,
+        "added_on": TODAY,
+        "changed_on": TODAY,
+    }
+    return Rule.model_validate(values | overrides)
+
+
+def test_path_pattern_selects_postings_among_website_pages() -> None:
+    fetcher = FakeFetcher(
+        responses(
+            **{
+                SITEMAP: urlset("/about", "/jobs/analyst-1", "/jobs/", "/news/jobs-fair"),
+                f"{HOST}/jobs/analyst-1": page("Analyst"),
+            }
+        )
+    )
+    step = collect([source(path_pattern="/jobs/?*")], set(), fetcher, TODAY)
+    assert [p.posting_key for p in step.postings] == [f"{HOST}/jobs/analyst-1"]
+    assert f"{HOST}/about" not in fetcher.requested
+    assert f"{HOST}/news/jobs-fair" not in fetcher.requested
+
+
+def test_without_path_pattern_every_entry_counts() -> None:
+    fetcher = FakeFetcher(
+        responses(
+            **{
+                SITEMAP: urlset("/a", "/b"),
+                f"{HOST}/a": page("Analyst"),
+                f"{HOST}/b": page("Consultant"),
+            }
+        )
+    )
+    assert len(collect([source()], set(), fetcher, TODAY).postings) == 2
+
+
+def test_excluded_addresses_are_skipped_before_fetching() -> None:
+    fetcher = FakeFetcher(
+        responses(
+            **{
+                SITEMAP: urlset("/jobs/praktikum-marketing-7", "/jobs/product-owner-8"),
+                f"{HOST}/jobs/product-owner-8": page("Product Owner"),
+            }
+        )
+    )
+    step = collect([source()], set(), fetcher, TODAY, rules=[rule(("Praktikum",))])
+    assert [p.title for p in step.postings] == ["Product Owner"]
+    assert step.pages_skipped == 1
+    assert f"{HOST}/jobs/praktikum-marketing-7" not in fetcher.requested
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"status": RuleStatus.PROPOSED},
+        {"strength": RuleStrength.NICE_TO_HAVE},
+        {"match": RuleMatch.INCLUDE},
+        {"target": RuleTarget.LOCATION},
+    ],
+)
+def test_only_active_must_have_title_exclusions_apply_to_addresses(
+    overrides: dict[str, object],
+) -> None:
+    fetcher = FakeFetcher(
+        responses(
+            **{
+                SITEMAP: urlset("/jobs/praktikum-7"),
+                f"{HOST}/jobs/praktikum-7": page("Praktikum"),
+            }
+        )
+    )
+    step = collect([source()], set(), fetcher, TODAY, rules=[rule(("Praktikum",), **overrides)])
+    assert step.pages_skipped == 0
+    assert len(step.postings) == 1
+
+
+def test_slug_words_split_the_path() -> None:
+    assert slug_words(f"{HOST}/stelle/senior-product-owner_cloud/a1b2") == (
+        "stelle senior product owner cloud a1b2"
+    )
+    assert slug_words(f"{HOST}/jobs/werkstudent%20it") == "jobs werkstudent it"
+
+
+def json_ld_page(document: object, head_title: str = "Careers | Example") -> bytes:
+    return (
+        f"<html><head><title>{head_title}</title>"
+        f'<script type="application/ld+json">{json.dumps(document)}</script>'
+        "</head><body><p>Synthetic posting text.</p></body></html>"
+    ).encode()
+
+
+def test_title_and_location_from_job_posting_data() -> None:
+    html = json_ld_page(
+        {
+            "@context": "https://schema.org",
+            "@type": "JobPosting",
+            "title": "Solutions  Consultant",
+            "jobLocation": [
+                {"@type": "Place", "address": {"addressLocality": "Freiburg"}},
+                {"@type": "Place", "address": {"addressLocality": "Berlin"}},
+            ],
+        }
+    ).decode()
+    assert parse_page(html) == ("Solutions Consultant", "Freiburg, Berlin")
+
+
+def test_job_posting_inside_a_graph_with_single_location() -> None:
+    html = json_ld_page(
+        {
+            "@graph": [
+                {"@type": "Organization", "name": "Example Corp"},
+                {
+                    "@type": ["JobPosting"],
+                    "title": "Product Manager",
+                    "jobLocation": {"address": {"addressLocality": "Lörrach"}},
+                },
+            ]
+        }
+    ).decode()
+    assert parse_page(html) == ("Product Manager", "Lörrach")
+
+
+def test_invalid_or_missing_job_posting_data_falls_back_to_the_head() -> None:
+    broken = (
+        '<html><head><title>Analyst</title><script type="application/ld+json">{not json'
+        "</script></head></html>"
+    )
+    assert parse_page(broken) == ("Analyst", None)
+    other = json_ld_page({"@type": "Organization", "name": "Example"}, head_title="Analyst")
+    assert parse_page(other.decode()) == ("Analyst", None)
+
+
+def test_job_posting_without_location_keeps_the_head_location() -> None:
+    html = (
+        '<html><head><meta name="description" content="Standort: Freiburg">'
+        '<script type="application/ld+json">{"@type": "JobPosting", "title": "Analyst"}</script>'
+        "</head></html>"
+    )
+    assert parse_page(html) == ("Analyst", "Freiburg")
+
+
+def test_run_step_applies_the_rules_of_the_register() -> None:
+    storage = InMemoryStorage()
+    storage.append_sources([source()])
+    storage.rules.append(rule(("Werkstudent",)))
+    fetcher = FakeFetcher(
+        responses(
+            **{
+                SITEMAP: urlset("/jobs/werkstudent-1", "/jobs/analyst-2"),
+                f"{HOST}/jobs/analyst-2": page("Analyst"),
+            }
+        )
+    )
+    step = run_step(storage, TODAY, {}, fetcher=fetcher)
+    assert step.pages_skipped == 1
+    assert [p.title for p in step.postings] == ["Analyst"]

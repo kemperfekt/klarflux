@@ -5,7 +5,10 @@ inbox, a Google Doc in the candidate's Klarflux folder, one source per line as
 JSON::
 
     {"source_id": "...", "type": "career_sitemap", "address": "https://...",
-     "name": "...", "origin": "candidate", "full_text": true, "added_on": "2026-11-28"}
+     "name": "...", "origin": "candidate", "full_text": true, "added_on": "2026-11-28",
+     "path_pattern": "/jobs/*"}
+
+``path_pattern`` is optional (#113).
 
 Each run validates every line in code (P4) and appends sources whose
 identifier is not yet in the register to the tab ``sources``, as active
@@ -37,6 +40,7 @@ FIELDS = {
     "full_text",
     "interval_days",
     "added_on",
+    "path_pattern",
 }
 
 NOTICE_NO_INBOX = "Source inbox not configured: set the secret KLARFLUX_SOURCE_INBOX_ID."

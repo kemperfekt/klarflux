@@ -70,7 +70,9 @@ class Source(Record):
     ``name`` is shown to the candidate and used as employer for postings of a
     career sitemap; ``origin`` says whether the candidate named the source or
     an AI discovery proposed it (H7); ``full_text`` says whether the source
-    provides the posting text (ADR-0023).
+    provides the posting text (ADR-0023); ``path_pattern`` is a glob on the
+    page path, such as ``/jobs/*``, that selects the postings among the
+    entries of a career sitemap (#113).
     """
 
     source_id: Identifier
@@ -84,6 +86,7 @@ class Source(Record):
     name: Text | None = None
     origin: SourceOrigin = SourceOrigin.CANDIDATE
     full_text: bool = False
+    path_pattern: Text | None = None
 
     @model_validator(mode="after")
     def _check(self) -> Self:
@@ -301,6 +304,7 @@ class Run(Record):
     verdict_lines_invalid: Count = 0
     sources_taken_over: Count = 0
     pages_fetched: Count = 0
+    pages_skipped: Count = 0
 
     @model_validator(mode="after")
     def _check(self) -> Self:

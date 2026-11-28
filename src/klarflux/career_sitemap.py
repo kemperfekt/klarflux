@@ -6,6 +6,13 @@ source once; for each posting not yet stored, it fetches the employer's page
 once and takes title and location from it. The source's name is the
 employer. The posting text is not stored.
 
+A source may carry a path pattern (#113): only sitemap entries whose path
+matches it count as postings, so sitemaps of whole websites can be used.
+Entries whose address contains a keyword of an active must-have exclusion
+rule on the title are dropped before their page is fetched (ADR-0024, early
+selection) and only counted. Title and location come from schema.org
+``JobPosting`` data where a page carries it, otherwise from the page head.
+
 Access is fair: requests identify Klarflux, respect robots.txt, stay on the
 sitemap's host, are spaced, and are capped per run, so a large first load
 spreads over several days. Logs and summary carry counts only (P8). A blocked
@@ -14,6 +21,7 @@ or failing source gives a notice and never fails the run.
 
 from __future__ import annotations
 
+import json
 import re
 import time
 import urllib.error
@@ -23,14 +31,25 @@ from collections import Counter
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from datetime import date
+from fnmatch import fnmatchcase
 from html.parser import HTMLParser
 from typing import Protocol
-from urllib.parse import urljoin, urlsplit, urlunsplit
+from urllib.parse import unquote, urljoin, urlsplit, urlunsplit
 from urllib.robotparser import RobotFileParser
 
 from pydantic import ValidationError
 
-from klarflux.models import Posting, Source, SourceType
+from klarflux.models import (
+    Posting,
+    Rule,
+    RuleMatch,
+    RuleStatus,
+    RuleStrength,
+    RuleTarget,
+    Source,
+    SourceType,
+)
+from klarflux.rules import contains
 from klarflux.storage import Storage
 
 USER_AGENT = "Klarflux/1.0 (personal job search; respects robots.txt)"
@@ -113,6 +132,7 @@ class _PageParser(HTMLParser):
         self.og_title = ""
         self.description = ""
         self.h1 = ""
+        self.json_ld: list[str] = []
         self._in: str | None = None
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
@@ -125,6 +145,9 @@ class _PageParser(HTMLParser):
                 self.description = values.get("content", "")
         elif tag in ("title", "h1") and not getattr(self, tag):
             self._in = tag
+        elif tag == "script" and (values.get("type") or "").lower() == "application/ld+json":
+            self._in = "script"
+            self.json_ld.append("")
 
     def handle_endtag(self, tag: str) -> None:
         if tag == self._in:
@@ -135,21 +158,91 @@ class _PageParser(HTMLParser):
             self.title += data
         elif self._in == "h1":
             self.h1 += data
+        elif self._in == "script":
+            self.json_ld[-1] += data
 
 
 LOCATION = re.compile(r"Standort:\s*([^✓|\n]+)")
+
+
+def _clean(value: object) -> str:
+    return " ".join(value.split()) if isinstance(value, str) else ""
+
+
+def _job_postings(node: object) -> Iterable[dict[str, object]]:
+    """Every object of type JobPosting in a JSON-LD document, also inside @graph."""
+    if isinstance(node, list):
+        for item in node:
+            yield from _job_postings(item)
+    elif isinstance(node, dict):
+        kind = node.get("@type")
+        kinds = kind if isinstance(kind, list) else [kind]
+        if "JobPosting" in kinds:
+            yield node
+        yield from _job_postings(node.get("@graph"))
+
+
+def _locality(job: dict[str, object]) -> str:
+    places = job.get("jobLocation")
+    localities: list[str] = []
+    for place in places if isinstance(places, list) else [places]:
+        address = place.get("address") if isinstance(place, dict) else None
+        name = _clean(address.get("addressLocality")) if isinstance(address, dict) else ""
+        if name and name not in localities:
+            localities.append(name)
+    return ", ".join(localities)
+
+
+def _structured(blocks: Iterable[str]) -> tuple[str, str]:
+    """Title and location from the first JobPosting in the page's JSON-LD, if any."""
+    for block in blocks:
+        try:
+            document = json.loads(block)
+        except ValueError:
+            continue
+        for job in _job_postings(document):
+            title = _clean(job.get("title"))
+            if title:
+                return title, _locality(job)
+    return "", ""
 
 
 def parse_page(html: str) -> tuple[str, str | None]:
     """Title and location of a posting page; raises ValueError without a title."""
     parser = _PageParser()
     parser.feed(html)
-    title = " ".join((parser.og_title or parser.h1 or parser.title).split())
+    title, location = _structured(parser.json_ld)
+    if not title:
+        title = " ".join((parser.og_title or parser.h1 or parser.title).split())
     if not title:
         raise ValueError("no title on the page")
-    match = LOCATION.search(parser.description)
-    location = " ".join(match.group(1).split()) if match else None
+    if not location:
+        match = LOCATION.search(parser.description)
+        location = " ".join(match.group(1).split()) if match else ""
     return title, location or None
+
+
+def slug_words(address: str) -> str:
+    """The words of a page address, for early selection before the page is fetched."""
+    path = unquote(urlsplit(address).path)
+    return " ".join(re.split(r"[/\-_.]+", path)).strip()
+
+
+def exclusion_rules(rules: Iterable[Rule]) -> list[Rule]:
+    """Active must-have exclusion rules on the title: the only rules applied to addresses."""
+    return [
+        rule
+        for rule in rules
+        if rule.status is RuleStatus.ACTIVE
+        and rule.strength is RuleStrength.MUST_HAVE
+        and rule.match is RuleMatch.EXCLUDE
+        and rule.target is RuleTarget.TITLE
+    ]
+
+
+def excluded(address: str, rules: Iterable[Rule]) -> bool:
+    words = slug_words(address)
+    return any(contains(words, keyword) for rule in rules for keyword in rule.keywords)
 
 
 @dataclass
@@ -159,6 +252,7 @@ class SitemapStep:
     postings: list[Posting] = field(default_factory=list)
     sources: int = 0
     pages_fetched: int = 0
+    pages_skipped: int = 0
     pending: int = 0
     errors: Counter[str] = field(default_factory=Counter)
     notices: list[str] = field(default_factory=list)
@@ -177,7 +271,9 @@ def _robots(fetcher: Fetcher, url: str) -> RobotFileParser:
     return robots
 
 
-def _page_addresses(fetcher: Fetcher, address: str, robots: RobotFileParser) -> list[str]:
+def _page_addresses(
+    fetcher: Fetcher, address: str, robots: RobotFileParser, pattern: str | None = None
+) -> list[str]:
     host = urlsplit(address).netloc.lower()
     pages, children = parse_sitemap(fetcher.get(address))
     for child in children[:MAX_CHILD_SITEMAPS]:
@@ -188,7 +284,10 @@ def _page_addresses(fetcher: Fetcher, address: str, robots: RobotFileParser) -> 
     result: list[str] = []
     for page in pages:
         key = canonical(urljoin(address, page))
-        if urlsplit(key).netloc == host and key not in seen and robots.can_fetch(USER_AGENT, key):
+        parts = urlsplit(key)
+        if pattern and not fnmatchcase(parts.path, pattern):
+            continue
+        if parts.netloc == host and key not in seen and robots.can_fetch(USER_AGENT, key):
             seen.add(key)
             result.append(key)
     return result
@@ -200,10 +299,12 @@ def collect(
     fetcher: Fetcher,
     today: date,
     max_pages: int = DEFAULT_MAX_PAGES,
+    rules: Iterable[Rule] = (),
 ) -> SitemapStep:
     """Read every career sitemap and fetch new posting pages up to the cap."""
     step = SitemapStep()
     budget = max_pages
+    exclusions = exclusion_rules(rules)
     for source in sources:
         if source.type is not SourceType.CAREER_SITEMAP or source.name is None:
             continue
@@ -214,13 +315,15 @@ def collect(
             step.notices.append(NOTICE_BLOCKED)
             continue
         try:
-            addresses = _page_addresses(fetcher, source.address, robots)
+            addresses = _page_addresses(fetcher, source.address, robots, source.path_pattern)
         except (FetchError, ValueError, ElementTree.ParseError):
             step.errors["sitemap-unreadable"] += 1
             step.notices.append(NOTICE_FAILED)
             continue
         new = [a for a in addresses if a not in known_keys]
-        for address in new:
+        kept = [a for a in new if not excluded(a, exclusions)]
+        step.pages_skipped += len(new) - len(kept)
+        for address in kept:
             if budget <= 0:
                 step.pending += 1
                 continue
@@ -268,10 +371,15 @@ def run_step(
         step = SitemapStep()
         step.errors["source-register-unreadable"] += 1
         return step
+    try:
+        rules = storage.active_rules()
+    except Exception:
+        rules = []
     return collect(
         sources,
         storage.known_posting_keys(),
         fetcher or UrlFetcher(delay_seconds=delay),
         today,
         max_pages=max(0, max_pages),
+        rules=rules,
     )
