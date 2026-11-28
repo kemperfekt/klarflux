@@ -60,3 +60,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Commit hygiene: CI job and script that reject tool attribution and non-anonymous e-mail addresses in commits; Claude Code project settings with attribution disabled.
 - Python project skeleton and CI baseline: ruff, mypy, pytest and gitleaks on every pull request; workflow keeping `uv.lock` up to date.
 - ADR-0015: technology choice (Python 3.12, uv, ruff, mypy, pytest, Pydantic, Google API clients).
+
+### Fixed
+
+- Posting keys keep query parameters other than tracking parameters, so postings that a career site identifies only by a parameter no longer collapse into one (#115).
+

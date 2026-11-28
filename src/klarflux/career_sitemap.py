@@ -34,7 +34,7 @@ from datetime import date
 from fnmatch import fnmatchcase
 from html.parser import HTMLParser
 from typing import Protocol
-from urllib.parse import unquote, urljoin, urlsplit, urlunsplit
+from urllib.parse import parse_qsl, unquote, urlencode, urljoin, urlsplit, urlunsplit
 from urllib.robotparser import RobotFileParser
 
 from pydantic import ValidationError
@@ -107,10 +107,22 @@ class UrlFetcher:
         return body
 
 
+TRACKING = re.compile(r"^(utm(_.*)?|gclid|fbclid|mc_cid|mc_eid)$", re.IGNORECASE)
+
+
 def canonical(url: str) -> str:
-    """The posting key: the page address without query and fragment."""
+    """The posting key: the page address without fragment and tracking parameters.
+
+    Other query parameters stay, sorted, because some sites identify a posting
+    only by a parameter (#115).
+    """
     parts = urlsplit(url.strip())
-    return urlunsplit((parts.scheme, parts.netloc.lower(), parts.path, "", ""))
+    query = sorted(
+        (key, value)
+        for key, value in parse_qsl(parts.query, keep_blank_values=True)
+        if not TRACKING.match(key)
+    )
+    return urlunsplit((parts.scheme, parts.netloc.lower(), parts.path, urlencode(query), ""))
 
 
 def parse_sitemap(xml: bytes) -> tuple[list[str], list[str]]:
