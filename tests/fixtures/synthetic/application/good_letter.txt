@@ -1,0 +1,27 @@
+Mara Beispiel
+Hauptstraße 1 · 12345 Musterstadt
++49 30 000000 · mara@example.com
+
+Beispiel Software GmbH
+Musterweg 2
+12345 Musterstadt
+
+Musterstadt, 29 November 2026
+
+Application: Head of Product
+
+Dear Beispiel team,
+
+Ten years ago, a small feature request changed how I work with customers.
+
+A pilot customer was close to cancelling. I sat with their support team for two days and found that one missing export blocked their monthly reporting. We shipped it in a week, and the customer renewed for three years.
+
+From then on, I asked for the problem behind every request. At Muster AG I built discovery into our planning, which cut rework in half.
+
+At Fiktiv GmbH I led four product teams through a platform change without losing a single customer.
+
+Your role brings both together: finding the real problem with customers and building a team that does it every day. I would like to help you do that and look forward to getting to know you.
+
+Kind regards
+[signature]
+Mara Beispiel

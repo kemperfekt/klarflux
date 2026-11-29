@@ -1,0 +1,8 @@
+# Local configuration for the application skill (ADR-0025).
+# Copy to application.local.toml (git-ignored) and fill in your own values.
+# Never commit the local file: it points to your personal documents (ADR-0011).
+
+candidate_name = "Mara Beispiel"
+experience_inventory = "https://docs.example.com/spreadsheets/inventory"
+applications_folder = "https://drive.example.com/folders/applications"
+sent_applications_folder = "https://drive.example.com/folders/sent-applications"
