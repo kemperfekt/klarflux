@@ -29,7 +29,8 @@ from klarflux.logging import log_event
 
 LETTER_PAGES = 1
 CV_PAGES = 2
-BODY_PARAGRAPHS = 5  # opening, three bridges into the CV, closing
+# Opening, bridges into the CV and closing: usually four to five paragraphs; six is fine.
+BODY_PARAGRAPHS = range(4, 7)
 
 SALUTATIONS = re.compile(r"^(dear|hello|hi|liebe|lieber|hallo|sehr geehrte)\b", re.IGNORECASE)
 SIGN_OFFS = (
@@ -205,8 +206,8 @@ def check_draft(
         checks.append(
             Check(
                 "structure",
-                len(body) == BODY_PARAGRAPHS,
-                f"{len(body)} body paragraph(s), expected {BODY_PARAGRAPHS}",
+                len(body) in BODY_PARAGRAPHS,
+                f"{len(body)} body paragraph(s), expected 4 to 6",
             )
         )
 

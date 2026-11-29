@@ -62,7 +62,7 @@ def test_good_letter_passes_every_check() -> None:
 
 def test_bad_letter_is_flagged_for_each_rule_it_breaks() -> None:
     outcome = results((FIXTURES / "bad_letter.txt").read_text(encoding="utf-8"))
-    assert outcome["structure"] is False  # four body paragraphs
+    assert outcome["structure"] is True  # four body paragraphs are fine
     assert outcome["date"] is False  # not today's date
     assert outcome["numbers-traced"] is False  # "40" has no claim
     assert outcome["no-stock-phrases"] is False  # stock phrases and an em dash
@@ -143,3 +143,26 @@ def test_main_writes_record_and_fails_on_findings(tmp_path: Path) -> None:
     )
     assert code == 1  # the CV has one page instead of two
     assert "cv-pages: 1 page(s)" in record.read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize(("extra", "passed"), [(1, True), (2, False)])
+def test_structure_allows_up_to_six_body_paragraphs(extra: int, passed: bool) -> None:
+    more = "\n\nAnother paragraph." * extra
+    letter = good().replace(
+        "I would like to help you", more.strip() + "\n\nI would like to help you"
+    )
+    assert results(letter)["structure"] is passed
+
+
+def test_structure_flags_fewer_than_four_body_paragraphs() -> None:
+    letter = (
+        good()
+        .replace(
+            "At Fiktiv GmbH I led four product teams through a platform change without losing a "
+            "single customer.\n",
+            "",
+        )
+        .replace("From then on, I asked for the problem behind every request.", "")
+    )
+    letter = "\n".join(line for line in letter.splitlines() if "Muster AG" not in line)
+    assert results(letter)["structure"] is False

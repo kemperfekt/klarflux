@@ -39,7 +39,7 @@ Then gather, in this order:
 Fixed for every letter:
 
 - **One page**, including sender, recipient address, **today's date** and the signature field.
-- **Structure:** an opening paragraph; three paragraphs that each build a bridge into the CV; a closing paragraph that ties everything into one story and states the candidate's wish.
+- **Structure:** an opening paragraph; paragraphs that each build a bridge into the CV; a closing paragraph that ties everything into one story and states the candidate's wish. Usually four to five paragraphs in all; six is fine. The count is a guide, not a rule.
 - **A story carries the stations.** The opening sets up the core scene; the bridges show how the attitude from that scene runs through the career, each with evidence the role needs; the closing returns to the scene and names the outcome the role is responsible for. Do not write one paragraph per requirement or a CV in prose.
 - **It must not read as generated.** Concrete details, the candidate's own wording, varied sentence length. No stock phrases, no em dashes, no lists of three adjectives.
 - **Language** as in the posting; the employer's company language if stated.
