@@ -67,6 +67,5 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Fixed
 
 - Role fit no longer asks for a priority (#125): with prompt version 3, two of five batches came back without a valid answer, while version 2 had run without one. Prompt version 4 restores the prompt of version 2, the one-time re-classification is removed, and an invalid answer never replaces a valid role fit result, so postings affected show their earlier classification again. The shortlist is ranked by role fit, the candidate's verdict and recency; hypothesis H10 is withdrawn.
-
 - Posting keys keep query parameters other than tracking parameters, so postings that a career site identifies only by a parameter no longer collapse into one (#115).
 
