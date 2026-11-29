@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- The CV coverage check matches hyphenated terms that PDF text extraction splits, such as "low- code" (#141).
 - The application checklist no longer treats digits inside words, such as in product names, as figures without a claim (#137).
 
 ### Changed
