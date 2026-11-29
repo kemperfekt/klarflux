@@ -67,6 +67,6 @@ Revised by ADR-0020: coarse qualification judges role fit against a role profile
 Captured as coarse backlog items, refined only when an increment that includes them is planned.
 
 - **Fine qualification:** assessment core, decision and feedback in one step, employer profile.
-- **Documents:** CV and cover letter composition from the experience inventory.
+- **Documents:** CV and cover letter composition from the experience inventory; spike #132 in progress.
 - **Coaching:** interview preparation and process guidance.
 - **Compliance:** data protection (GDPR) and AI regulation obligations that apply once others use the system.
