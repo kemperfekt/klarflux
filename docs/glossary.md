@@ -80,6 +80,9 @@ Conditions are described on two sides: what a posting offers, and what the candi
 | **Career station** | Station | A position or engagement in the candidate's history, with context and outcome. |
 | **Experience entry** | Erfahrung | A single, selectable building block of a career station: contribution, result, metric, verification status and limitations. |
 | **Verification status** | Prüfstand | How an entry is substantiated, e.g. *documented in reference*, *confirmed by candidate*. |
+| **Application skill** | Bewerbungs-Skill | The agent skill that drafts cover letter and CV for one posting in a dialogue with the candidate, from the experience inventory (ADR-0025, #135). |
+| **Core scene** | Kernszene | Three to five sentences from the candidate about one concrete moment that fits the role; the story of the cover letter is built around it. |
+| **Run record** | Laufprotokoll | The record the application skill stores in the application folder: inputs, inventory IDs used, checklist result, proposed new facts. |
 
 ## Assessment
 

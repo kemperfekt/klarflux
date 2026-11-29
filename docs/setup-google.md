@@ -137,6 +137,14 @@ Each run fetches at most 50 new posting pages (`KLARFLUX_SITEMAP_MAX_PAGES`), on
 
 An employer whose postings are published through the public job board of its applicant tracking system is added with the type `ats_board` and an address that names provider and board, such as `ashby:example` for the board `jobs.ashbyhq.com/example`; the `name` is used as employer (#7). Each run reads every active board once; the run summary shows job board postings and those skipped early.
 
+## 15. Application skill
+
+The application skill drafts cover letter and CV in a dialogue (ADR-0025, #135). It runs in the candidate's own agent session, not in the daily run.
+
+1. **Folders:** create a folder for applications and a folder for applications you have actually sent; put sent cover letters and CVs there. The skill learns tone from them and copies the most recent one as template, so that photo, signature and layout carry over.
+2. **Configuration:** copy `application.example.toml` to `application.local.toml` (git-ignored) and fill in your name, the address of your experience inventory and of both folders.
+3. **Use:** ask Claude to draft an application for a posting. The skill asks for what is missing, starting with your core scene, and checks its draft with `python -m klarflux.application_check`. It never sends anything.
+
 ## What the script can and cannot do
 
 The script's permissions are limited by its scopes, not only by its code: `gmail.readonly` allows reading mail but not deleting, moving, labelling or marking it as read; `drive.file` allows access only to files the script created itself. Alert messages therefore stay unchanged in the mailbox; only the copies in the alert buffer are deleted after three days.

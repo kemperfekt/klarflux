@@ -62,6 +62,7 @@ The mailbox never leaves Google: the daily run can read only the alert buffer, a
 | Job boards of applicant tracking systems, starting with Ashby (#7) | Done |
 | Ranked application backlog (#123, #125) | Done; ranking of postings to apply to follows |
 | Ranking of postings to apply to (#128) | Done |
+| Application skill: cover letter and CV in a dialogue (#135) | Done |
 
 Retrieval runs every morning at 04:30 UTC; the [setup guide](docs/setup-google.md#11-daily-run) explains how to pause it and how to troubleshoot a failed run.
 
