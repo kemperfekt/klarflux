@@ -141,5 +141,5 @@ Status: **open** (being tested), **confirmed**, **refuted**, **adapted** (change
 | **Signals for** | The postings the candidate decides to apply to are mostly among the first entries of the shortlist. |
 | **Signals against** | Postings the candidate applies to often sit far down the shortlist, or the order changes noticeably when the same posting is classified again. |
 | **Review points** | After the candidate's first ten application decisions taken from the shortlist. |
-| **Status** | Open |
-| **Result** | — |
+| **Status** | Withdrawn |
+| **Result** | Withdrawn on 2026-11-29 before it could be tested: asking role fit for a priority turned whole batches invalid (#125). Ranking moves to a separate step for postings the candidate decided to apply to, with the role fit set by the candidate. |
