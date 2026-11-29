@@ -8,14 +8,22 @@ from dataclasses import dataclass, field
 from klarflux.ai import Completion, ModelError
 
 
-def answer_all(fit: str = "fits", new_for_you: bool = False) -> Callable[[str], str]:
+def answer_all(
+    fit: str = "fits", new_for_you: bool = False, priority: object = 50
+) -> Callable[[str], str]:
     """Reply with the same verdict for every numbered posting in the prompt."""
 
     def reply(prompt: str) -> str:
         listed = prompt.split("Postings:\n", 1)[1]
         count = len(re.findall(r"^\d+\. ", listed, re.MULTILINE))
         items = [
-            {"id": i, "fit": fit, "new_for_you": new_for_you, "reason": "Synthetic reason."}
+            {
+                "id": i,
+                "fit": fit,
+                "priority": priority,
+                "new_for_you": new_for_you,
+                "reason": "Synthetic reason.",
+            }
             for i in range(1, count + 1)
         ]
         return json.dumps(items)

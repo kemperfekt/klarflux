@@ -1,0 +1,116 @@
+"""The ranked application backlog (#123).
+
+Every run rewrites the tab ``shortlist`` with the open postings, strictly
+ranked, so that the candidate spends limited capacity for applications on the
+best-fitting postings first. The ranking is a proposal; the decision stays with
+the candidate (P1).
+
+Open means: the latest role fit is *fits* or *unsure*, or the latest verdict is
+*keep*; a latest verdict *dismiss* always leaves the posting out. The order is
+fit (*fits*, *unsure*, *does not fit*), then priority (empty last), then the
+newest found first. Deterministic code, no model call (P4); counts only in
+logs (P8).
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterable, Sequence
+from dataclasses import dataclass, field
+
+from klarflux.models import (
+    Posting,
+    PostingVerdict,
+    RoleFit,
+    RoleFitResult,
+    ShortlistItem,
+    Verdict,
+    latest_verdicts,
+)
+from klarflux.storage import Storage
+
+FIT_ORDER = {RoleFit.FITS: 0, RoleFit.UNSURE: 1, RoleFit.DOES_NOT_FIT: 2}
+NOTICE_FAILED = "The shortlist could not be written; the next run tries again."
+
+
+def latest_role_fits(results: Iterable[RoleFitResult]) -> dict[str, RoleFitResult]:
+    """The latest role fit per posting; results are appended, so later rows win."""
+    latest: dict[str, RoleFitResult] = {}
+    for result in results:
+        current = latest.get(result.posting_key)
+        if current is None or result.classified_on >= current.classified_on:
+            latest[result.posting_key] = result
+    return latest
+
+
+def decided(verdicts: Sequence[PostingVerdict]) -> dict[str, Verdict]:
+    """The verdict that counts per posting (``latest_verdicts``), as a value."""
+    return {key: v.verdict for key, v in latest_verdicts(verdicts).items()}
+
+
+def is_open(fit: RoleFitResult | None, verdict: Verdict | None) -> bool:
+    if verdict is Verdict.DISMISS:
+        return False
+    if verdict is Verdict.KEEP:
+        return True
+    return fit is not None and fit.fit is not RoleFit.DOES_NOT_FIT
+
+
+def build(
+    postings: Sequence[Posting],
+    role_fits: Iterable[RoleFitResult],
+    verdicts: Sequence[PostingVerdict],
+) -> list[ShortlistItem]:
+    """Open postings with a role fit, strictly ranked from 1."""
+    fits = latest_role_fits(role_fits)
+    given = decided(verdicts)
+    entries = [
+        (posting, fits[posting.posting_key])
+        for posting in postings
+        if posting.posting_key in fits
+        and is_open(fits[posting.posting_key], given.get(posting.posting_key))
+    ]
+    entries.sort(
+        key=lambda entry: (
+            FIT_ORDER[entry[1].fit],
+            -(entry[1].priority or 0),
+            -entry[0].found_on.toordinal(),
+            entry[0].posting_key,
+        )
+    )
+    return [
+        ShortlistItem(
+            rank=rank,
+            fit=fit.fit,
+            priority=fit.priority,
+            title=posting.title,
+            employer=posting.employer,
+            location=posting.location,
+            verdict=given.get(posting.posting_key),
+            reason=fit.reason,
+            url=posting.url,
+            found_on=posting.found_on,
+            posting_key=posting.posting_key,
+        )
+        for rank, (posting, fit) in enumerate(entries, 1)
+    ]
+
+
+@dataclass
+class ShortlistStep:
+    """Outcome of the shortlist step: the number of entries written."""
+
+    entries: int = 0
+    notices: list[str] = field(default_factory=list)
+
+
+def run_step(storage: Storage) -> ShortlistStep:
+    """Rewrite the shortlist; never fails the run."""
+    step = ShortlistStep()
+    try:
+        items = build(storage.all_postings(), storage.all_role_fits(), storage.verdicts())
+        storage.replace_shortlist(items)
+    except Exception:
+        step.notices.append(NOTICE_FAILED)
+        return step
+    step.entries = len(items)
+    return step

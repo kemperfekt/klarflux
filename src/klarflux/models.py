@@ -33,6 +33,7 @@ Text = Annotated[
 ]
 Url = Annotated[str, StringConstraints(strip_whitespace=True, pattern=r"^https?://\S+$")]
 Count = Annotated[int, Field(ge=0)]
+Priority = Annotated[int, Field(ge=1, le=100)]
 
 
 class Record(BaseModel):
@@ -205,6 +206,7 @@ class RoleFitResult(Record):
     new_for_you: bool = False
     model: Identifier
     profile_version: Text
+    priority: Priority | None = None
 
 
 class Verdict(StrEnum):
@@ -308,6 +310,7 @@ class Run(Record):
     postings_with_text: Count = 0
     board_postings: Count = 0
     board_postings_skipped: Count = 0
+    shortlist_entries: Count = 0
 
     @model_validator(mode="after")
     def _check(self) -> Self:
@@ -320,3 +323,23 @@ class Run(Record):
         if sum(self.filtered_by_rule.values()) < self.postings_filtered:
             raise ValueError("every filtered posting must be attributed to a rule")
         return self
+
+
+class ShortlistItem(Record):
+    """One open posting in the candidate's ranked application backlog (#123).
+
+    Rewritten in every run; the rank is a proposal, the decision stays with
+    the candidate (P1).
+    """
+
+    rank: Annotated[int, Field(ge=1)]
+    fit: RoleFit
+    priority: Priority | None = None
+    title: Text
+    employer: Text
+    location: Text | None = None
+    verdict: Verdict | None = None
+    reason: Text
+    url: Url
+    found_on: date
+    posting_key: Text

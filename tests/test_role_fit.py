@@ -5,7 +5,15 @@ import pytest
 
 from klarflux.ai import ModelError, Prices
 from klarflux.google_drive import Document
-from klarflux.models import Posting, RoleFit, Source, SourceType
+from klarflux.models import (
+    Posting,
+    PostingVerdict,
+    RoleFit,
+    RoleFitResult,
+    Source,
+    SourceType,
+    Verdict,
+)
 from klarflux.role_fit import (
     INVALID_REASON,
     NOTICE_CAP,
@@ -13,6 +21,7 @@ from klarflux.role_fit import (
     NOTICE_NO_PROFILE,
     NOTICE_PROFILE_EMPTY,
     NOTICE_PROFILE_UNREADABLE,
+    SYSTEM,
     Classification,
     build_prompt,
     classify,
@@ -248,3 +257,82 @@ def test_step_without_reader_classifies_from_titles() -> None:
     step = run_step(store, TODAY, ENV, lambda _: document(), lambda: FakeModel())
     assert step.classified == 2
     assert step.with_text == 0
+
+
+@pytest.mark.parametrize(
+    ("priority", "stored"),
+    [
+        (85, 85),
+        (1, 1),
+        (100, 100),
+        (0, None),
+        (101, None),
+        (True, None),
+        ("80", None),
+        (None, None),
+    ],
+)
+def test_priority_is_kept_only_when_valid(priority: object, stored: int | None) -> None:
+    outcome = classify(
+        postings(1),
+        PROFILE,
+        "v1",
+        FakeModel(reply=answer_all(priority=priority)),
+        TODAY,
+        PRICES,
+        max_postings=10,
+        max_cost_eur=Decimal(1),
+    )
+    assert outcome.results[0].fit is RoleFit.FITS
+    assert outcome.results[0].priority == stored
+    assert outcome.invalid == 0
+
+
+def test_prompt_asks_for_a_priority_in_bands() -> None:
+    assert '"priority"' in SYSTEM
+    assert "80 to 100" in SYSTEM
+    assert "work model" in SYSTEM
+
+
+def earlier(number: int, fit: str = "fits", priority: int | None = None) -> RoleFitResult:
+    return RoleFitResult(
+        posting_key=f"https://jobs.example.com/{number}",
+        classified_on=date(2026, 11, 26),
+        fit=RoleFit(fit),
+        reason="Synthetic reason.",
+        model="fake-model",
+        profile_version="v0",
+        priority=priority,
+    )
+
+
+def test_open_postings_without_priority_are_ranked_once() -> None:
+    items = postings(6)
+    store = InMemoryStorage(
+        postings=items,
+        role_fits=[
+            earlier(0),
+            earlier(1, "unsure"),
+            earlier(2, "does_not_fit"),
+            earlier(3),
+            earlier(4, priority=70),
+        ],
+        stored_verdicts=[
+            PostingVerdict(
+                posting_key="https://jobs.example.com/3",
+                given_on=date(2026, 11, 26),
+                verdict=Verdict.DISMISS,
+                taken_over_on=date(2026, 11, 26),
+            )
+        ],
+    )
+    step = run_step(store, TODAY, ENV, lambda _: document(), lambda: FakeModel())
+    again = [r.posting_key for r in store.role_fits[5:]]
+    assert again == [
+        "https://jobs.example.com/5",
+        "https://jobs.example.com/1",
+        "https://jobs.example.com/0",
+    ]
+    assert step.classified == 3
+    later = run_step(store, date(2026, 11, 28), ENV, lambda _: document(), lambda: FakeModel())
+    assert later.classified == 0

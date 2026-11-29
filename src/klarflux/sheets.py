@@ -26,10 +26,16 @@ from klarflux.models import (
     Rule,
     RuleStatus,
     Run,
+    ShortlistItem,
     Source,
     SourceStatus,
 )
-from klarflux.storage import StorageError, check_new_sources, check_new_verdicts
+from klarflux.storage import (
+    StorageError,
+    check_new_role_fits,
+    check_new_sources,
+    check_new_verdicts,
+)
 
 SPREADSHEETS = "https://www.googleapis.com/auth/spreadsheets"
 LIST_SEPARATOR = "; "
@@ -42,8 +48,17 @@ TABS: dict[str, type[BaseModel]] = {
     "runs": Run,
     "role_fit": RoleFitResult,
     "verdicts": PostingVerdict,
+    "shortlist": ShortlistItem,
 }
-SYSTEM_TABS = ("sources", "postings", "review_queue", "runs", "role_fit", "verdicts")
+SYSTEM_TABS = (
+    "sources",
+    "postings",
+    "review_queue",
+    "runs",
+    "role_fit",
+    "verdicts",
+    "shortlist",
+)
 PROTECTION_NOTE = "Written by Klarflux. Edit only if you know why (sheet contract)."
 
 
@@ -72,6 +87,10 @@ class SheetsApi(Protocol):
 
     def write_header(self, tab: str, header: list[str]) -> None:
         """Replace row 1 of a tab as plain text."""
+        ...
+
+    def clear_rows(self, tab: str) -> None:
+        """Remove every row below the header."""
         ...
 
     def protected_tabs(self) -> set[int]: ...
@@ -216,12 +235,18 @@ class SheetsStorage:
     def role_fit_keys(self) -> set[str]:
         return {r.posting_key for r in self._records("role_fit", RoleFitResult)}
 
+    def all_role_fits(self) -> list[RoleFitResult]:
+        return self._records("role_fit", RoleFitResult)
+
     def append_role_fits(self, results: Sequence[RoleFitResult]) -> None:
-        keys = [r.posting_key for r in results]
-        if len(set(keys)) != len(keys) or self.role_fit_keys().intersection(keys):
-            raise StorageError("posting already classified")
+        check_new_role_fits(self.all_role_fits(), results)
         if results:
             self.api.append("role_fit", [to_row(r) for r in results])
+
+    def replace_shortlist(self, items: Sequence[ShortlistItem]) -> None:
+        self.api.clear_rows("shortlist")
+        if items:
+            self.api.append("shortlist", [to_row(item) for item in items])
 
     def verdicts(self) -> list[PostingVerdict]:
         return self._records("verdicts", PostingVerdict)
@@ -313,6 +338,9 @@ class GoogleSheetsApi:
             valueInputOption="RAW",
             body={"values": [header]},
         ).execute()
+
+    def clear_rows(self, tab: str) -> None:
+        self._sheets.values().clear(spreadsheetId=self._id, range=f"'{tab}'!A2:ZZ").execute()
 
     def protected_tabs(self) -> set[int]:
         return {

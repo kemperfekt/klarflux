@@ -17,7 +17,8 @@ the verdict inbox are taken over (#94); these steps never fail the run and
 report what is missing. Before retrieval, approved sources are taken over
 from the source inbox, active career sitemaps (#104) and job boards of
 applicant tracking systems (#7) are read; their postings go through the same
-qualification as alert postings.
+qualification as alert postings. At the end of every run, the shortlist of
+open postings is rewritten, strictly ranked (#123).
 """
 
 from __future__ import annotations
@@ -47,6 +48,7 @@ from klarflux.models import (
 )
 from klarflux.role_fit import Step
 from klarflux.rules import qualify
+from klarflux.shortlist import ShortlistStep
 from klarflux.source_inbox import SourceStep
 from klarflux.storage import Storage
 from klarflux.summary import write as write_summary
@@ -160,6 +162,7 @@ def build_run(
     sources: SourceStep | None = None,
     sitemaps: SitemapStep | None = None,
     boards: BoardStep | None = None,
+    shortlist: ShortlistStep | None = None,
 ) -> Run:
     """The run log row: technical figures only (P8)."""
     if failure is not None or result is None:
@@ -206,6 +209,7 @@ def build_run(
         pages_skipped=sitemaps.pages_skipped if sitemaps else 0,
         board_postings=len(boards.postings) if boards else 0,
         board_postings_skipped=boards.skipped if boards else 0,
+        shortlist_entries=shortlist.entries if shortlist else 0,
     )
 
 
@@ -236,6 +240,7 @@ class Outcome:
     sources: SourceStep
     sitemaps: SitemapStep
     boards: BoardStep = field(default_factory=BoardStep)
+    shortlist: ShortlistStep = field(default_factory=ShortlistStep)
 
     @property
     def notices(self) -> list[str]:
@@ -245,6 +250,7 @@ class Outcome:
             *self.boards.notices,
             *self.step.notices,
             *self.verdicts.notices,
+            *self.shortlist.notices,
         ]
 
 
@@ -273,6 +279,7 @@ def run_and_log(
         raise
     step = role_fit(storage, today) if role_fit else Step()
     taken = verdicts(storage, today) if verdicts else VerdictStep()
+    ranked = shortlist_step(storage)
     run = build_run(
         result,
         started_at,
@@ -282,9 +289,16 @@ def run_and_log(
         sources=taken_sources,
         sitemaps=collected,
         boards=listed,
+        shortlist=ranked,
     )
     storage.append_run(run)
-    return Outcome(result, run, step, taken, taken_sources, collected, listed)
+    return Outcome(result, run, step, taken, taken_sources, collected, listed, ranked)
+
+
+def shortlist_step(storage: Storage) -> ShortlistStep:
+    from klarflux.shortlist import run_step
+
+    return run_step(storage)
 
 
 def role_fit_step(storage: Storage, today: date) -> Step:
@@ -419,6 +433,11 @@ def main(
         taken_over=taken.taken_over,
         invalid=taken.invalid,
         notices=len(taken.notices),
+    )
+    log_event(
+        "postings.shortlist",
+        entries=outcome.shortlist.entries,
+        notices=len(outcome.shortlist.notices),
     )
     write_summary(
         outcome.run,

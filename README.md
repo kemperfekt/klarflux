@@ -60,6 +60,7 @@ The mailbox never leaves Google: the daily run can read only the alert buffer, a
 | Career sitemaps for any employer (#113) | Done |
 | Role fit on the posting text (#105) | Done |
 | Job boards of applicant tracking systems, starting with Ashby (#7) | In progress |
+| Ranked application backlog (#123) | In progress |
 
 Retrieval runs every morning at 04:30 UTC; the [setup guide](docs/setup-google.md#11-daily-run) explains how to pause it and how to troubleshoot a failed run.
 

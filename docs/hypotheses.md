@@ -130,3 +130,16 @@ Status: **open** (being tested), **confirmed**, **refuted**, **adapted** (change
 | **Review points** | After four weeks of daily runs with full-text role fit; before adding text for e-mail alert postings (#84). |
 | **Status** | Open |
 | **Result** | — |
+
+### H10 — The small model's priority orders well enough to choose applications
+
+| | |
+| --- | --- |
+| **Statement** | A priority from 1 to 100, given by the small role fit model in fixed bands, orders open postings well enough that the candidate finds the postings worth applying to near the top of the shortlist; a posting one or two places too low does no harm. |
+| **Origin** | The candidate's limited capacity for applications (#123); weighted criteria per posting are planned later as part of fine qualification. |
+| **Used in** | #123 (ranked application backlog) |
+| **Signals for** | The postings the candidate decides to apply to are mostly among the first entries of the shortlist. |
+| **Signals against** | Postings the candidate applies to often sit far down the shortlist, or the order changes noticeably when the same posting is classified again. |
+| **Review points** | After the candidate's first ten application decisions taken from the shortlist. |
+| **Status** | Open |
+| **Result** | — |
