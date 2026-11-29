@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+
+- The application checklist no longer treats digits inside words, such as in product names, as figures without a claim (#137).
+
 ### Changed
 
 - The source register is written by Klarflux from the source inbox; it gains the columns `name`, `origin` and `full_text`, appended so the tab migrates additively (#104).
