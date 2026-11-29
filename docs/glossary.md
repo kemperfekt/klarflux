@@ -82,6 +82,7 @@ Conditions are described on two sides: what a posting offers, and what the candi
 | **Verification status** | Prüfstand | How an entry is substantiated, e.g. *documented in reference*, *confirmed by candidate*. |
 | **Application skill** | Bewerbungs-Skill | The agent skill that drafts cover letter and CV for one posting in a dialogue with the candidate, from the experience inventory (ADR-0025, #135). |
 | **Core scene** | Kernszene | Three to five sentences from the candidate about one concrete moment that fits the role; the story of the cover letter is built around it. |
+| **Must-have coverage** | Abdeckung der Muss-Anforderungen | Every must-have of the posting appears in the CV in the posting's terms and is backed by inventory evidence; checked on the text extracted from the CV PDF (#139). |
 | **Run record** | Laufprotokoll | The record the application skill stores in the application folder: inputs, inventory IDs used, checklist result, proposed new facts. |
 
 ## Assessment

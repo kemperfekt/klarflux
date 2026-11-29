@@ -22,8 +22,10 @@ import tomllib
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
+from pypdf import PdfReader
 
 from klarflux.logging import log_event
 
@@ -31,6 +33,9 @@ LETTER_PAGES = 1
 CV_PAGES = 2
 # Opening, bridges into the CV and closing: usually four to five paragraphs; six is fine.
 BODY_PARAGRAPHS = range(4, 7)
+# A full CV page carries far more words; fewer means the text cannot be read by machines.
+MIN_CV_WORDS_PER_PAGE = 150
+NAME_WITHIN_CHARS = 300
 
 SALUTATIONS = re.compile(r"^(dear|hello|hi|liebe|lieber|hallo|sehr geehrte)\b", re.IGNORECASE)
 SIGN_OFFS = (
@@ -126,6 +131,17 @@ class Claim(BaseModel):
     ids: tuple[str, ...] = ()
 
 
+class Requirement(BaseModel):
+    """A requirement of the posting with the terms that express it and its evidence."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    name: str = Field(min_length=1)
+    kind: Literal["must", "nice"]
+    terms: tuple[str, ...] = Field(min_length=1, description="Wording of the posting")
+    ids: tuple[str, ...] = Field(default=(), description="Inventory IDs that back it")
+
+
 class DraftBundle(BaseModel):
     """What the skill hands to the checklist for one draft."""
 
@@ -135,6 +151,9 @@ class DraftBundle(BaseModel):
     letter: str = Field(min_length=1, description="Cover letter as plain text")
     claims: tuple[Claim, ...]
     inventory_ids: tuple[str, ...] = Field(description="All IDs present in the inventory")
+    requirements: tuple[Requirement, ...] = Field(
+        default=(), description="Must-haves and nice-to-haves of the posting"
+    )
     inputs: tuple[str, ...] = Field(default=(), description="Documents read, for the record")
     new_facts: tuple[str, ...] = Field(
         default=(), description="Facts proposed for the inventory, pending confirmation"
@@ -190,6 +209,58 @@ def date_forms(day: date) -> tuple[str, ...]:
         f"{day.day}.{day.month}.{day.year}",
         day.isoformat(),
     )
+
+
+def extract_pdf_text(path: Path) -> str:
+    """Text of a PDF as a machine reads it, pages in order."""
+    return "\n".join(page.extract_text() or "" for page in PdfReader(path).pages)
+
+
+def normalised(text: str) -> str:
+    """Lower case, words joined across line breaks and hyphenation."""
+    return re.sub(r"\s+", " ", re.sub(r"-\s*\n\s*", "", text)).lower()
+
+
+def check_cv(bundle: DraftBundle, *, cv_text: str, cv_pages: int, sender: str) -> list[Check]:
+    """Machine readability and evidence for the posting's requirements (#139)."""
+    words = len(cv_text.split())
+    readable = (
+        words >= MIN_CV_WORDS_PER_PAGE * max(cv_pages, 1)
+        and sender.lower() in (normalised(cv_text)[:NAME_WITHIN_CHARS])
+    )
+    checks = [Check("cv-readable", readable, f"{words} words extracted")]
+
+    text = normalised(cv_text)
+    known = set(bundle.inventory_ids)
+    musts = [r for r in bundle.requirements if r.kind == "must"]
+    gaps = [
+        r.name
+        for r in musts
+        if not any(normalised(t) in text for t in r.terms) or not (set(r.ids) & known)
+    ]
+    nice_gaps = [
+        r.name
+        for r in bundle.requirements
+        if r.kind == "nice" and not any(normalised(t) in text for t in r.terms)
+    ]
+    if not musts:
+        checks.append(Check("must-haves-covered", False, "no must-haves in the bundle"))
+    else:
+        checks.append(
+            Check(
+                "must-haves-covered",
+                not gaps,
+                f"not covered: {', '.join(gaps)}" if gaps else f"{len(musts)} covered",
+            )
+        )
+    checks.append(
+        Check(
+            "nice-to-haves",
+            True,
+            f"not mentioned: {', '.join(nice_gaps)}" if nice_gaps else "all mentioned",
+        )
+    )
+    return checks
 
 
 def check_draft(
@@ -304,12 +375,18 @@ def main(argv: list[str] | None = None) -> int:
     config = load_config(args.config)
     bundle = DraftBundle.model_validate_json(args.bundle.read_text(encoding="utf-8"))
     today = date.today()
+    cv_pages = count_pdf_pages(args.cv_pdf.read_bytes())
     checks = check_draft(
         bundle,
         letter_pages=count_pdf_pages(args.letter_pdf.read_bytes()),
-        cv_pages=count_pdf_pages(args.cv_pdf.read_bytes()),
+        cv_pages=cv_pages,
         sender=config.candidate_name,
         today=today,
+    ) + check_cv(
+        bundle,
+        cv_text=extract_pdf_text(args.cv_pdf),
+        cv_pages=cv_pages,
+        sender=config.candidate_name,
     )
     args.record.write_text(run_record(bundle, checks, today), encoding="utf-8")
     failed = [c for c in checks if not c.passed]
