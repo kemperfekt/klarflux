@@ -23,6 +23,7 @@ from klarflux.models import (
     ShortlistItem,
     Source,
     SourceStatus,
+    WorkModelAssessment,
 )
 
 
@@ -85,6 +86,14 @@ class Storage(Protocol):
         """Replace the whole shortlist with the given entries (#123)."""
         ...
 
+    def all_work_models(self) -> list[WorkModelAssessment]:
+        """Every valid work model assessment (#128)."""
+        ...
+
+    def append_work_models(self, assessments: Sequence[WorkModelAssessment]) -> None:
+        """Append work model assessments; a posting is assessed at most once."""
+        ...
+
     def verdicts(self) -> list[PostingVerdict]:
         """Every valid verdict stored, in the order taken over."""
         ...
@@ -110,6 +119,7 @@ class InMemoryStorage:
     role_fits: list[RoleFitResult] = field(default_factory=list)
     stored_verdicts: list[PostingVerdict] = field(default_factory=list)
     shortlist: list[ShortlistItem] = field(default_factory=list)
+    work_models: list[WorkModelAssessment] = field(default_factory=list)
 
     def active_sources(self) -> list[Source]:
         return [s for s in self.sources if s.status is SourceStatus.ACTIVE]
@@ -170,6 +180,13 @@ class InMemoryStorage:
     def replace_shortlist(self, items: Sequence[ShortlistItem]) -> None:
         self.shortlist = list(items)
 
+    def all_work_models(self) -> list[WorkModelAssessment]:
+        return list(self.work_models)
+
+    def append_work_models(self, assessments: Sequence[WorkModelAssessment]) -> None:
+        check_new_work_models(self.work_models, assessments)
+        self.work_models.extend(assessments)
+
     def verdicts(self) -> list[PostingVerdict]:
         return list(self.stored_verdicts)
 
@@ -190,6 +207,15 @@ def check_new_role_fits(stored: Sequence[RoleFitResult], new: Sequence[RoleFitRe
         (r.posting_key, r.classified_on) for r in stored
     }.intersection(days):
         raise StorageError("posting already classified on that day")
+
+
+def check_new_work_models(
+    stored: Sequence[WorkModelAssessment], new: Sequence[WorkModelAssessment]
+) -> None:
+    """A posting is assessed at most once."""
+    keys = [a.posting_key for a in new]
+    if len(set(keys)) != len(keys) or {a.posting_key for a in stored}.intersection(keys):
+        raise StorageError("posting already assessed")
 
 
 def check_new_verdicts(stored: Sequence[PostingVerdict], new: Sequence[PostingVerdict]) -> None:

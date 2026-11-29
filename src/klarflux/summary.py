@@ -56,6 +56,7 @@ def render(
         ("Pages skipped early", str(run.pages_skipped)),
         ("Job board postings", str(run.board_postings)),
         ("Job board postings skipped early", str(run.board_postings_skipped)),
+        ("Work models assessed", str(run.work_models_assessed)),
         ("Shortlist entries", str(run.shortlist_entries)),
     ]
     if run.verdict_lines_invalid:

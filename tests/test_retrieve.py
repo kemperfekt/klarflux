@@ -260,6 +260,7 @@ def test_role_fit_step_is_recorded_in_run_and_summary(step_summary: Path) -> Non
     assert "| Role fit with posting text | 0 |" in text
     assert "| Role fit from title only | 4 |" in text
     assert "| Shortlist entries | 4 |" in text
+    assert "| Work models assessed | 0 |" in text
     assert store.runs[-1].shortlist_entries == 4
     assert [e.rank for e in store.shortlist] == [1, 2, 3, 4]
     assert "Synthetic reason" not in text

@@ -17,8 +17,9 @@ the verdict inbox are taken over (#94); these steps never fail the run and
 report what is missing. Before retrieval, approved sources are taken over
 from the source inbox, active career sitemaps (#104) and job boards of
 applicant tracking systems (#7) are read; their postings go through the same
-qualification as alert postings. At the end of every run, the shortlist of
-open postings is rewritten, strictly ranked (#123).
+qualification as alert postings. The work model of postings the candidate
+decided to apply to is assessed in its own step (#128); at the end of every
+run, the shortlist of open postings is rewritten, strictly ranked (#123).
 """
 
 from __future__ import annotations
@@ -53,6 +54,7 @@ from klarflux.source_inbox import SourceStep
 from klarflux.storage import Storage
 from klarflux.summary import write as write_summary
 from klarflux.verdicts import VerdictStep
+from klarflux.work_model import WorkModelStep
 
 
 @dataclass
@@ -163,6 +165,7 @@ def build_run(
     sitemaps: SitemapStep | None = None,
     boards: BoardStep | None = None,
     shortlist: ShortlistStep | None = None,
+    work: WorkModelStep | None = None,
 ) -> Run:
     """The run log row: technical figures only (P8)."""
     if failure is not None or result is None:
@@ -180,6 +183,8 @@ def build_run(
         kinds.update(sitemaps.errors)
     if boards is not None:
         kinds.update(boards.errors)
+    if work is not None:
+        kinds.update(work.errors)
     sitemap_ids = {p.source_id for p in sitemaps.postings} if sitemaps else set()
     sitemap_ids |= {p.source_id for p in boards.postings} if boards else set()
     errors = sum(kinds.values())
@@ -199,7 +204,9 @@ def build_run(
         filtered_by_rule=dict(sorted(result.filtered_by_rule.items())),
         errors=errors,
         error_types=tuple(identifier(kind) for kind in sorted(kinds)),
-        cost_eur=(step.cost_eur if step else Decimal(0)).quantize(Decimal("0.0001")),
+        cost_eur=(
+            (step.cost_eur if step else Decimal(0)) + (work.cost_eur if work else Decimal(0))
+        ).quantize(Decimal("0.0001")),
         postings_classified=step.classified if step else 0,
         postings_with_text=step.with_text if step else 0,
         verdicts_taken_over=verdicts.taken_over if verdicts else 0,
@@ -210,6 +217,7 @@ def build_run(
         board_postings=len(boards.postings) if boards else 0,
         board_postings_skipped=boards.skipped if boards else 0,
         shortlist_entries=shortlist.entries if shortlist else 0,
+        work_models_assessed=work.assessed if work else 0,
     )
 
 
@@ -241,6 +249,7 @@ class Outcome:
     sitemaps: SitemapStep
     boards: BoardStep = field(default_factory=BoardStep)
     shortlist: ShortlistStep = field(default_factory=ShortlistStep)
+    work: WorkModelStep = field(default_factory=WorkModelStep)
 
     @property
     def notices(self) -> list[str]:
@@ -250,6 +259,7 @@ class Outcome:
             *self.boards.notices,
             *self.step.notices,
             *self.verdicts.notices,
+            *self.work.notices,
             *self.shortlist.notices,
         ]
 
@@ -263,6 +273,7 @@ def run_and_log(
     sources: Callable[[Storage, date], SourceStep] | None = None,
     sitemaps: Callable[[Storage, date], SitemapStep] | None = None,
     boards: Callable[[Storage, date], BoardStep] | None = None,
+    work_models: Callable[[Storage, date], WorkModelStep] | None = None,
 ) -> Outcome:
     """Run all steps of a run; append one row to the run log, also on failure."""
     started_at = clock()
@@ -279,6 +290,7 @@ def run_and_log(
         raise
     step = role_fit(storage, today) if role_fit else Step()
     taken = verdicts(storage, today) if verdicts else VerdictStep()
+    work = work_models(storage, today) if work_models else WorkModelStep()
     ranked = shortlist_step(storage)
     run = build_run(
         result,
@@ -290,9 +302,24 @@ def run_and_log(
         sitemaps=collected,
         boards=listed,
         shortlist=ranked,
+        work=work,
     )
     storage.append_run(run)
-    return Outcome(result, run, step, taken, taken_sources, collected, listed, ranked)
+    return Outcome(result, run, step, taken, taken_sources, collected, listed, ranked, work)
+
+
+def work_model_step(storage: Storage, today: date) -> WorkModelStep:
+    from klarflux.ai import model_from_env
+    from klarflux.career_sitemap import DEFAULT_DELAY_SECONDS, UrlFetcher
+    from klarflux.google_drive import read_document
+    from klarflux.work_model import run_step
+
+    try:
+        delay = float(os.environ.get("KLARFLUX_SITEMAP_DELAY_SECONDS", DEFAULT_DELAY_SECONDS))
+    except ValueError:
+        delay = DEFAULT_DELAY_SECONDS
+    reader = text_reader(UrlFetcher(delay_seconds=delay))
+    return run_step(storage, today, os.environ, read_document, model_from_env, reader)
 
 
 def shortlist_step(storage: Storage) -> ShortlistStep:
@@ -374,6 +401,7 @@ def main(
     sources: Callable[[Storage, date], SourceStep] | None = source_step,
     sitemaps: Callable[[Storage, date], SitemapStep] | None = sitemap_step,
     boards: Callable[[Storage, date], BoardStep] | None = board_step,
+    work_models: Callable[[Storage, date], WorkModelStep] | None = work_model_step,
 ) -> int:
     started_at = now()
     folder_id = os.environ.get("KLARFLUX_BUFFER_FOLDER_ID", "")
@@ -392,6 +420,7 @@ def main(
             sources=sources,
             sitemaps=sitemaps,
             boards=boards,
+            work_models=work_models,
         )
     except Exception as failure:
         write_summary(build_run(None, started_at, now(), failure))
@@ -433,6 +462,11 @@ def main(
         taken_over=taken.taken_over,
         invalid=taken.invalid,
         notices=len(taken.notices),
+    )
+    log_event(
+        "postings.work_model",
+        assessed=outcome.work.assessed,
+        notices=len(outcome.work.notices),
     )
     log_event(
         "postings.shortlist",
