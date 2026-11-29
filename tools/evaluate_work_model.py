@@ -1,7 +1,8 @@
 """Evaluate the work model prompt against its synthetic evaluation set (#128).
 
 Runs the real model on synthetic postings with an expected work model level
-and reports counts only (P8). Fails when fewer than 80 % of the answers agree
+and reports counts only (P8), including how often each expected level was
+answered as another one. Fails when fewer than 80 % of the answers agree
 or when a posting gets no valid answer.
 
 Usage: ``python tools/evaluate_work_model.py`` with ``KLARFLUX_ANTHROPIC_API_KEY`` set.
@@ -11,6 +12,7 @@ from __future__ import annotations
 
 import json
 import sys
+from collections import Counter
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
@@ -52,6 +54,11 @@ def main() -> int:
     agree = sum(
         1 for r in outcome.results if r.level is WorkModelLevel(items[r.posting_key]["expected"])
     )
+    confused = Counter(
+        f"{items[r.posting_key]['expected']}_as_{r.level.value}"
+        for r in outcome.results
+        if r.level is not WorkModelLevel(items[r.posting_key]["expected"])
+    )
     log_event(
         "work_model.evaluate",
         prompt_version=PROMPT_VERSION,
@@ -59,6 +66,7 @@ def main() -> int:
         assessed=len(outcome.results),
         agree=agree,
         invalid=outcome.invalid,
+        **dict(sorted(confused.items())),
         **{kind.replace("-", "_"): count for kind, count in sorted(outcome.failures.items())},
     )
     passed = len(outcome.results) == len(postings)
