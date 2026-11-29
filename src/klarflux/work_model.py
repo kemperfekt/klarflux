@@ -54,13 +54,12 @@ is possible. Compare it with what the role profile says about work location
 and work model. Do not judge the role itself.
 
 Answer for every posting with one of:
-- "very_good": the work model matches what the profile prefers.
-- "good": the work model is acceptable under the profile with no or minor
-  drawbacks.
-- "ok": the work model is acceptable but clearly less attractive, for example a
-  long way to the office or more presence than preferred.
+- "very_good": the work model the profile names as the one it likes best.
+- "good": a work model the profile names as good.
+- "ok": a work model the profile allows but names as less attractive.
 - "unknown": the posting does not say enough to judge the work model.
-Answer "unknown" rather than guess.
+Use only what the profile says; do not apply your own preferences. Answer
+"unknown" rather than guess.
 
 Give a reason of at most one short sentence, in English, naming the work model
 and, for "unknown", what is missing. Do not repeat the title and do not quote
