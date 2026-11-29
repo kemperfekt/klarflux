@@ -2,7 +2,7 @@
 
 - **Issue:** #132
 - **Date:** 2026-11-29
-- **Status:** In progress — findings from steps 4 to 9 follow after the application; then the recommendation for the first story.
+- **Status:** Findings complete; recommendation below (ADR-0025 proposed). The application itself is finished outside the repository.
 
 ## Question
 
@@ -38,8 +38,19 @@ Steps marked **(decision)** are decided by the candidate (P1).
 6. **The opening perspective is the candidate's.** For postings rated *very good*, the candidate supplies the perspective for the opening paragraph from his own reading of the posting; it is not in any text source. For postings rated *good*, a fully drafted application could propose one from the inventory — a later option.
 7. **Document structure is stable, text is not.** The cover letter keeps the same structure across applications (opening perspective, two to three bridges to career stations at outcome level, closing with motivation and intended outcome); its text is written anew each time. The CV is always a selection of the inventory for one posting.
 
+8. **Mapping is material, not an outline.** Drafts organised along the mapping (one paragraph per requirement or per career station) read like a CV in prose. The first letter the candidate considered ready to send was organised around a narrative instead: one concrete scene with stakes, the action taken and a real result; a turning point; then one sentence naming the attitude the scene taught, with the other career stations as evidence of that attitude; and a closing that returns to the scene and names the outcome of the role.
+9. **The candidate's core scene is a small input with a large effect.** Three to five sentences from the candidate (what happened, what was at stake, what changed) were enough to carry the whole letter. Everything else could be drawn from the inventory and the mapping.
+10. **A full first draft beats paragraph-by-paragraph alignment.** Agreeing each paragraph separately took long and lost the overview. A complete draft of letter and CV, reviewed as a whole and then refined, was faster and better.
+11. **Reference documents set tone and form.** Earlier letters the candidate considers good defined tone, length and structure. Copying a reference document and replacing its content preserved photo, signature and layout; formatting generated from scratch did not meet the standard.
+12. **Conventions follow the employer's legal entity.** For an employer registered in Germany, the CV keeps German conventions (photo, no profile text) even when written in English.
+13. **Concrete figures yes, estimated averages no.** The candidate rejected averages reconstructed from memory as not defensible in an interview. Figures he had experienced directly, for one customer and one result, were accepted. Describing what was done and with which effect is the default.
+14. **Writing surfaces new facts.** Several facts were stated for the first time while drafting (for example a pilot during the sales process, a written playbook, a customer tiering model). Step 9 is needed in every application, not as an exception.
+15. **The role's core decides the selection.** Naming what the employer is looking for in one or two sentences before drafting (here: find the lever with the customer, then make it repeatable through a team and a method) decided which evidence went into the letter.
+
+## Recommendation
+
+Implement application drafting as an **agent skill in the repository**, generic for any candidate, that finds its personal inputs at run time: configuration in a git-ignored local file, facts only from the experience inventory, tone and form from reference documents the candidate has marked as good, and the core scene from the candidate. Deterministic steps (secure the posting, create the folder, copy the reference document, export and check page count) are code (P4); judgement and wording are the skill. Quality is secured by a checklist the skill applies to its own draft and by an evaluation set with the synthetic test candidate. See ADR-0025.
+
 ## Open questions
 
-- Where does the experience inventory live for Klarflux, and how does the system read it without storing personal content in the repository?
-- Which steps are code (selection, keyword coverage, rule checks) and which are judgement (mapping strength, wording)?
-- How is the quality of drafted documents evaluated?
+Answered by the recommendation and ADR-0025; remaining detail belongs to the implementation story.
