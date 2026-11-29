@@ -20,6 +20,7 @@ from klarflux.models import (
     Rule,
     RuleStatus,
     Run,
+    ShortlistItem,
     Source,
     SourceStatus,
 )
@@ -72,8 +73,16 @@ class Storage(Protocol):
         """Posting keys that already have a role fit result."""
         ...
 
+    def all_role_fits(self) -> list[RoleFitResult]:
+        """Every valid role fit result, in the order appended; the latest per posting counts."""
+        ...
+
     def append_role_fits(self, results: Sequence[RoleFitResult]) -> None:
-        """Append role fit results; a posting key is classified at most once."""
+        """Append role fit results; a posting key is classified at most once per day."""
+        ...
+
+    def replace_shortlist(self, items: Sequence[ShortlistItem]) -> None:
+        """Replace the whole shortlist with the given entries (#123)."""
         ...
 
     def verdicts(self) -> list[PostingVerdict]:
@@ -100,6 +109,7 @@ class InMemoryStorage:
     runs: list[Run] = field(default_factory=list)
     role_fits: list[RoleFitResult] = field(default_factory=list)
     stored_verdicts: list[PostingVerdict] = field(default_factory=list)
+    shortlist: list[ShortlistItem] = field(default_factory=list)
 
     def active_sources(self) -> list[Source]:
         return [s for s in self.sources if s.status is SourceStatus.ACTIVE]
@@ -150,11 +160,15 @@ class InMemoryStorage:
     def role_fit_keys(self) -> set[str]:
         return {r.posting_key for r in self.role_fits}
 
+    def all_role_fits(self) -> list[RoleFitResult]:
+        return list(self.role_fits)
+
     def append_role_fits(self, results: Sequence[RoleFitResult]) -> None:
-        keys = [r.posting_key for r in results]
-        if len(set(keys)) != len(keys) or self.role_fit_keys().intersection(keys):
-            raise StorageError("posting already classified")
+        check_new_role_fits(self.role_fits, results)
         self.role_fits.extend(results)
+
+    def replace_shortlist(self, items: Sequence[ShortlistItem]) -> None:
+        self.shortlist = list(items)
 
     def verdicts(self) -> list[PostingVerdict]:
         return list(self.stored_verdicts)
@@ -167,6 +181,15 @@ class InMemoryStorage:
         if any(r.run_id == run.run_id for r in self.runs):
             raise StorageError("run id already logged")
         self.runs.append(run)
+
+
+def check_new_role_fits(stored: Sequence[RoleFitResult], new: Sequence[RoleFitResult]) -> None:
+    """A posting key is classified at most once per day; earlier results stay as history."""
+    days = [(r.posting_key, r.classified_on) for r in new]
+    if len(set(days)) != len(days) or {
+        (r.posting_key, r.classified_on) for r in stored
+    }.intersection(days):
+        raise StorageError("posting already classified on that day")
 
 
 def check_new_verdicts(stored: Sequence[PostingVerdict], new: Sequence[PostingVerdict]) -> None:

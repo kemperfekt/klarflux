@@ -59,6 +59,8 @@ Conditions are described on two sides: what a posting offers, and what the candi
 | **Career interview** | Karriere-Interview | The dialogue in which Claude and the candidate elicit the drivers, starting from the experience inventory. |
 | **Role profile** | Rollenprofil | Plain-words description of which roles fit and why, derived from the drivers; example roles illustrate it. |
 | **Role fit** | Rollenpassung | Coarse qualification by a small AI model: *fits*, *does not fit* or *unsure* against the role profile, with a reason; only *does not fit* filters. Uses the posting text where a source provides it, otherwise the title (#105). |
+| **Priority** | Priorität | A number from 1 to 100 that role fit gives each posting to order open postings for applications: the role decides the band, the work model moves the value within it (#123). |
+| **Shortlist** | Bewerbungs-Backlog | The open postings, strictly ranked by fit, priority and recency, rewritten in every run; a proposal, the decision stays with the candidate (#123). |
 | **Posting text** | Anzeigentext | The description of a posting as published by the employer, read at classification time for role fit; never stored or logged (#105). |
 | **New for you** | Neu für dich | Mark for a role type the role profile does not mention but that plausibly fits the drivers; such postings pass. |
 | **Verdict** | Urteil | The candidate's decision on a posting, *keep* or *dismiss*, optionally with a reason; given in the chat, the latest one counts. Measures role fit (H1, H5). |

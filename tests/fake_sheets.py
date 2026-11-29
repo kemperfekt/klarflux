@@ -37,6 +37,10 @@ class FakeSheetsApi:
         else:
             rows.append(list(header))
 
+    def clear_rows(self, tab: str) -> None:
+        rows = self.data.setdefault(tab, [])
+        del rows[1:]
+
     def protected_tabs(self) -> set[int]:
         return set(self.protected)
 

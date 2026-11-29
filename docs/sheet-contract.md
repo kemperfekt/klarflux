@@ -17,6 +17,7 @@ Every tab has exactly one writer.
 | `runs` | Run log | `Run` | System | Candidate, Claude |
 | `role_fit` | Role fit of postings against the role profile, shadow mode (ADR-0020) | `RoleFitResult` | System | Candidate, Claude |
 | `verdicts` | The candidate's verdicts on postings, taken over from the verdict inbox (#94) | `PostingVerdict` | System | Candidate, Claude |
+| `shortlist` | Open postings, strictly ranked for applications; rewritten in every run (#123) | `ShortlistItem` | System | Candidate, Claude |
 
 ## Format rules
 
@@ -142,6 +143,7 @@ Every posting that passed coarse qualification is handed over exactly once. A ru
 | `postings_with_text` | no | Number of postings classified for role fit with their posting text; the others were classified from the title only (#105) |
 | `board_postings` | no | Number of new postings read from job boards of applicant tracking systems (#7) |
 | `board_postings_skipped` | no | Number of new job board postings dropped before storing because their title matched an exclusion rule (#7) |
+| `shortlist_entries` | no | Number of entries written to the shortlist (#123) |
 
 Every run that reaches the sheet appends exactly one row, also when it fails after it has started (`status` `failed`, then the workflow fails). `partial` means some messages could not be read. If the sheet cannot be reached at all, no row is written and the failed workflow is the signal. `run_id` is `gh-<run>-<attempt>` for GitHub Actions runs.
 
@@ -156,8 +158,9 @@ Every run that reaches the sheet appends exactly one row, also when it fails aft
 | `new_for_you` | no | `true` if the role type is not in the role profile but plausibly fits the drivers |
 | `model` | yes | Model that classified, e.g. `claude-haiku-5-5` |
 | `profile_version` | yes | Last modification time of the role profile the result is based on |
+| `priority` | no | Integer from 1 to 100 that orders open postings for applications, following fixed bands in the prompt (#123); empty when the model gave none or an invalid one |
 
-Each posting is classified at most once; postings without a result are classified in later runs, newest first, within the limits per run. In shadow mode nothing is filtered: the result is for calibration (#82). An answer that does not validate is stored as `unsure` and counted as an error of type `role-fit-invalid-answer`.
+A posting is classified at most once per day, and results are only appended: the latest result per posting counts, earlier ones stay as history. Postings without a result are classified in later runs, newest first, within the limits per run. Afterwards, open postings that were classified exactly once, before the current day and without a priority, are classified once more, so that the shortlist can rank them (#123). In shadow mode nothing is filtered: the result is for calibration (#82). An answer that does not validate is stored as `unsure` and counted as an error of type `role-fit-invalid-answer`.
 
 ### `verdicts`
 
@@ -170,3 +173,21 @@ Each posting is classified at most once; postings without a result are classifie
 | `taken_over_on` | yes | Date the run took the verdict over from the inbox |
 
 The candidate gives verdicts in the chat; Claude appends them to the verdict inbox, a Google Doc in the candidate's Klarflux folder, one verdict per line as JSON with the fields `posting_key`, `verdict`, `reason` (optional) and `given_on`. Empty lines and lines starting with `#` are ignored. Each run validates every line in code: the posting must be stored, the verdict valid and the date not in the future. Valid verdicts not yet stored are appended; reading the inbox again changes nothing. Invalid lines are counted in the run log, never stored. A posting can receive several verdicts; the latest `given_on` counts, and on the same day the one taken over last.
+
+### `shortlist`
+
+| Column | Required | Meaning |
+| --- | --- | --- |
+| `rank` | yes | Position in the application backlog, starting at 1 |
+| `fit` | yes | Latest role fit: `fits`, `unsure` or `does_not_fit` |
+| `priority` | no | Priority of the latest role fit, from 1 to 100 |
+| `title` | yes | Title of the posting |
+| `employer` | yes | Employer of the posting |
+| `location` | no | Location as published |
+| `verdict` | no | The candidate's latest verdict, if any |
+| `reason` | yes | Reason of the latest role fit |
+| `url` | yes | Address of the posting |
+| `found_on` | yes | Date the posting was first found |
+| `posting_key` | yes | Posting the entry belongs to |
+
+Every run replaces all rows below the header. Open postings are listed: those whose latest role fit is `fits` or `unsure`, and any posting whose latest verdict is `keep`; a latest verdict `dismiss` always leaves a posting out. The order is strict: fit (`fits`, `unsure`, `does_not_fit`), then priority (empty last), then the newest found first. The rank is a proposal; the decision stays with the candidate (P1).
