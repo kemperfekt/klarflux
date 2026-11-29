@@ -4,7 +4,7 @@
 
 An AI-assisted job search system that analyses job postings against a structured experience inventory, explains its assessment, and learns from the candidate's feedback — while every decision stays with the human.
 
-> **Status:** First increment in progress. The daily run retrieves postings from job alerts and classifies their role fit in shadow mode; recording the candidate's verdicts comes next.
+> **Status:** MVP (retrieval and coarse qualification) runs daily; the [MVP review](docs/mvp-review.md) lists what is still needed to close it.
 
 ## Why
 

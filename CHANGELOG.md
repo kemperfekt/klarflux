@@ -13,6 +13,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- MVP review (#146): `docs/mvp-review.md` checks the MVP against its scope and success criteria; the employer litmus test, per-source status, spot checks and the budget cap remain open; README status and story map point to it.
 - The source register is written by Klarflux from the source inbox; it gains the columns `name`, `origin` and `full_text`, appended so the tab migrates additively (#104).
 
 - Story map: a first source with full posting text comes before origin resolution and further aggregators (ADR-0023).
