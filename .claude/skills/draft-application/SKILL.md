@@ -46,17 +46,22 @@ Fixed for every letter:
 
 ## The CV
 
+The CV is read by people and, increasingly, by AI-assisted screening that marks each criterion of the posting as met, not met or undecided from the CV alone. The letter carries the story; the CV carries explicit evidence per criterion.
+
 - **Two pages.**
+- **Every must-have is visible in the CV** in the posting's own terms, backed by inventory evidence. Years of experience the posting asks for must be easy to see from the station dates and roles.
+- **Machine-readable:** one column, no text in images or tables; the photo must not displace the text.
 - **Conventions follow the employer's legal entity**, not the posting language: an employer registered in Germany gets German conventions (photo, no profile text) even in English; otherwise no photo and an executive summary.
 - Station heading: employer, place (work model if known) · period (last two stations with months, older ones years only); role and role changes in the line below.
 - Bullets with a bold keyword; context, contribution and effect; keywords of the posting backed by evidence; no verbatim repetition of the letter.
-- Independent technical projects in their own section, the most relevant first.
+- Independent technical projects in their own section, the most relevant first; public work (repositories, a workflow built with the employer's product) shows fit better than claims about culture.
+- **Consistent everywhere:** the same titles, dates and figures in letter, CV and the candidate's public profile.
 
 ## Steps
 
 1. Read the configuration and gather the inputs. Ask only for what is missing.
 2. Create the application folder. Copy the most recent sent cover letter and CV into it (so that photo, signature and layout carry over) and replace their content with the full drafts. If nothing has been sent yet, ask the candidate for a template document.
-3. Export both documents as PDF and write a draft bundle (JSON, see `klarflux.application_check.DraftBundle`): the letter as plain text, every claim with its inventory IDs, all inventory IDs, the inputs read and any new facts that surfaced.
+3. Export both documents as PDF and write a draft bundle (JSON, see `klarflux.application_check.DraftBundle`): the letter as plain text, every claim with its inventory IDs, the posting's requirements (must-haves and nice-to-haves, each with the posting's terms and its inventory IDs), all inventory IDs, the inputs read and any new facts that surfaced.
 4. Run the checklist:
 
    ```
@@ -64,7 +69,7 @@ Fixed for every letter:
        --letter-pdf letter.pdf --cv-pdf cv.pdf --record run-record.md
    ```
 
-   Fix what fails before showing the drafts; if a rule cannot be met, say why.
-5. Store the run record in the application folder. Send the candidate the two links and at most three points to check (assumptions, uncertain facts).
+   It also reads the CV PDF as a machine would and checks that the text is readable and every must-have is covered. Fix what fails before showing the drafts; if a rule cannot be met, say why.
+5. List the application form's questions and make sure each has an answer, including requested attachments or links. Store the run record in the application folder. Send the candidate the two links and at most three points to check (assumptions, uncertain facts).
 6. Work in the candidate's feedback, document by document. If a draft misses the point, write a new one rather than patching it.
 7. Propose new facts as inventory entries, in the inventory's format, and write them only after the candidate confirms each one.

@@ -143,7 +143,7 @@ The application skill drafts cover letter and CV in a dialogue (ADR-0025, #135).
 
 1. **Folders:** create a folder for applications and a folder for applications you have actually sent; put sent cover letters and CVs there. The skill learns tone from them and copies the most recent one as template, so that photo, signature and layout carry over.
 2. **Configuration:** copy `application.example.toml` to `application.local.toml` (git-ignored) and fill in your name, the address of your experience inventory and of both folders.
-3. **Use:** ask Claude to draft an application for a posting. The skill asks for what is missing, starting with your core scene, and checks its draft with `python -m klarflux.application_check`. It never sends anything.
+3. **Use:** ask Claude to draft an application for a posting. The skill asks for what is missing, starting with your core scene, and checks its draft with `python -m klarflux.application_check`, including whether the CV can be read by machines and covers every must-have of the posting (#139). It never sends anything.
 
 ## What the script can and cannot do
 

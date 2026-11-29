@@ -10,18 +10,43 @@ import pytest
 from klarflux.application_check import (
     Claim,
     DraftBundle,
+    Requirement,
     body_paragraphs,
+    check_cv,
     check_draft,
     count_pdf_pages,
     load_config,
     main,
     run_record,
 )
+from tests.pdf_factory import text_pdf
 
 FIXTURES = Path(__file__).parent / "fixtures/synthetic/application"
 TODAY = date(2026, 11, 29)
 SENDER = "Mara Beispiel"
 INVENTORY = ("MU-01", "MU-02", "FI-01")
+REQUIREMENTS = (
+    Requirement(
+        name="Product discovery", kind="must", terms=("product discovery",), ids=("MU-02",)
+    ),
+    Requirement(name="People leadership", kind="must", terms=("led", "leadership"), ids=("FI-01",)),
+    Requirement(name="Pricing", kind="nice", terms=("pricing",)),
+)
+CV_LINES = [
+    "Mara Beispiel",
+    "Hauptstraße 1, 12345 Musterstadt",
+    "Professional Experience",
+    *(
+        "Muster AG: built product discovery into quarterly planning with customers and "
+        "engineering, so that rework fell and teams shipped what customers used every week."
+        for _ in range(4)
+    ),
+    *(
+        "Fiktiv GmbH: led four product teams through a platform change without losing a "
+        "single customer, with weekly reviews and a shared roadmap across all teams."
+        for _ in range(4)
+    ),
+]
 
 
 def bundle(letter: str, claims: tuple[Claim, ...] | None = None) -> DraftBundle:
@@ -36,6 +61,7 @@ def bundle(letter: str, claims: tuple[Claim, ...] | None = None) -> DraftBundle:
             Claim(text="Led four product teams through a platform change", ids=("FI-01",)),
         ),
         inventory_ids=INVENTORY,
+        requirements=REQUIREMENTS,
         inputs=("posting", "experience inventory", "core scene from the candidate"),
         new_facts=("Pilot customer renewed for three years",),
     )
@@ -125,7 +151,9 @@ def test_main_writes_record_and_fails_on_findings(tmp_path: Path) -> None:
     draft = tmp_path / "draft.json"
     draft.write_text(bundle(good()).model_dump_json(), encoding="utf-8")
     one_page = tmp_path / "letter.pdf"
-    one_page.write_bytes(b"<< /Type /Page >>")
+    one_page.write_bytes(text_pdf([["Mara Beispiel"]]))
+    cv = tmp_path / "cv.pdf"
+    cv.write_bytes(text_pdf([CV_LINES]))
     record = tmp_path / "record.md"
     code = main(
         [
@@ -134,7 +162,7 @@ def test_main_writes_record_and_fails_on_findings(tmp_path: Path) -> None:
             "--letter-pdf",
             str(one_page),
             "--cv-pdf",
-            str(one_page),
+            str(cv),
             "--config",
             str(config),
             "--record",
@@ -175,3 +203,44 @@ def test_digits_inside_words_are_not_figures() -> None:
     )
     assert results(letter)["numbers-traced"] is True
     assert results(good().replace("two days", "2 days"))["numbers-traced"] is False
+
+
+def cv_checks(lines: list[str], pages: int = 1, **kwargs: object) -> dict[str, bool]:
+    draft = (
+        bundle(good()) if not kwargs else DraftBundle(**{**bundle(good()).model_dump(), **kwargs})
+    )
+    return {
+        c.name: c.passed
+        for c in check_cv(draft, cv_text="\n".join(lines), cv_pages=pages, sender=SENDER)
+    }
+
+
+def test_covered_and_readable_cv_passes() -> None:
+    outcome = cv_checks(CV_LINES)
+    assert outcome == {"cv-readable": True, "must-haves-covered": True, "nice-to-haves": True}
+
+
+def test_cv_missing_a_must_have_fails() -> None:
+    lines = [line.replace("product discovery", "planning") for line in CV_LINES]
+    assert cv_checks(lines)["must-haves-covered"] is False
+
+
+def test_must_have_without_known_inventory_id_fails() -> None:
+    requirements = (Requirement(name="X", kind="must", terms=("led",), ids=("XX-99",)),)
+    assert cv_checks(CV_LINES, requirements=requirements)["must-haves-covered"] is False
+
+
+def test_bundle_without_must_haves_fails() -> None:
+    assert cv_checks(CV_LINES, requirements=())["must-haves-covered"] is False
+
+
+def test_unreadable_or_displaced_cv_text_fails() -> None:
+    assert cv_checks(CV_LINES[:3])["cv-readable"] is False  # too little text
+    assert cv_checks(CV_LINES, pages=2)["cv-readable"] is False  # too little for two pages
+    displaced = CV_LINES[3:] + CV_LINES[:3]  # name pushed to the end
+    assert cv_checks(displaced)["cv-readable"] is False
+
+
+def test_terms_match_across_line_breaks_and_hyphenation() -> None:
+    lines = [line.replace("product discovery", "product dis-\ncovery") for line in CV_LINES]
+    assert cv_checks(lines)["must-haves-covered"] is True

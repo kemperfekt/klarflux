@@ -8,6 +8,7 @@ dependencies = [
     "google-api-python-client>=2.150",
     "google-auth>=2.35",
     "pydantic>=2.9",
+    "pypdf>=5.0",
 ]
 
 [dependency-groups]
