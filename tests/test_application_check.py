@@ -244,3 +244,12 @@ def test_unreadable_or_displaced_cv_text_fails() -> None:
 def test_terms_match_across_line_breaks_and_hyphenation() -> None:
     lines = [line.replace("product discovery", "product dis-\ncovery") for line in CV_LINES]
     assert cv_checks(lines)["must-haves-covered"] is True
+
+
+def test_hyphenated_terms_match_when_extraction_splits_them() -> None:
+    lines = [*CV_LINES, "Digitised processes with low- code platforms."]
+    requirements = (
+        *REQUIREMENTS,
+        Requirement(name="Low code", kind="must", terms=("low-code",), ids=("MU-01",)),
+    )
+    assert cv_checks(lines, requirements=requirements)["must-haves-covered"] is True

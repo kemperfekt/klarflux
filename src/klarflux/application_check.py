@@ -217,8 +217,12 @@ def extract_pdf_text(path: Path) -> str:
 
 
 def normalised(text: str) -> str:
-    """Lower case, words joined across line breaks and hyphenation."""
-    return re.sub(r"\s+", " ", re.sub(r"-\s*\n\s*", "", text)).lower()
+    """Lower case, hyphens between letters dropped, whitespace collapsed.
+
+    PDF text extraction splits hyphenated words ("low- code", "dis-\\ncovery");
+    dropping the hyphen on both sides of a comparison makes them match.
+    """
+    return re.sub(r"\s+", " ", re.sub(r"(?<=\w)-\s*(?=\w)", "", text)).lower()
 
 
 def check_cv(bundle: DraftBundle, *, cv_text: str, cv_pages: int, sender: str) -> list[Check]:
