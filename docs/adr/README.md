@@ -30,3 +30,4 @@ New records: copy [`template.md`](template.md), use the next free number, and su
 | [0022](0022-anthropic-api-for-role-fit.md) | Anthropic API for role fit | Accepted |
 | [0023](0023-first-full-text-source.md) | Employer career sitemaps as the first full-text source | Accepted |
 | [0024](0024-source-types-and-ai-discovery.md) | Source types, AI discovery and early selection | Accepted |
+| [0025](0025-application-documents-via-agent-skill.md) | Application documents via an agent skill | Accepted |

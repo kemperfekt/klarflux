@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- ADR-0025: application documents are drafted by an agent skill in the repository, generic for any candidate, with logic as code and storage actions through the agent session.
+
 ### Changed
 
 - The source register is written by Klarflux from the source inbox; it gains the columns `name`, `origin` and `full_text`, appended so the tab migrates additively (#104).
