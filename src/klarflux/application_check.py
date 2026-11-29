@@ -100,7 +100,8 @@ MONTHS_DE = [
     "Dezember",
 ]
 
-NUMBER = re.compile(r"\d[\d.,]*\d|\d")
+# Standalone numbers only: digits inside words such as "n8n" or "B2B" are names, not figures.
+NUMBER = re.compile(r"(?<!\w)\d(?:[\d.,]*\d)?(?!\w)")
 
 
 class Config(BaseModel):

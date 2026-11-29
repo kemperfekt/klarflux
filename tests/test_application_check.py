@@ -166,3 +166,12 @@ def test_structure_flags_fewer_than_four_body_paragraphs() -> None:
     )
     letter = "\n".join(line for line in letter.splitlines() if "Muster AG" not in line)
     assert results(letter)["structure"] is False
+
+
+def test_digits_inside_words_are_not_figures() -> None:
+    letter = good().replace(
+        "Your role brings both together",
+        "At n8n and in B2B2C markets, your role brings both together",
+    )
+    assert results(letter)["numbers-traced"] is True
+    assert results(good().replace("two days", "2 days"))["numbers-traced"] is False
