@@ -54,13 +54,19 @@ Revised by ADR-0020: coarse qualification judges role fit against a role profile
 - **Spot checks** (#18): samples of filtered-out postings; flagged cases become proposed learnings (H5).
 - Unknown information never filters; changes take effect after approval and remain in the history.
 
+## Current state (29 November 2026)
+
+The MVP (stages 1 and 2) runs daily: LinkedIn alerts, employer career sitemaps and ATS boards (Ashby) feed the posting inventory; hard exclusions and role fit on the full posting text qualify postings; verdicts and apply decisions come from the chat; the shortlist ranks postings to apply to. Beyond the MVP, the application skill (ADR-0025, #135, #139) drafts cover letter and CV in a dialogue from the experience inventory.
+
 ## Order of the next increments
 
-1. Career interview (#81), then role fit in shadow mode (#82) with spot checks (#18) — the crux of Klarflux (H5).
-2. A first source with full posting text (ADR-0023, spike #101): employer career sitemaps; role fit then judges the posting content.
-3. Coverage in breadth (ADR-0024, spike #111, H8): structured posting data and ATS adapters (Personio first, after a sample of the candidate's target employers), an aggregator query, AI discovery of employers including employers seen in alerts and a daily coverage check.
-4. Spike on origin resolution (#83, H2); depending on the result, finding the origin (#84), employer as entity (#85) with litmus test (#17, H3), watched employers (#86) and single postings handed over by the candidate (#87) (ADR-0019).
-5. Further aggregators such as StepStone, Indeed and the job search of the Bundesagentur für Arbeit (#5) through e-mail alerts and the shared extractor (ADR-0024): they add findings, not full text; the full text comes from the employer's origin.
+1. **Trial in use:** finish the first application with the skill, then draft a second application from scratch with it, including the mapping of requirements to evidence, to show that the skill works beyond one posting.
+2. **Handover:** an apply decision creates the application folder with the archived posting (#50), so that the skill starts from the posting rather than a link.
+3. **Application status per posting** (#108): in progress, sent, answered, rejected; keeps the folder of sent applications current.
+4. **Budget cap** (#23) before further AI steps run daily.
+5. **Profile:** inventory interview from CV and references (#144, H13) and discovery of new role names (#143, H12).
+
+Earlier coverage work stays in the backlog: further ATS boards (#119, #120), status per source with drop warning (#9), origin of findings (#83, #84), e-mail alerts of further portals (#5).
 
 ## Later (not in the MVP)
 
