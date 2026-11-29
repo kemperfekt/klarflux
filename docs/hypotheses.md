@@ -143,3 +143,16 @@ Status: **open** (being tested), **confirmed**, **refuted**, **adapted** (change
 | **Review points** | After the candidate's first ten application decisions taken from the shortlist. |
 | **Status** | Withdrawn |
 | **Result** | Withdrawn on 2026-11-29 before it could be tested: asking role fit for a priority turned whole batches invalid (#125). Ranking moves to a separate step for postings the candidate decided to apply to, with the role fit set by the candidate. |
+
+### H11 — Coarse levels are enough to rank postings to apply to
+
+| | |
+| --- | --- |
+| **Statement** | Ranking postings to apply to by three role levels set by the candidate, then four work model levels, then recency, gives an order good enough to choose the next application; postings sharing a group in an arbitrary order do no harm. |
+| **Origin** | The candidate's limited capacity for applications (#128), after a priority asked of role fit failed (#125). |
+| **Used in** | #128 (ranking of postings to apply to) |
+| **Signals for** | The candidate mostly takes the next application from the top entries of the shortlist without reordering. |
+| **Signals against** | The candidate often wants a posting in a different place within the same group, or groups regularly hold more than three postings. |
+| **Review points** | After the candidate's first ten applications taken from the shortlist. |
+| **Status** | Open |
+| **Result** | — |

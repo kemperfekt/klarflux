@@ -6,6 +6,10 @@ line as JSON::
 
     {"posting_key": "...", "verdict": "keep", "reason": "...", "given_on": "2026-11-27"}
 
+A kept posting may carry a ``decision`` (``apply``, ``apply_with_question``,
+``read_first``, ``ask_first``) and, for postings to apply to, a
+``role_level`` (``very_good``, ``good``, ``ok``) set by the candidate (#128).
+
 Each run reads the inbox and validates every line in code (P4): the posting
 must be stored, the verdict and the date must be valid. Valid verdicts not yet
 stored are appended to the tab ``verdicts``; reading the inbox again changes
@@ -27,7 +31,7 @@ from klarflux.google_drive import Document
 from klarflux.models import PostingVerdict
 from klarflux.storage import Storage
 
-FIELDS = {"posting_key", "verdict", "reason", "given_on"}
+FIELDS = {"posting_key", "verdict", "reason", "given_on", "decision", "role_level"}
 
 NOTICE_NO_INBOX = "Verdict inbox not configured: set the secret KLARFLUX_VERDICT_INBOX_ID."
 NOTICE_INBOX_UNREADABLE = (

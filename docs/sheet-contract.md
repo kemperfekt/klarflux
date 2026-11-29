@@ -18,6 +18,7 @@ Every tab has exactly one writer.
 | `role_fit` | Role fit of postings against the role profile, shadow mode (ADR-0020) | `RoleFitResult` | System | Candidate, Claude |
 | `verdicts` | The candidate's verdicts on postings, taken over from the verdict inbox (#94) | `PostingVerdict` | System | Candidate, Claude |
 | `shortlist` | Open postings, strictly ranked for applications; rewritten in every run (#123) | `ShortlistItem` | System | Candidate, Claude |
+| `work_model` | Work model of postings the candidate decided to apply to, against the role profile (#128) | `WorkModelAssessment` | System | Candidate, Claude |
 
 ## Format rules
 
@@ -144,6 +145,7 @@ Every posting that passed coarse qualification is handed over exactly once. A ru
 | `board_postings` | no | Number of new postings read from job boards of applicant tracking systems (#7) |
 | `board_postings_skipped` | no | Number of new job board postings dropped before storing because their title matched an exclusion rule (#7) |
 | `shortlist_entries` | no | Number of entries written to the shortlist (#123) |
+| `work_models_assessed` | no | Number of postings to apply to whose work model was assessed (#128) |
 
 Every run that reaches the sheet appends exactly one row, also when it fails after it has started (`status` `failed`, then the workflow fails). `partial` means some messages could not be read. If the sheet cannot be reached at all, no row is written and the failed workflow is the signal. `run_id` is `gh-<run>-<attempt>` for GitHub Actions runs.
 
@@ -171,8 +173,10 @@ A posting is classified at most once per day, and results are only appended: the
 | `verdict` | yes | `keep` or `dismiss` |
 | `reason` | no | The candidate's reason, if given |
 | `taken_over_on` | yes | Date the run took the verdict over from the inbox |
+| `decision` | no | For a kept posting: `apply`, `apply_with_question`, `read_first` or `ask_first` (#128) |
+| `role_level` | no | For `apply` and `apply_with_question`: the role fit the candidate set, `very_good`, `good` or `ok` (#128) |
 
-The candidate gives verdicts in the chat; Claude appends them to the verdict inbox, a Google Doc in the candidate's Klarflux folder, one verdict per line as JSON with the fields `posting_key`, `verdict`, `reason` (optional) and `given_on`. Empty lines and lines starting with `#` are ignored. Each run validates every line in code: the posting must be stored, the verdict valid and the date not in the future. Valid verdicts not yet stored are appended; reading the inbox again changes nothing. Invalid lines are counted in the run log, never stored. A posting can receive several verdicts; the latest `given_on` counts, and on the same day the one taken over last.
+The candidate gives verdicts in the chat; Claude appends them to the verdict inbox, a Google Doc in the candidate's Klarflux folder, one verdict per line as JSON with the fields `posting_key`, `verdict`, `reason` (optional), `given_on`, and for kept postings optionally `decision` and `role_level`. Empty lines and lines starting with `#` are ignored. Each run validates every line in code: the posting must be stored, the verdict valid and the date not in the future. Valid verdicts not yet stored are appended; reading the inbox again changes nothing. Invalid lines are counted in the run log, never stored. A posting can receive several verdicts; the latest `given_on` counts, and on the same day the one taken over last.
 
 ### `shortlist`
 
@@ -189,5 +193,21 @@ The candidate gives verdicts in the chat; Claude appends them to the verdict inb
 | `url` | yes | Address of the posting |
 | `found_on` | yes | Date the posting was first found |
 | `posting_key` | yes | Posting the entry belongs to |
+| `decision` | no | The candidate's decision from the latest verdict |
+| `role_level` | no | The role level the candidate set |
+| `work_model` | no | The work model level, if assessed |
 
-Every run replaces all rows below the header. Open postings are listed: those whose role fit that counts is `fits` or `unsure`, and any posting whose latest verdict is `keep`; a latest verdict `dismiss` always leaves a posting out. The order is strict: fit (`fits`, `unsure`, `does_not_fit`), then postings whose latest verdict is `keep` before the others, then the newest found first (#125). The rank is a proposal; the decision stays with the candidate (P1).
+Every run replaces all rows below the header. Open postings are listed: those whose role fit that counts is `fits` or `unsure`, and any posting whose latest verdict is `keep`; a latest verdict `dismiss` always leaves a posting out. The order is strict. Postings whose latest verdict has the decision `apply` or `apply_with_question` come first, ranked by role level (`very_good`, `good`, `ok`, empty last), then work model (`very_good`, `good`, `unknown` or not yet assessed, `ok`), then the newest found first (#128). All other open postings follow, ranked by fit (`fits`, `unsure`, `does_not_fit`), then postings whose latest verdict is `keep` before the others, then the newest found first (#125). The rank is a proposal; the decision stays with the candidate (P1).
+
+### `work_model`
+
+| Column | Required | Meaning |
+| --- | --- | --- |
+| `posting_key` | yes | Posting the assessment belongs to |
+| `assessed_on` | yes | Date of the assessment |
+| `level` | yes | `very_good`, `good`, `ok` or `unknown` |
+| `reason` | yes | One-line reason given by the model, naming the work model |
+| `model` | yes | Model that assessed |
+| `profile_version` | yes | Last modification time of the role profile the assessment is based on |
+
+Postings whose latest verdict has the decision `apply` or `apply_with_question` are assessed once, in a step of its own after role fit, so that a failure there never affects role fit. The model judges only the work model against what the role profile says about work location; the posting text is passed where a source provides it. An answer that does not validate stores nothing and is counted as an error of type `work-model-invalid-answer`; the posting is tried again in a later run. The step stops at an estimated 0.10 EUR per run (`KLARFLUX_WORK_MODEL_MAX_COST_EUR`).

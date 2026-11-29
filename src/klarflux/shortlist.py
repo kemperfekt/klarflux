@@ -7,8 +7,11 @@ the candidate (P1).
 
 Open means: the role fit that counts is *fits* or *unsure*, or the latest
 verdict is *keep*; a latest verdict *dismiss* always leaves the posting out.
-The order is fit (*fits*, *unsure*, *does not fit*), then postings the
-candidate kept before the others, then the newest found first (#125).
+Postings the candidate decided to apply to come first, ranked by the role
+level the candidate set, then the work model (*unknown* between *good* and
+*ok*, P9), then the newest found first (#128). All other open postings follow,
+ordered by fit (*fits*, *unsure*, *does not fit*), then postings the candidate
+kept before the others, then the newest found first (#125).
 Deterministic code, no model call (P4); counts only in logs (P8).
 """
 
@@ -18,17 +21,28 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 
 from klarflux.models import (
+    APPLY_DECISIONS,
+    Level,
     Posting,
     PostingVerdict,
     RoleFit,
     RoleFitResult,
     ShortlistItem,
     Verdict,
+    WorkModelAssessment,
+    WorkModelLevel,
     latest_verdicts,
 )
 from klarflux.storage import Storage
 
 FIT_ORDER = {RoleFit.FITS: 0, RoleFit.UNSURE: 1, RoleFit.DOES_NOT_FIT: 2}
+ROLE_ORDER = {Level.VERY_GOOD: 0, Level.GOOD: 1, Level.OK: 2}
+WORK_ORDER = {
+    WorkModelLevel.VERY_GOOD: 0,
+    WorkModelLevel.GOOD: 1,
+    WorkModelLevel.UNKNOWN: 2,
+    WorkModelLevel.OK: 3,
+}
 NOTICE_FAILED = "The shortlist could not be written; the next run tries again."
 
 
@@ -50,11 +64,6 @@ def latest_role_fits(results: Iterable[RoleFitResult]) -> dict[str, RoleFitResul
     return latest
 
 
-def decided(verdicts: Sequence[PostingVerdict]) -> dict[str, Verdict]:
-    """The verdict that counts per posting (``latest_verdicts``), as a value."""
-    return {key: v.verdict for key, v in latest_verdicts(verdicts).items()}
-
-
 def is_open(fit: RoleFitResult | None, verdict: Verdict | None) -> bool:
     if verdict is Verdict.DISMISS:
         return False
@@ -67,39 +76,50 @@ def build(
     postings: Sequence[Posting],
     role_fits: Iterable[RoleFitResult],
     verdicts: Sequence[PostingVerdict],
+    work_models: Iterable[WorkModelAssessment] = (),
 ) -> list[ShortlistItem]:
     """Open postings with a role fit, strictly ranked from 1."""
     fits = latest_role_fits(role_fits)
-    given = decided(verdicts)
+    latest = latest_verdicts(verdicts)
+    work = {a.posting_key: a.level for a in work_models}
     entries = [
-        (posting, fits[posting.posting_key])
+        (posting, fits[posting.posting_key], latest.get(posting.posting_key))
         for posting in postings
         if posting.posting_key in fits
-        and is_open(fits[posting.posting_key], given.get(posting.posting_key))
-    ]
-    entries.sort(
-        key=lambda entry: (
-            FIT_ORDER[entry[1].fit],
-            given.get(entry[0].posting_key) is not Verdict.KEEP,
-            -entry[0].found_on.toordinal(),
-            entry[0].posting_key,
+        and is_open(
+            fits[posting.posting_key],
+            latest[posting.posting_key].verdict if posting.posting_key in latest else None,
         )
-    )
+    ]
+
+    def order(entry: tuple[Posting, RoleFitResult, PostingVerdict | None]) -> tuple[object, ...]:
+        posting, fit, verdict = entry
+        newest = -posting.found_on.toordinal()
+        if verdict is not None and verdict.decision in APPLY_DECISIONS:
+            role = ROLE_ORDER[verdict.role_level] if verdict.role_level else len(ROLE_ORDER)
+            level = work.get(posting.posting_key, WorkModelLevel.UNKNOWN)
+            return (0, role, WORK_ORDER[level], newest, posting.posting_key)
+        kept = verdict is not None and verdict.verdict is Verdict.KEEP
+        return (1, FIT_ORDER[fit.fit], not kept, newest, posting.posting_key)
+
+    entries.sort(key=order)
     return [
         ShortlistItem(
             rank=rank,
             fit=fit.fit,
-            priority=fit.priority,
             title=posting.title,
             employer=posting.employer,
             location=posting.location,
-            verdict=given.get(posting.posting_key),
+            verdict=verdict.verdict if verdict else None,
             reason=fit.reason,
             url=posting.url,
             found_on=posting.found_on,
             posting_key=posting.posting_key,
+            decision=verdict.decision if verdict else None,
+            role_level=verdict.role_level if verdict else None,
+            work_model=work.get(posting.posting_key),
         )
-        for rank, (posting, fit) in enumerate(entries, 1)
+        for rank, (posting, fit, verdict) in enumerate(entries, 1)
     ]
 
 
@@ -115,7 +135,12 @@ def run_step(storage: Storage) -> ShortlistStep:
     """Rewrite the shortlist; never fails the run."""
     step = ShortlistStep()
     try:
-        items = build(storage.all_postings(), storage.all_role_fits(), storage.verdicts())
+        items = build(
+            storage.all_postings(),
+            storage.all_role_fits(),
+            storage.verdicts(),
+            storage.all_work_models(),
+        )
         storage.replace_shortlist(items)
     except Exception:
         step.notices.append(NOTICE_FAILED)

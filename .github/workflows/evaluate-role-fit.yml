@@ -1,7 +1,8 @@
 name: Evaluate role fit
 
-# Runs the role-fit prompt against the synthetic evaluation set with the real
-# model (ADR-0020, ADR-0022). Started by hand after a prompt change. Logs counts only (P8).
+# Runs the role-fit prompt and the work model prompt (#128) against their
+# synthetic evaluation sets with the real model (ADR-0020, ADR-0022).
+# Started by hand after a prompt change. Logs counts only (P8).
 
 on:
   workflow_dispatch:
@@ -28,3 +29,8 @@ jobs:
         env:
           KLARFLUX_ANTHROPIC_API_KEY: ${{ secrets.KLARFLUX_ANTHROPIC_API_KEY }}
         run: uv run --no-dev python tools/evaluate_role_fit.py
+
+      - name: Evaluate work model
+        env:
+          KLARFLUX_ANTHROPIC_API_KEY: ${{ secrets.KLARFLUX_ANTHROPIC_API_KEY }}
+        run: uv run --no-dev python tools/evaluate_work_model.py

@@ -223,11 +223,33 @@ class Verdict(StrEnum):
     DISMISS = "dismiss"
 
 
+class Decision(StrEnum):
+    """What the candidate decided to do next with a posting (#128)."""
+
+    APPLY = "apply"
+    APPLY_WITH_QUESTION = "apply_with_question"
+    READ_FIRST = "read_first"
+    ASK_FIRST = "ask_first"
+
+
+APPLY_DECISIONS = (Decision.APPLY, Decision.APPLY_WITH_QUESTION)
+
+
+class Level(StrEnum):
+    """A coarse level used to rank postings to apply to (#128)."""
+
+    VERY_GOOD = "very_good"
+    GOOD = "good"
+    OK = "ok"
+
+
 class PostingVerdict(Record):
     """The candidate's verdict on one posting, given in the chat (#94).
 
     Taken over from the verdict inbox by a run. Verdicts are only appended;
-    with several verdicts on a posting, the latest one counts.
+    with several verdicts on a posting, the latest one counts. A verdict may
+    carry the candidate's decision and, for postings to apply to, the role
+    level the candidate set on the card (#128).
     """
 
     posting_key: Text
@@ -235,10 +257,29 @@ class PostingVerdict(Record):
     verdict: Verdict
     reason: Text | None = None
     taken_over_on: date
+    decision: Decision | None = None
+    role_level: Level | None = None
 
-    def identity(self) -> tuple[str, date, Verdict, str | None]:
+    @model_validator(mode="after")
+    def _decision_fits_verdict(self) -> PostingVerdict:
+        if self.decision is not None and self.verdict is not Verdict.KEEP:
+            raise ValueError("a decision belongs to a kept posting")
+        if self.role_level is not None and self.decision not in APPLY_DECISIONS:
+            raise ValueError("a role level belongs to a posting to apply to")
+        return self
+
+    def identity(
+        self,
+    ) -> tuple[str, date, Verdict, str | None, Decision | None, Level | None]:
         """What makes a verdict the same verdict, independent of when it was taken over."""
-        return (self.posting_key, self.given_on, self.verdict, self.reason)
+        return (
+            self.posting_key,
+            self.given_on,
+            self.verdict,
+            self.reason,
+            self.decision,
+            self.role_level,
+        )
 
 
 def latest_verdicts(verdicts: Sequence[PostingVerdict]) -> dict[str, PostingVerdict]:
@@ -320,6 +361,7 @@ class Run(Record):
     board_postings: Count = 0
     board_postings_skipped: Count = 0
     shortlist_entries: Count = 0
+    work_models_assessed: Count = 0
 
     @model_validator(mode="after")
     def _check(self) -> Self:
@@ -332,6 +374,30 @@ class Run(Record):
         if sum(self.filtered_by_rule.values()) < self.postings_filtered:
             raise ValueError("every filtered posting must be attributed to a rule")
         return self
+
+
+class WorkModelLevel(StrEnum):
+    """How well a posting's work model fits the role profile (#128)."""
+
+    VERY_GOOD = "very_good"
+    GOOD = "good"
+    OK = "ok"
+    UNKNOWN = "unknown"
+
+
+class WorkModelAssessment(Record):
+    """The work model of one posting to apply to, against the role profile (#128).
+
+    Assessed by a separate model call, stored separately and tied to what it
+    was based on (ADR-0018).
+    """
+
+    posting_key: Text
+    assessed_on: date
+    level: WorkModelLevel
+    reason: Text
+    model: Identifier
+    profile_version: Text
 
 
 class ShortlistItem(Record):
@@ -352,3 +418,6 @@ class ShortlistItem(Record):
     url: Url
     found_on: date
     posting_key: Text
+    decision: Decision | None = None
+    role_level: Level | None = None
+    work_model: WorkModelLevel | None = None

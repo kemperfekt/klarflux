@@ -59,7 +59,10 @@ Conditions are described on two sides: what a posting offers, and what the candi
 | **Career interview** | Karriere-Interview | The dialogue in which Claude and the candidate elicit the drivers, starting from the experience inventory. |
 | **Role profile** | Rollenprofil | Plain-words description of which roles fit and why, derived from the drivers; example roles illustrate it. |
 | **Role fit** | Rollenpassung | Coarse qualification by a small AI model: *fits*, *does not fit* or *unsure* against the role profile, with a reason; only *does not fit* filters. Uses the posting text where a source provides it, otherwise the title (#105). |
-| **Shortlist** | Bewerbungs-Backlog | The open postings, strictly ranked by role fit, the candidate's verdict and recency, rewritten in every run; a proposal, the decision stays with the candidate (#123). |
+| **Decision** | Entscheidung | What the candidate decided to do next with a kept posting: *apply*, *apply with question*, *read first* or *ask first*; part of the verdict (#128). |
+| **Role level** | Rollenpassung (Stufe) | The candidate's own rating of a posting to apply to: *very good*, *good* or *ok*; set on the card, used to rank (#128). |
+| **Work model assessment** | Einschätzung des Arbeitsmodells | A separate model call judging only the work model of a posting to apply to against the role profile: *very good*, *good*, *ok* or *unknown* (#128). |
+| **Shortlist** | Bewerbungs-Backlog | The open postings, strictly ranked — postings to apply to first, by role level and work model; then the others by role fit, the candidate's verdict and recency — rewritten in every run; a proposal, the decision stays with the candidate (#123). |
 | **Posting text** | Anzeigentext | The description of a posting as published by the employer, read at classification time for role fit; never stored or logged (#105). |
 | **New for you** | Neu für dich | Mark for a role type the role profile does not mention but that plausibly fits the drivers; such postings pass. |
 | **Verdict** | Urteil | The candidate's decision on a posting, *keep* or *dismiss*, optionally with a reason; given in the chat, the latest one counts. Measures role fit (H1, H5). |

@@ -29,12 +29,14 @@ from klarflux.models import (
     ShortlistItem,
     Source,
     SourceStatus,
+    WorkModelAssessment,
 )
 from klarflux.storage import (
     StorageError,
     check_new_role_fits,
     check_new_sources,
     check_new_verdicts,
+    check_new_work_models,
 )
 
 SPREADSHEETS = "https://www.googleapis.com/auth/spreadsheets"
@@ -49,6 +51,7 @@ TABS: dict[str, type[BaseModel]] = {
     "role_fit": RoleFitResult,
     "verdicts": PostingVerdict,
     "shortlist": ShortlistItem,
+    "work_model": WorkModelAssessment,
 }
 SYSTEM_TABS = (
     "sources",
@@ -58,6 +61,7 @@ SYSTEM_TABS = (
     "role_fit",
     "verdicts",
     "shortlist",
+    "work_model",
 )
 PROTECTION_NOTE = "Written by Klarflux. Edit only if you know why (sheet contract)."
 
@@ -247,6 +251,14 @@ class SheetsStorage:
         self.api.clear_rows("shortlist")
         if items:
             self.api.append("shortlist", [to_row(item) for item in items])
+
+    def all_work_models(self) -> list[WorkModelAssessment]:
+        return self._records("work_model", WorkModelAssessment)
+
+    def append_work_models(self, assessments: Sequence[WorkModelAssessment]) -> None:
+        check_new_work_models(self.all_work_models(), assessments)
+        if assessments:
+            self.api.append("work_model", [to_row(a) for a in assessments])
 
     def verdicts(self) -> list[PostingVerdict]:
         return self._records("verdicts", PostingVerdict)

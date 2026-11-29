@@ -6,18 +6,10 @@ from pathlib import Path
 import pytest
 from pydantic import BaseModel
 
-from klarflux.models import Posting, PostingVerdict, ReviewItem, RoleFitResult, Rule, Run, Source
+from klarflux.sheets import TABS as SHEET_TABS
 
 CONTRACT = Path(__file__).resolve().parent.parent / "docs" / "sheet-contract.md"
-TABS: dict[str, type[BaseModel]] = {
-    "sources": Source,
-    "rules": Rule,
-    "postings": Posting,
-    "review_queue": ReviewItem,
-    "runs": Run,
-    "role_fit": RoleFitResult,
-    "verdicts": PostingVerdict,
-}
+TABS: dict[str, type[BaseModel]] = dict(SHEET_TABS)
 
 
 def documented_columns(tab: str) -> list[tuple[str, bool]]:
