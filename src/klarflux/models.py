@@ -192,6 +192,9 @@ class RoleFit(StrEnum):
     UNSURE = "unsure"
 
 
+INVALID_REASON = "No valid answer from the model; left unsure."
+
+
 class RoleFitResult(Record):
     """Role fit of one posting against one state of the role profile (ADR-0020).
 
@@ -207,6 +210,12 @@ class RoleFitResult(Record):
     model: Identifier
     profile_version: Text
     priority: Priority | None = None
+    """Only written by prompt version 3 (#123) and no longer used (#125)."""
+
+    @property
+    def valid(self) -> bool:
+        """False when the model gave no valid answer and the result was left unsure."""
+        return self.reason != INVALID_REASON
 
 
 class Verdict(StrEnum):

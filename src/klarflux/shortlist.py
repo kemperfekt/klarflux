@@ -5,11 +5,11 @@ ranked, so that the candidate spends limited capacity for applications on the
 best-fitting postings first. The ranking is a proposal; the decision stays with
 the candidate (P1).
 
-Open means: the latest role fit is *fits* or *unsure*, or the latest verdict is
-*keep*; a latest verdict *dismiss* always leaves the posting out. The order is
-fit (*fits*, *unsure*, *does not fit*), then priority (empty last), then the
-newest found first. Deterministic code, no model call (P4); counts only in
-logs (P8).
+Open means: the role fit that counts is *fits* or *unsure*, or the latest
+verdict is *keep*; a latest verdict *dismiss* always leaves the posting out.
+The order is fit (*fits*, *unsure*, *does not fit*), then postings the
+candidate kept before the others, then the newest found first (#125).
+Deterministic code, no model call (P4); counts only in logs (P8).
 """
 
 from __future__ import annotations
@@ -33,11 +33,19 @@ NOTICE_FAILED = "The shortlist could not be written; the next run tries again."
 
 
 def latest_role_fits(results: Iterable[RoleFitResult]) -> dict[str, RoleFitResult]:
-    """The latest role fit per posting; results are appended, so later rows win."""
+    """The role fit that counts per posting: the latest valid one, later rows win ties.
+
+    A result without a valid answer counts only while there is no valid one, so
+    an invalid answer never replaces a valid classification (#125).
+    """
     latest: dict[str, RoleFitResult] = {}
     for result in results:
         current = latest.get(result.posting_key)
-        if current is None or result.classified_on >= current.classified_on:
+        if (
+            current is None
+            or (result.valid and not current.valid)
+            or (result.valid == current.valid and result.classified_on >= current.classified_on)
+        ):
             latest[result.posting_key] = result
     return latest
 
@@ -72,7 +80,7 @@ def build(
     entries.sort(
         key=lambda entry: (
             FIT_ORDER[entry[1].fit],
-            -(entry[1].priority or 0),
+            given.get(entry[0].posting_key) is not Verdict.KEEP,
             -entry[0].found_on.toordinal(),
             entry[0].posting_key,
         )

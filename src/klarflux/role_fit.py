@@ -27,14 +27,15 @@ from pydantic import BaseModel, ValidationError
 
 from klarflux.ai import Model, ModelError, Prices
 from klarflux.google_drive import Document
-from klarflux.models import Posting, RoleFit, RoleFitResult, Source
+from klarflux.models import INVALID_REASON, Posting, RoleFit, RoleFitResult, Source
 from klarflux.sanitize import clean_text
 from klarflux.storage import Storage
 
-PROMPT_VERSION = 3
+PROMPT_VERSION = 4
+"""Version 4 restores the prompt of version 2; version 3 asked for a priority
+and turned whole batches invalid (#125)."""
 BATCH_SIZE = 20
 MAX_TOKENS = 4000
-INVALID_REASON = "No valid answer from the model; left unsure."
 
 TextFor = Callable[[Posting], str | None]
 """Gives the posting text of a posting, or ``None`` where there is none."""
@@ -59,24 +60,11 @@ than one that is wrongly kept.
 Set "new_for_you" to true when the role type is not mentioned in the profile but
 plausibly fits what drives the candidate.
 
-Give every posting a "priority", an integer from 1 to 100 that orders postings
-for applications. The role decides the band:
-- 80 to 100: the role is one of the routes the profile names directly.
-- 60 to 79: the role clearly fits the profile, with one open point.
-- 40 to 59: the role plausibly fits, with several open points.
-- 20 to 39: the fit is weak or depends on details not given.
-- 1 to 19: the role is unlikely to fit.
-Within a band, the work model moves the value: on site near the candidate, or
-hybrid or remote with an employer the profile prefers, sits higher; remote with
-a distant employer sits lower; an unknown work model neither raises nor lowers
-it and is named as an open point in the reason. A role that fits better always
-ranks above a role that fits less well, whatever the work model.
-
 Give a reason of at most one short sentence, in English, without repeating the
 title and without quoting the posting text.
 
 Reply with a JSON array only, one object per posting, in the given order:
-[{"id": 1, "fit": "fits", "priority": 85, "new_for_you": false, "reason": "..."}]"""
+[{"id": 1, "fit": "fits", "new_for_you": false, "reason": "..."}]"""
 
 
 class Answer(BaseModel):
@@ -84,14 +72,6 @@ class Answer(BaseModel):
     fit: RoleFit
     new_for_you: bool = False
     reason: str
-    priority: object = None
-
-    def valid_priority(self) -> int | None:
-        """The priority if it is an integer from 1 to 100, otherwise none (P9)."""
-        value = self.priority
-        if isinstance(value, int) and not isinstance(value, bool) and 1 <= value <= 100:
-            return value
-        return None
 
 
 @dataclass
@@ -186,7 +166,6 @@ def classify(
                     new_for_you=answer.new_for_you if answer else False,
                     model=model.name.replace("@", "-").replace(".", "-").lower(),
                     profile_version=profile_version,
-                    priority=answer.valid_priority() if answer else None,
                 )
             )
     if len(postings) > max_postings and not outcome.stopped_by_cap:
@@ -224,9 +203,6 @@ def run_step(
 ) -> Step:
     """Classify postings without role fit, newest first; never fails the run.
 
-    Afterwards, open postings classified once without a priority are
-    classified again, once, so that the shortlist can rank them (#123).
-
     ``text_reader`` gives the posting text for a posting's source and address,
     or ``None``; postings without a text are classified from the title.
     """
@@ -250,12 +226,8 @@ def run_step(
         step.notices.append(NOTICE_NO_MODEL)
         return step
     text_for = _text_for(storage, text_reader) if text_reader else None
-    newest_first = list(reversed(storage.all_postings()))
-    history = storage.all_role_fits()
-    classified = {r.posting_key for r in history}
-    todo = [p for p in newest_first if p.posting_key not in classified]
-    to_rank = _to_rank(storage, history, today)
-    todo += [p for p in newest_first if p.posting_key in to_rank]
+    classified = storage.role_fit_keys()
+    todo = [p for p in reversed(storage.all_postings()) if p.posting_key not in classified]
     outcome = classify(
         todo,
         document.text,
@@ -291,22 +263,3 @@ def _text_for(storage: Storage, reader: Callable[[Source, str], str | None]) -> 
         return reader(source, posting.url) if source else None
 
     return text_for
-
-
-def _to_rank(storage: Storage, history: Sequence[RoleFitResult], today: date) -> set[str]:
-    """Open postings classified exactly once before today, without a priority (#123)."""
-    from klarflux.shortlist import decided, is_open
-
-    counts = Counter(r.posting_key for r in history)
-    try:
-        given = decided(storage.verdicts())
-    except Exception:
-        return set()
-    return {
-        r.posting_key
-        for r in history
-        if r.priority is None
-        and r.classified_on < today
-        and counts[r.posting_key] == 1
-        and is_open(r, given.get(r.posting_key))
-    }

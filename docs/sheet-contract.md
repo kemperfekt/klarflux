@@ -158,9 +158,9 @@ Every run that reaches the sheet appends exactly one row, also when it fails aft
 | `new_for_you` | no | `true` if the role type is not in the role profile but plausibly fits the drivers |
 | `model` | yes | Model that classified, e.g. `claude-haiku-5-5` |
 | `profile_version` | yes | Last modification time of the role profile the result is based on |
-| `priority` | no | Integer from 1 to 100 that orders open postings for applications, following fixed bands in the prompt (#123); empty when the model gave none or an invalid one |
+| `priority` | no | Written only by prompt version 3 on one day (#123) and no longer used (#125); empty otherwise |
 
-A posting is classified at most once per day, and results are only appended: the latest result per posting counts, earlier ones stay as history. Postings without a result are classified in later runs, newest first, within the limits per run. Afterwards, open postings that were classified exactly once, before the current day and without a priority, are classified once more, so that the shortlist can rank them (#123). In shadow mode nothing is filtered: the result is for calibration (#82). An answer that does not validate is stored as `unsure` and counted as an error of type `role-fit-invalid-answer`.
+A posting is classified at most once per day, and results are only appended: the latest valid result per posting counts, earlier ones stay as history; a result without a valid answer counts only while the posting has no valid one (#125). Postings without a result are classified in later runs, newest first, within the limits per run. In shadow mode nothing is filtered: the result is for calibration (#82). An answer that does not validate is stored as `unsure` and counted as an error of type `role-fit-invalid-answer`.
 
 ### `verdicts`
 
@@ -180,7 +180,7 @@ The candidate gives verdicts in the chat; Claude appends them to the verdict inb
 | --- | --- | --- |
 | `rank` | yes | Position in the application backlog, starting at 1 |
 | `fit` | yes | Latest role fit: `fits`, `unsure` or `does_not_fit` |
-| `priority` | no | Priority of the latest role fit, from 1 to 100 |
+| `priority` | no | Not used (#125); kept empty until the ranking of postings to apply to replaces it |
 | `title` | yes | Title of the posting |
 | `employer` | yes | Employer of the posting |
 | `location` | no | Location as published |
@@ -190,4 +190,4 @@ The candidate gives verdicts in the chat; Claude appends them to the verdict inb
 | `found_on` | yes | Date the posting was first found |
 | `posting_key` | yes | Posting the entry belongs to |
 
-Every run replaces all rows below the header. Open postings are listed: those whose latest role fit is `fits` or `unsure`, and any posting whose latest verdict is `keep`; a latest verdict `dismiss` always leaves a posting out. The order is strict: fit (`fits`, `unsure`, `does_not_fit`), then priority (empty last), then the newest found first. The rank is a proposal; the decision stays with the candidate (P1).
+Every run replaces all rows below the header. Open postings are listed: those whose role fit that counts is `fits` or `unsure`, and any posting whose latest verdict is `keep`; a latest verdict `dismiss` always leaves a posting out. The order is strict: fit (`fits`, `unsure`, `does_not_fit`), then postings whose latest verdict is `keep` before the others, then the newest found first (#125). The rank is a proposal; the decision stays with the candidate (P1).

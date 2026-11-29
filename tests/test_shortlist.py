@@ -7,7 +7,7 @@ from typing import Any
 
 import pytest
 
-from klarflux.models import PostingVerdict, RoleFit, RoleFitResult, Verdict
+from klarflux.models import INVALID_REASON, PostingVerdict, RoleFit, RoleFitResult, Verdict
 from klarflux.sheets import SheetsStorage, columns
 from klarflux.shortlist import NOTICE_FAILED, build, latest_role_fits, run_step
 from klarflux.storage import InMemoryStorage, StorageError
@@ -25,12 +25,14 @@ def item(number: int, found_on: date = DAY) -> Any:
     return posting(posting_key=key(number), url=key(number), found_on=found_on)
 
 
-def fit(number: int, value: str, priority: int | None, on: date = DAY) -> RoleFitResult:
+def fit(
+    number: int, value: str, priority: int | None, on: date = DAY, reason: str = "Synthetic reason."
+) -> RoleFitResult:
     return RoleFitResult(
         posting_key=key(number),
         classified_on=on,
         fit=RoleFit(value),
-        reason="Synthetic reason.",
+        reason=reason,
         model="fake-model",
         profile_version="v1",
         priority=priority,
@@ -41,26 +43,24 @@ def verdict(number: int, value: Verdict, on: date = DAY) -> PostingVerdict:
     return PostingVerdict(posting_key=key(number), given_on=on, verdict=value, taken_over_on=DAY)
 
 
-def test_order_is_fit_then_priority_then_newest() -> None:
+def test_order_is_fit_then_kept_then_newest() -> None:
     postings = [
         item(1),
-        item(2),
-        item(3, date(2026, 11, 20)),
-        item(4),
+        item(2, date(2026, 11, 20)),
+        item(3, date(2026, 11, 25)),
+        item(4, date(2026, 11, 10)),
         item(5),
-        item(6),
     ]
     fits = [
-        fit(1, "unsure", 95),
-        fit(2, "fits", 60),
-        fit(3, "fits", 80),
-        fit(4, "fits", 80),
-        fit(5, "fits", None),
-        fit(6, "does_not_fit", 10),
+        fit(1, "unsure", None),
+        fit(2, "fits", None),
+        fit(3, "fits", None),
+        fit(4, "fits", 10),
+        fit(5, "does_not_fit", None),
     ]
-    ranked = build(postings, fits, [])
-    assert [e.posting_key for e in ranked] == [key(4), key(3), key(2), key(5), key(1)]
-    assert [e.rank for e in ranked] == [1, 2, 3, 4, 5]
+    ranked = build(postings, fits, [verdict(4, Verdict.KEEP)])
+    assert [e.posting_key for e in ranked] == [key(4), key(3), key(2), key(1)]
+    assert [e.rank for e in ranked] == [1, 2, 3, 4]
 
 
 def test_verdicts_decide_what_is_open() -> None:
@@ -89,10 +89,22 @@ def test_latest_role_fit_counts() -> None:
     assert latest_role_fits([newer, older])[key(1)] == newer
 
 
+def test_invalid_answer_never_replaces_a_valid_one() -> None:
+    valid = fit(1, "fits", None, date(2026, 11, 28))
+    invalid = fit(1, "unsure", None, reason=INVALID_REASON)
+    assert not invalid.valid
+    assert latest_role_fits([valid, invalid])[key(1)] == valid
+    assert latest_role_fits([invalid])[key(1)] == invalid
+    later = fit(1, "does_not_fit", None, date(2026, 11, 30))
+    assert latest_role_fits([valid, invalid, later])[key(1)] == later
+
+
 def test_step_replaces_the_shortlist() -> None:
-    store = InMemoryStorage(postings=[item(1), item(2)], role_fits=[fit(1, "fits", 70)])
+    store = InMemoryStorage(
+        postings=[item(1, date(2026, 11, 20)), item(2)], role_fits=[fit(1, "fits", None)]
+    )
     assert run_step(store).entries == 1
-    store.role_fits.append(fit(2, "fits", 90))
+    store.role_fits.append(fit(2, "fits", None))
     step = run_step(store)
     assert step.entries == 2
     assert [e.posting_key for e in store.shortlist] == [key(2), key(1)]
