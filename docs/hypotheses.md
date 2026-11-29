@@ -156,3 +156,29 @@ Status: **open** (being tested), **confirmed**, **refuted**, **adapted** (change
 | **Review points** | After the candidate's first ten applications taken from the shortlist. |
 | **Status** | Open |
 | **Result** | — |
+
+### H12 — Discovering role names widens the search
+
+| | |
+| --- | --- |
+| **Statement** | Proposing unfamiliar role titles from postings that fit, or that the candidate applies to, and using them in retrieval finds fitting postings the candidate would not have searched for. |
+| **Origin** | The candidate, after a fitting role appeared under a title he had never searched for. |
+| **Used in** | Discover new role names (#143). |
+| **Signals for** | Approved role names yield postings that pass role fit or lead to apply decisions; the candidate recognises roles he did not know. |
+| **Signals against** | Proposed names are synonyms of known ones or yield mostly postings that do not fit. |
+| **Review points** | After the first proposals; after four weeks of use in retrieval. |
+| **Status** | Open |
+| **Result** | — |
+
+### H13 — An interview surfaces more evidence than CV and references
+
+| | |
+| --- | --- |
+| **Statement** | Interviewing the candidate station by station about CV and references yields considerably more usable experience inventory entries, including figures the candidate experienced, than the documents alone. |
+| **Origin** | The first application with the application skill surfaced more than ten new, confirmed entries during drafting. |
+| **Used in** | Inventory interview from CV and references (#144). |
+| **Signals for** | New entries per station, entries used in later applications, figures confirmed by the candidate. |
+| **Signals against** | Few new entries; entries that repeat the CV; figures that cannot be defended. |
+| **Review points** | After the interview of the first two stations; after the next three applications. |
+| **Status** | Open |
+| **Result** | — |
