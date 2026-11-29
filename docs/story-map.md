@@ -56,7 +56,7 @@ Revised by ADR-0020: coarse qualification judges role fit against a role profile
 
 ## Current state (29 November 2026)
 
-The MVP (stages 1 and 2) runs daily: LinkedIn alerts, employer career sitemaps and ATS boards (Ashby) feed the posting inventory; hard exclusions and role fit on the full posting text qualify postings; verdicts and apply decisions come from the chat; the shortlist ranks postings to apply to. Beyond the MVP, the application skill (ADR-0025, #135, #139) drafts cover letter and CV in a dialogue from the experience inventory.
+The MVP (stages 1 and 2) runs daily: LinkedIn alerts, employer career sitemaps and ATS boards (Ashby) feed the posting inventory; hard exclusions and role fit on the full posting text qualify postings; verdicts and apply decisions come from the chat; the shortlist ranks postings to apply to. Beyond the MVP, the application skill (ADR-0025, #135, #139) drafts cover letter and CV in a dialogue from the experience inventory. The [MVP review](mvp-review.md) (#146) lists what is still needed to close the MVP, starting with the employer litmus test before application documents are drafted.
 
 ## Order of the next increments
 
