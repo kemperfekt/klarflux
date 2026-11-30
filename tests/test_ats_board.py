@@ -52,7 +52,7 @@ class FakeFetcher:
 def job(number: int, title: str, **overrides: object) -> dict[str, object]:
     values: dict[str, object] = {
         "title": title,
-        "location": "Musterstadt",
+        "location": "Musterstadt, Germany",
         "workplaceType": "OnSite",
         "isRemote": False,
         "descriptionPlain": f"Synthetic posting text {number}.\nShape the product.",
@@ -100,7 +100,7 @@ def test_ashby_reply_gives_listed_postings() -> None:
     assert [p.title for p in postings] == ["Product Manager", "Product Owner"]
     first, second = postings
     assert first.url == "https://jobs.ashbyhq.com/example-board/1"
-    assert first.location == "Musterstadt (Hybrid)"
+    assert first.location == "Musterstadt, Germany (Hybrid)"
     assert second.location == "Remote"
     assert first.published_on == date(2026, 11, 20)
     assert first.text == "Synthetic posting text 1. Shape the product."
@@ -331,3 +331,18 @@ def test_greenhouse_and_lever_boards_join_collection() -> None:
         ("Example Platform Inc.", "Solutions Consultant 1"),
     ]
     assert step.errors == {}
+
+
+def test_postings_located_outside_the_region_are_skipped_early() -> None:
+    fetcher = FakeFetcher(
+        {
+            API: reply(
+                job(1, "Product Manager", location="Remote, United States", workplaceType="Remote"),
+                job(2, "Product Manager", location="Berlin"),
+                job(3, "Product Manager", location="Example City"),
+            )
+        }
+    )
+    step = collect([BOARD], set(), fetcher, TODAY, location_terms=("germany", "berlin"))
+    assert [p.location for p in step.postings] == ["Berlin"]
+    assert step.skipped == 2

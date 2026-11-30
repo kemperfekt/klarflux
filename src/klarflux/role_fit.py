@@ -27,7 +27,15 @@ from pydantic import BaseModel, ValidationError
 
 from klarflux.ai import Model, ModelError, Prices
 from klarflux.google_drive import Document
-from klarflux.models import INVALID_REASON, Posting, RoleFit, RoleFitResult, Source
+from klarflux.locations import open_to, terms_from_env
+from klarflux.models import (
+    INVALID_REASON,
+    Posting,
+    RoleFit,
+    RoleFitResult,
+    Source,
+    SourceType,
+)
 from klarflux.sanitize import clean_text
 from klarflux.storage import Storage
 
@@ -227,7 +235,12 @@ def run_step(
         return step
     text_for = _text_for(storage, text_reader) if text_reader else None
     classified = storage.role_fit_keys()
-    todo = [p for p in reversed(storage.all_postings()) if p.posting_key not in classified]
+    outside = _outside_region(storage, terms_from_env(env))
+    todo = [
+        p
+        for p in reversed(storage.all_postings())
+        if p.posting_key not in classified and not outside(p)
+    ]
     outcome = classify(
         todo,
         document.text,
@@ -249,6 +262,19 @@ def run_step(
     if outcome.stopped_by_cap:
         step.notices.append(NOTICE_CAP)
     return step
+
+
+def _outside_region(storage: Storage, terms: tuple[str, ...]) -> Callable[[Posting], bool]:
+    """Job board postings located outside the candidate's region are not classified (#172)."""
+    try:
+        boards = {s.source_id for s in storage.active_sources() if s.type is SourceType.ATS_BOARD}
+    except Exception:
+        boards = set()
+
+    def outside(posting: Posting) -> bool:
+        return posting.source_id in boards and not open_to(posting.location, terms)
+
+    return outside
 
 
 def _text_for(storage: Storage, reader: Callable[[Source, str], str | None]) -> TextFor | None:
