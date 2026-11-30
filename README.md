@@ -64,7 +64,7 @@ The mailbox never leaves Google: the daily run can read only the alert buffer, a
 | Ranking of postings to apply to (#128) | Done |
 | Application skill: cover letter and CV in a dialogue (#135) | Done |
 
-Retrieval runs every morning at 04:30 UTC; the [setup guide](docs/setup-google.md#11-daily-run) explains how to pause it and how to troubleshoot a failed run.
+Retrieval runs every morning between 07:00 and 08:00 German time, started by the alert export (ADR-0026), and can be started by hand; the [setup guide](docs/setup-google.md#11-daily-run) explains how to pause it and how to troubleshoot a failed run.
 
 Several features rest on hypotheses that are tested in use; see the [hypothesis register](docs/hypotheses.md).
 

@@ -3,15 +3,17 @@ name: Retrieve postings
 # Reads the alert buffer as the service account (Workload Identity Federation,
 # ADR-0017), extracts postings from job alerts, skips known postings and
 # appends new ones to the Klarflux sheet (#8). Logs counts only (P8).
-# Runs every morning (#20) and can be started by hand; writes a content-free
-# summary on the run page.
+# Started every morning by the alert export through the GitHub API (ADR-0026)
+# and by hand; writes a content-free summary on the run page.
 
 on:
-  schedule:
-    # 04:30 UTC: 05:30 in German winter time, 06:30 in summer time.
-    # GitHub often starts scheduled runs some minutes late.
-    - cron: "30 4 * * *"
   workflow_dispatch:
+    inputs:
+      trigger:
+        description: "scheduled when started by the alert export, manual otherwise"
+        type: choice
+        options: [manual, scheduled]
+        default: manual
 
 # One run at a time; a run that starts while another is in progress waits.
 concurrency:
@@ -52,4 +54,5 @@ jobs:
           KLARFLUX_VERDICT_INBOX_ID: ${{ secrets.KLARFLUX_VERDICT_INBOX_ID }}
           KLARFLUX_SOURCE_INBOX_ID: ${{ secrets.KLARFLUX_SOURCE_INBOX_ID }}
           KLARFLUX_ANTHROPIC_API_KEY: ${{ secrets.KLARFLUX_ANTHROPIC_API_KEY }}
+          KLARFLUX_RUN_TRIGGER: ${{ inputs.trigger }}
         run: uv run --no-dev python -m klarflux.retrieve

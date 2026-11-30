@@ -149,7 +149,10 @@ def run_id(now: datetime) -> str:
 
 
 def run_trigger() -> RunTrigger:
+    """Daily runs are started by the alert export (ADR-0026) or a GitHub schedule."""
     if os.environ.get("GITHUB_EVENT_NAME") == "schedule":
+        return RunTrigger.SCHEDULED
+    if os.environ.get("KLARFLUX_RUN_TRIGGER") == RunTrigger.SCHEDULED:
         return RunTrigger.SCHEDULED
     return RunTrigger.MANUAL
 

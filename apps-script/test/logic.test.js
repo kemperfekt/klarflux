@@ -87,3 +87,24 @@ test("Base64 variants are normalised to padded URL-safe Base64", () => {
     assert.equal(Buffer.from(normalised, "base64url").toString("utf8"), text);
   }
 });
+
+test("the daily run starts at the first export from 07:00, once per day", () => {
+  assert.equal(logic.shouldStartRun("2026-11-30", 6, "2026-11-29"), false);
+  assert.equal(logic.shouldStartRun("2026-11-30", 7, "2026-11-29"), true);
+  assert.equal(logic.shouldStartRun("2026-11-30", 8, "2026-11-30"), false);
+  assert.equal(logic.shouldStartRun("2026-11-30", 15, undefined), true);
+});
+
+test("the dispatch request runs the workflow on main as a scheduled run", () => {
+  const request = logic.dispatchRequest("owner/repo", logic.DEFAULT_WORKFLOW, "t0ken");
+  assert.equal(
+    request.url,
+    "https://api.github.com/repos/owner/repo/actions/workflows/retrieve-postings.yml/dispatches",
+  );
+  assert.equal(request.options.method, "post");
+  assert.equal(request.options.headers.Authorization, "Bearer t0ken");
+  assert.deepEqual(JSON.parse(request.options.payload), {
+    ref: "main",
+    inputs: { trigger: "scheduled" },
+  });
+});

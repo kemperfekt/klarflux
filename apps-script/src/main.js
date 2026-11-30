@@ -6,6 +6,11 @@
  *   LABEL      name of the Gmail label with job alerts (set by the candidate)
  *   FOLDER_ID  buffer folder, created by setup()
  *   EXPORTED   JSON map of exported message IDs to export time (managed here)
+ *   GITHUB_TOKEN       fine-grained token that may only run workflows in the
+ *                      repository (ADR-0026); without it, no run is started
+ *   GITHUB_REPOSITORY  owner/name of the repository
+ *   GITHUB_WORKFLOW    workflow file, default retrieve-postings.yml
+ *   LAST_RUN_START     local date of the last started run (managed here)
  *
  * Messages are only read; labels and read status are never changed.
  * Logs contain counts only (P8).
@@ -62,9 +67,31 @@ function exportAlerts() {
 
     const deleted = deleteExpired(folderId, retentionCutoff(now));
     console.log(`alerts.export listed=${ids.length} exported=${fresh.length} deleted=${deleted}`);
+    startDailyRun(props, now);
   } finally {
     lock.releaseLock();
   }
+}
+
+/** Start the daily retrieval run once per day after an export (ADR-0026). */
+function startDailyRun(props, now) {
+  const token = props.getProperty("GITHUB_TOKEN");
+  const repository = props.getProperty("GITHUB_REPOSITORY");
+  if (!token || !repository) {
+    return;
+  }
+  const localDate = Utilities.formatDate(now, "Europe/Berlin", "yyyy-MM-dd");
+  const localHour = Number(Utilities.formatDate(now, "Europe/Berlin", "H"));
+  if (!shouldStartRun(localDate, localHour, props.getProperty("LAST_RUN_START"))) {
+    return;
+  }
+  const workflow = props.getProperty("GITHUB_WORKFLOW") || DEFAULT_WORKFLOW;
+  const request = dispatchRequest(repository, workflow, token);
+  const status = UrlFetchApp.fetch(request.url, request.options).getResponseCode();
+  if (status === 204) {
+    props.setProperty("LAST_RUN_START", localDate);
+  }
+  console.log(`run.start status=${status}`);
 }
 
 function findLabelId(name) {

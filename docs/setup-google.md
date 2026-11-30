@@ -98,11 +98,23 @@ In the repository: *Settings → Secrets and variables → Actions → New repos
 
 ## 11. Daily run
 
-*Retrieve postings* runs every morning at 04:30 UTC, which is 05:30 in German winter time and 06:30 in summer time; GitHub schedules in UTC only. GitHub often starts scheduled runs 5 to 30 minutes late. A manual start (*Run workflow*) is still possible; if a run is already in progress, the new one waits for it.
+The alert export starts *Retrieve postings* once a day, at its first export from 07:00 German time, so usually between 07:00 and 08:00 (ADR-0026). GitHub's own schedule is not used: it started runs late or not at all. A manual start (*Actions → Retrieve postings → Run workflow*) is possible at any time; if a run is already in progress, the new one waits for it.
 
-Each run shows a summary at the top of its run page (*Actions → Retrieve postings → a run*): run ID, trigger, status, error type and counts, never posting content. When a run fails, GitHub sends an e-mail to the person who last changed the schedule in the workflow file; the summary is one click away from it.
+To let the export start the run:
 
-To pause the daily run, open *Actions → Retrieve postings → ⋯ → Disable workflow*; *Enable workflow* resumes it. In public repositories GitHub disables scheduled workflows after 60 days without repository activity; enabling the workflow resumes it.
+1. On GitHub, open *Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token*.
+2. Name: `Klarflux daily run`. Expiration: at most one year; note the date, the token must be renewed then. Resource owner: your account. Repository access: *Only select repositories* → the Klarflux repository.
+3. Permissions → *Repository permissions*: **Actions: Read and write**. Leave every other permission at *No access*. Generate the token and copy it.
+4. In the Apps Script project *Klarflux alert export*, replace `appsscript.json`, `main.gs` and `logic.gs` with the current versions from [`apps-script/src/`](../apps-script/src/).
+5. *Project settings → Script properties*: add `GITHUB_TOKEN` with the token and `GITHUB_REPOSITORY` with `owner/name` of the repository.
+6. Select the function `setup` and click **Run**. Google asks once more for permission, now also to connect to an external service (GitHub).
+7. The next morning, *Executions* shows a line `run.start status=204`, and the run log a run with trigger `scheduled`. Another status code means the start failed; the export retries every hour until a start succeeds.
+
+Without `GITHUB_TOKEN`, the export works as before and starts no run.
+
+Each run shows a summary at the top of its run page (*Actions → Retrieve postings → a run*): run ID, trigger, status, error type and counts, never posting content. When a run fails, GitHub sends an e-mail to the account that started it, which for the daily run is the token's owner; the summary is one click away from it.
+
+To pause the daily run, remove `GITHUB_TOKEN` from the script properties, or open *Actions → Retrieve postings → ⋯ → Disable workflow*; *Enable workflow* resumes it.
 
 ## 12. AI model access for role fit
 

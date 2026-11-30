@@ -19,6 +19,7 @@ from klarflux.retrieve import (
     report,
     retrieve,
     run_and_log,
+    run_trigger,
 )
 from klarflux.role_fit import Step, run_step
 from klarflux.sheets import SheetsStorage
@@ -147,6 +148,16 @@ def test_successful_run_leaves_one_row(monkeypatch: pytest.MonkeyPatch) -> None:
     assert run.error_types == ("no-postings",)
     assert run.finished_at - run.started_at == timedelta(seconds=42)
     assert run.cost_eur == 0
+
+
+def test_run_started_by_the_alert_export_counts_as_scheduled(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("GITHUB_EVENT_NAME", "workflow_dispatch")
+    monkeypatch.setenv("KLARFLUX_RUN_TRIGGER", "scheduled")
+    assert run_trigger() is RunTrigger.SCHEDULED
+    monkeypatch.setenv("KLARFLUX_RUN_TRIGGER", "manual")
+    assert run_trigger() is RunTrigger.MANUAL
 
 
 def test_manual_run_without_errors_succeeds(monkeypatch: pytest.MonkeyPatch) -> None:
