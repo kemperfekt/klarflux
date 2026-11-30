@@ -122,7 +122,7 @@ Every posting that passed coarse qualification is handed over exactly once. A ru
 | Column | Required | Meaning |
 | --- | --- | --- |
 | `run_id` | yes | Identifier of the run |
-| `trigger` | yes | `scheduled` or `manual` |
+| `trigger` | yes | `scheduled` for the daily run started by the alert export (ADR-0026), `manual` for a start by hand |
 | `started_at` | yes | Start timestamp |
 | `finished_at` | yes | End timestamp |
 | `status` | yes | `succeeded`, `partial` or `failed` |
