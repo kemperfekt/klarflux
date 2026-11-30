@@ -51,6 +51,7 @@ The mailbox never leaves Google: the daily run can read only the alert buffer, a
 | Job boards of Greenhouse and Lever (#120) | Done |
 | Remote job board Himalayas searched with approved role names (#169) | Done |
 | Early selection by location for job boards (#172) | Done |
+| Role fit reads remote board texts later and rechecks unsure results once (#174) | Done |
 | Extract postings from alerts of the BA job search (#164) | Done |
 | New postings only (#8) | Done |
 | Review queue (#10) | Done |

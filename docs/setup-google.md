@@ -151,6 +151,8 @@ An employer whose postings are published through the public job board of its app
 
 A remote job board is added with the type `portal` and an address that names board and country, such as `himalayas:DE` (#169, spike 0006). Each run searches it once per approved role name (step 16) for remote postings open to that country, newest first, up to `KLARFLUX_REMOTE_BOARD_MAX_PAGES` pages of 20 per name (repository variable, default 2). The employer is the company the posting names; the shortlist links to the posting on the board, as the board's terms require. Optional: create a free API key at himalayas.app and store it as the GitHub secret `KLARFLUX_HIMALAYAS_API_KEY` for higher request limits.
 
+Role fit reads the text of a remote job board posting through the same API, also in a later run (#174). Postings classified as "unsure" without their text can be checked once more: set the repository variable `KLARFLUX_ROLE_FIT_RECHECK_BEFORE` to a date, such as `2026-12-01`; from that day on, postings of remote job boards whose latest role fit is "unsure" and older than that date are classified again with text, after the new postings and within the limits per run. Each posting is rechecked at most once per date; the run summary counts rechecked postings.
+
 ## 15. Application skill
 
 The application skill drafts cover letter and CV in a dialogue (ADR-0025, #135). It runs in the candidate's own agent session, not in the daily run.

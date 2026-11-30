@@ -181,3 +181,28 @@ def test_run_step_skips_without_portal_and_reads_settings() -> None:
     store = InMemoryStorage(sources=[PORTAL], stored_role_names=[name("Implementation Manager")])
     run_step(store, TODAY, {"KLARFLUX_REMOTE_BOARD_MAX_PAGES": "1"}, fetcher)
     assert fetcher.requested == [search_url("DE", "Implementation Manager", 1)]
+
+
+def test_texts_of_earlier_runs_are_read_once_per_company() -> None:
+    from klarflux.remote_board import RemoteTexts, company_url
+
+    page = company_url("DE", "example-vendor", 1)
+    fetcher = FakeFetcher({page: reply(job(7), job(8, description=""))})
+    read = RemoteTexts(fetcher)
+    url = "https://himalayas.app/companies/example-vendor/jobs/role-7?utm_source=api"
+    assert read(PORTAL, url) == "Lead customer rollouts & onboarding."
+    assert read(PORTAL, "https://himalayas.app/companies/example-vendor/jobs/role-8") is None
+    assert read(PORTAL, "https://example.com/jobs/1") is None
+    assert fetcher.requested == [page, company_url("DE", "example-vendor", 2)]
+    assert remote_board.TEXTS.keys() == {
+        "https://himalayas.app/companies/example-vendor/jobs/role-7"
+    }
+
+
+def test_api_key_goes_to_the_board_client_only() -> None:
+    from klarflux.remote_board import api_fetcher
+
+    assert api_fetcher({"KLARFLUX_HIMALAYAS_API_KEY": "synthetic"}).headers["Authorization"] == (
+        "Bearer synthetic"
+    )
+    assert "Authorization" not in api_fetcher({}).headers

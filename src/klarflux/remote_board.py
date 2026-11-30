@@ -181,9 +181,61 @@ def collect(
     return step
 
 
-def text(source: Source, url: str) -> str | None:
-    """The posting text read in this run, or ``None``."""
-    return TEXTS.get(canonical(url))
+COMPANY = re.compile(r"^https://himalayas\.app/companies/(?P<company>[^/]+)/jobs/")
+
+
+def company_url(country: str, company: str, page: int) -> str:
+    parameters = {"company": company, "country": country, "page": page}
+    return f"{HIMALAYAS_SEARCH}?{urlencode(parameters)}"
+
+
+class RemoteTexts:
+    """Posting texts of remote job board postings for role fit (#105, #174).
+
+    A text read in this run is used directly; otherwise the company's open
+    postings are searched once, so later runs still classify with text.
+    Texts are kept in memory only.
+    """
+
+    def __init__(self, fetcher: Fetcher, max_pages: int = DEFAULT_MAX_PAGES + 1) -> None:
+        self.fetcher = fetcher
+        self.max_pages = max_pages
+        self._searched: set[tuple[str, str]] = set()
+
+    def __call__(self, source: Source, url: str) -> str | None:
+        key = canonical(url)
+        if key in TEXTS:
+            return TEXTS[key]
+        board, company = ADDRESS.match(source.address.strip()), COMPANY.match(key)
+        if board is None or company is None:
+            return None
+        wanted = (board["country"], company["company"])
+        if wanted not in self._searched:
+            self._searched.add(wanted)
+            self._read_company(*wanted)
+        return TEXTS.get(key)
+
+    def _read_company(self, country: str, company: str) -> None:
+        today = datetime.now(UTC).date()
+        for page in range(1, self.max_pages + 1):
+            try:
+                found = parse_himalayas(
+                    self.fetcher.get(company_url(country, company, page)), today
+                )
+            except (FetchError, ValueError):
+                return
+            if not found:
+                return
+            for posting, text in found:
+                if text:
+                    TEXTS.setdefault(posting.posting_key, text)
+
+
+def api_fetcher(env: Mapping[str, str], delay: float = DEFAULT_DELAY_SECONDS) -> UrlFetcher:
+    """A client for the Himalayas API; the API key, when set, goes to Himalayas only."""
+    key = env.get("KLARFLUX_HIMALAYAS_API_KEY", "")
+    headers = {"Authorization": f"Bearer {key}"} if key else {}
+    return UrlFetcher(delay_seconds=delay, headers=headers)
 
 
 def run_step(
@@ -213,13 +265,11 @@ def run_step(
         rules = storage.active_rules()
     except Exception:
         rules = []
-    key = env.get("KLARFLUX_HIMALAYAS_API_KEY", "")
-    headers = {"Authorization": f"Bearer {key}"} if key else {}
     return collect(
         sources,
         approved_names(storage),
         storage.known_posting_keys(),
-        fetcher or UrlFetcher(delay_seconds=delay, headers=headers),
+        fetcher or api_fetcher(env, delay),
         today,
         rules=rules,
         max_pages=max_pages,
