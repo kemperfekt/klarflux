@@ -186,6 +186,7 @@ class Step:
     """Outcome of the role fit step of a run: technical figures and notices only."""
 
     classified: int = 0
+    rechecked: int = 0
     with_text: int = 0
     cost_eur: Decimal = Decimal(0)
     errors: Counter[str] = field(default_factory=Counter)
@@ -236,11 +237,10 @@ def run_step(
     text_for = _text_for(storage, text_reader) if text_reader else None
     classified = storage.role_fit_keys()
     outside = _outside_region(storage, terms_from_env(env))
-    todo = [
-        p
-        for p in reversed(storage.all_postings())
-        if p.posting_key not in classified and not outside(p)
-    ]
+    newest_first = list(reversed(storage.all_postings()))
+    todo = [p for p in newest_first if p.posting_key not in classified and not outside(p)]
+    recheck = _to_recheck(storage, newest_first, env, today)
+    todo += recheck
     outcome = classify(
         todo,
         document.text,
@@ -254,6 +254,8 @@ def run_step(
     )
     storage.append_role_fits(outcome.results)
     step.classified = len(outcome.results)
+    again = {p.posting_key for p in recheck}
+    step.rechecked = sum(1 for r in outcome.results if r.posting_key in again)
     step.with_text = outcome.with_text
     step.cost_eur = outcome.cost_eur
     step.errors.update(outcome.failures)
@@ -262,6 +264,38 @@ def run_step(
     if outcome.stopped_by_cap:
         step.notices.append(NOTICE_CAP)
     return step
+
+
+def _to_recheck(
+    storage: Storage, postings: Sequence[Posting], env: Mapping[str, str], today: date
+) -> list[Posting]:
+    """Remote job board postings left unsure before a date, classified once more (#174).
+
+    A result given on or after ``KLARFLUX_ROLE_FIT_RECHECK_BEFORE`` is never
+    rechecked, and nothing is rechecked before that date has come, so every
+    posting is rechecked at most once per date set.
+    """
+    try:
+        before = date.fromisoformat(env.get("KLARFLUX_ROLE_FIT_RECHECK_BEFORE", "").strip())
+    except ValueError:
+        return []
+    if before > today:
+        return []
+    try:
+        portals = {s.source_id for s in storage.active_sources() if s.type is SourceType.PORTAL}
+        latest: dict[str, RoleFitResult] = {}
+        for result in storage.all_role_fits():
+            latest[result.posting_key] = result
+    except Exception:
+        return []
+    return [
+        p
+        for p in postings
+        if p.source_id in portals
+        and p.posting_key in latest
+        and latest[p.posting_key].fit is RoleFit.UNSURE
+        and latest[p.posting_key].classified_on < before
+    ]
 
 
 def _outside_region(storage: Storage, terms: tuple[str, ...]) -> Callable[[Posting], bool]:

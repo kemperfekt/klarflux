@@ -370,17 +370,26 @@ def role_fit_step(storage: Storage, today: date) -> Step:
         delay = float(os.environ.get("KLARFLUX_SITEMAP_DELAY_SECONDS", DEFAULT_DELAY_SECONDS))
     except ValueError:
         delay = DEFAULT_DELAY_SECONDS
-    reader = text_reader(UrlFetcher(delay_seconds=delay))
+    from klarflux.remote_board import api_fetcher
+
+    reader = text_reader(UrlFetcher(delay_seconds=delay), api_fetcher(os.environ, delay))
     return run_step(storage, today, os.environ, read_document, model_from_env, reader)
 
 
-def text_reader(fetcher: Fetcher) -> Callable[[Source, str], str | None]:
-    """Posting texts for role fit (#105): read per source type, ``None`` where there is none."""
+def text_reader(
+    fetcher: Fetcher, remote_fetcher: Fetcher | None = None
+) -> Callable[[Source, str], str | None]:
+    """Posting texts for role fit (#105): read per source type, ``None`` where there is none.
+
+    ``remote_fetcher`` reads remote job boards; it may carry their API key, which
+    must never reach other sites.
+    """
     from klarflux.ats_board import BoardTexts
     from klarflux.career_sitemap import TextReader
-    from klarflux.remote_board import text as remote_text
+    from klarflux.remote_board import RemoteTexts
 
     pages, boards = TextReader(fetcher), BoardTexts(fetcher)
+    remote_text = RemoteTexts(remote_fetcher or fetcher)
 
     def read(source: Source, url: str) -> str | None:
         if source.type is SourceType.CAREER_SITEMAP:
@@ -499,6 +508,7 @@ def main(
     log_event(
         "postings.role_fit",
         classified=step.classified,
+        rechecked=step.rechecked,
         with_text=step.with_text,
         title_only=step.classified - step.with_text,
         notices=len(step.notices),

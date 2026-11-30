@@ -264,3 +264,63 @@ def test_job_board_postings_outside_the_region_are_not_classified() -> None:
     step = run_step(store, TODAY, ENV, lambda _: document(), lambda: FakeModel())
     assert step.classified == 2
     assert store.role_fit_keys() == {at_home.posting_key, from_alert.posting_key}
+
+
+def test_unsure_remote_board_results_are_rechecked_once_before_the_date() -> None:
+    from klarflux.models import RoleFitResult
+
+    portal = source(source_id="himalayas-de", type="portal", address="himalayas:DE", name="H")
+
+    def remote(n: int) -> Posting:
+        key = f"https://himalayas.app/companies/example/jobs/role-{n}"
+        return posting(posting_key=key, url=key, source_id="himalayas-de")
+
+    def result(p: Posting, fit: RoleFit, day: date) -> RoleFitResult:
+        return RoleFitResult(
+            posting_key=p.posting_key,
+            classified_on=day,
+            fit=fit,
+            reason="Synthetic reason.",
+            model="example-model",
+            profile_version="v1",
+        )
+
+    early, late = date(2026, 11, 20), TODAY
+    unsure, fitting, recent, alert, new = (
+        remote(1),
+        remote(2),
+        remote(3),
+        posting(posting_key="https://jobs.example.com/alert"),
+        remote(4),
+    )
+    store = InMemoryStorage(
+        sources=[portal, source()],
+        postings=[unsure, fitting, recent, alert, new],
+        role_fits=[
+            result(unsure, RoleFit.UNSURE, early),
+            result(fitting, RoleFit.FITS, early),
+            result(recent, RoleFit.UNSURE, late),
+            result(alert, RoleFit.UNSURE, early),
+        ],
+    )
+    future = ENV | {"KLARFLUX_ROLE_FIT_RECHECK_BEFORE": "2026-12-01"}
+    first = run_step(store, TODAY, future, lambda _: document(), lambda: FakeModel())
+    assert first.rechecked == 0
+    store.role_fits = store.role_fits[:4]
+    env = ENV | {"KLARFLUX_ROLE_FIT_RECHECK_BEFORE": TODAY.isoformat()}
+    step = run_step(store, TODAY, env, lambda _: document(), lambda: FakeModel())
+    assert step.classified == 2
+    assert step.rechecked == 1
+    assert [r.posting_key for r in store.role_fits[4:]] == [new.posting_key, unsure.posting_key]
+    again = run_step(store, TODAY, env, lambda _: document(), lambda: FakeModel())
+    assert again.classified == 0
+    assert (
+        run_step(
+            store,
+            TODAY,
+            ENV | {"KLARFLUX_ROLE_FIT_RECHECK_BEFORE": "soon"},
+            lambda _: document(),
+            lambda: FakeModel(),
+        ).classified
+        == 0
+    )

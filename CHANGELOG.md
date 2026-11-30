@@ -24,6 +24,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Role fit reads the text of remote job board postings also in later runs, and rechecks "unsure" results of these postings once from the date in `KLARFLUX_ROLE_FIT_RECHECK_BEFORE` (#174).
 - Early selection by location for job boards: postings located only outside Germany, the DACH region, Europe or EMEA are skipped before storing, and stored ones are not given to role fit (#172).
 - Remote job board Himalayas as a `portal` source: searched once per approved role name for remote postings open to a country, with the posting's company as employer and a link back to the board (#169).
 - Spike 0006: remote job boards with official feeds; Himalayas fits best, then Arbeitnow (#167).
