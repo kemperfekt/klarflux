@@ -53,7 +53,7 @@ New columns are added by the story that needs them, together with the model chan
 | --- | --- | --- |
 | `source_id` | yes | Stable identifier of the source |
 | `type` | yes | `email_alert`, `ats_board`, `career_page`, `portal` or `career_sitemap` |
-| `address` | yes | URL, search query or Gmail label, depending on the type; for `ats_board` the provider and board, such as `ashby:example` (#7), `greenhouse:example` or `lever:example` (#120) |
+| `address` | yes | URL, search query or Gmail label, depending on the type; for `ats_board` the provider and board, such as `ashby:example` (#7), `greenhouse:example` or `lever:example` (#120); for `portal` the board and country, such as `himalayas:DE` (#169) |
 | `interval_days` | yes | Query interval in days; default 1 |
 | `status` | yes | `active`, `paused`, `removed` or `not_supported` |
 | `status_reason` | no | Reason for the status; required for `not_supported` |

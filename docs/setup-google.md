@@ -149,6 +149,8 @@ Each run fetches at most 50 new posting pages (`KLARFLUX_SITEMAP_MAX_PAGES`), on
 
 An employer whose postings are published through the public job board of its applicant tracking system is added with the type `ats_board` and an address that names provider and board, such as `ashby:example` for the board `jobs.ashbyhq.com/example`, `greenhouse:example` for `boards.greenhouse.io/example` or `lever:example` for `jobs.lever.co/example` (#120); the `name` is used as employer (#7). Each run reads every active board once; the run summary shows job board postings and those skipped early.
 
+A remote job board is added with the type `portal` and an address that names board and country, such as `himalayas:DE` (#169, spike 0006). Each run searches it once per approved role name (step 16) for remote postings open to that country, newest first, up to `KLARFLUX_REMOTE_BOARD_MAX_PAGES` pages of 20 per name (repository variable, default 2). The employer is the company the posting names; the shortlist links to the posting on the board, as the board's terms require. Optional: create a free API key at himalayas.app and store it as the GitHub secret `KLARFLUX_HIMALAYAS_API_KEY` for higher request limits.
+
 ## 15. Application skill
 
 The application skill drafts cover letter and CV in a dialogue (ADR-0025, #135). It runs in the candidate's own agent session, not in the daily run.
@@ -201,6 +203,8 @@ Look up the error type from the run summary or the run log. The run ID (`gh-<num
 | `source-inbox-unreadable` | partial | The source inbox cannot be read. | Step 14: sharing and secret |
 | `sitemap-blocked` | partial | A career sitemap is disallowed by the site's robots.txt, or the robots.txt could not be read. | Check the address; if the site disallows access, set the source to `paused` |
 | `sitemap-unreadable` | partial | A career sitemap could not be fetched or parsed; the next run tries again. | Check the address in the source register |
+| `portal-unreadable` | partial | A remote job board could not be searched; the next run tries again. | Recurs: check the API key or the board's status |
+| `portal-unsupported` | partial | A `portal` source names an unknown board or country. | Check the address, such as `himalayas:DE` |
 | `posting-page-unreadable` | partial | Some posting pages could not be fetched or had no title; the next run tries again. | Recurs: the site layout may have changed |
 | `role-fit-invalid-answer` | partial | The model's answer for a posting did not validate; the posting is stored as *unsure*. | Usually harmless; if frequent, the prompt needs an update |
 
