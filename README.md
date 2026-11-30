@@ -49,6 +49,7 @@ The mailbox never leaves Google: the daily run can read only the alert buffer, a
 | Alert export and keyless Google access | Done |
 | Extract postings from LinkedIn alerts (#6) | Done |
 | Job boards of Greenhouse and Lever (#120) | Done |
+| Extract postings from alerts of the BA job search (#164) | Done |
 | New postings only (#8) | Done |
 | Review queue (#10) | Done |
 | Run log (#21) | Done |

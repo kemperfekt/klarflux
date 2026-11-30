@@ -17,13 +17,14 @@ from email.utils import parseaddr
 from pydantic import AwareDatetime, BaseModel, ConfigDict, ValidationError
 
 from klarflux.models import Posting
-from klarflux.sources import linkedin_alert
+from klarflux.sources import ba_jobsuche_alert, linkedin_alert
 
 Parser = Callable[..., list[Posting]]
 
 # Sender address -> (source id in the source register, parser)
 PARSERS: dict[str, tuple[str, Parser]] = {
     linkedin_alert.SENDER: ("linkedin-alerts", linkedin_alert.parse),
+    ba_jobsuche_alert.SENDER: ("ba-jobsuche-alerts", ba_jobsuche_alert.parse),
 }
 
 
@@ -79,7 +80,7 @@ def extract(files: Iterable[bytes]) -> Extraction:
         found_on: date = message.received_at.date()
         try:
             postings = parse(message.body, source_id=source_id, found_on=found_on)
-        except linkedin_alert.AlertParseError:
+        except (linkedin_alert.AlertParseError, ba_jobsuche_alert.AlertParseError):
             result.errors["no_postings"] += 1
             continue
         except ValidationError:

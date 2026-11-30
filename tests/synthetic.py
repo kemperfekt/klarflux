@@ -61,6 +61,12 @@ def alert_message(name: str) -> dict[str, Any]:
     return cast(dict[str, Any], json.loads((ALERTS / f"{name}.json").read_text(encoding="utf-8")))
 
 
+def ba_alert_message(name: str) -> dict[str, Any]:
+    """One synthetic alert record of the BA job search (#164); kept apart from ``alert_files``."""
+    path = FIXTURES / "ba_alerts" / f"{name}.json"
+    return cast(dict[str, Any], json.loads(path.read_text(encoding="utf-8")))
+
+
 def alert_files() -> list[bytes]:
     """All synthetic alert records as raw buffer files, sorted by name."""
     return [path.read_bytes() for path in sorted(ALERTS.glob("*.json"))]
