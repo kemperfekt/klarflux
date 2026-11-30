@@ -80,7 +80,7 @@ def test_board_url_names_provider_and_board() -> None:
     assert board_url("ashby:example-board") is not None
     url, _ = board_url(" ashby:example-board ") or ("", None)
     assert url == API
-    assert board_url("greenhouse:example") is None
+    assert board_url("workday:example") is None
     assert board_url("ashby:") is None
     assert board_url("https://jobs.ashbyhq.com/example-board") is None
     assert board_url("ashby:../other") is None
@@ -197,3 +197,137 @@ def test_board_postings_join_the_run(step_summary: Path) -> None:
 def test_board_sources_need_a_name() -> None:
     with pytest.raises(ValueError):
         Source.model_validate(BOARD.model_dump() | {"name": None})
+
+
+# Greenhouse and Lever (#120)
+
+
+def greenhouse_reply(*jobs: dict[str, object]) -> bytes:
+    return json.dumps({"jobs": list(jobs), "meta": {"total": len(jobs)}}).encode()
+
+
+def greenhouse_job(number: int, **overrides: object) -> dict[str, object]:
+    return {
+        "id": number,
+        "title": f"Implementation Manager {number}",
+        "absolute_url": f"https://boards.greenhouse.io/example-vendor/jobs/{number}?gh_src=feed",
+        "location": {"name": "Remote, Germany"},
+        "first_published": "2026-11-27T10:00:00-05:00",
+        "updated_at": "2026-11-28T10:00:00-05:00",
+        "content": "&lt;p&gt;Lead customer rollouts &amp;amp; onboarding.&lt;/p&gt;",
+    } | overrides
+
+
+def lever_job(number: int, **overrides: object) -> dict[str, object]:
+    return {
+        "id": f"0000-{number}",
+        "text": f"Solutions Consultant {number}",
+        "hostedUrl": f"https://jobs.lever.co/example-vendor/0000-{number}",
+        "categories": {"location": "Germany", "commitment": "Full-time"},
+        "workplaceType": "remote",
+        "createdAt": 1795996800000,
+        "descriptionPlain": "Guide enterprise customers from kickoff to go-live.",
+        "lists": [
+            {"text": "What you do", "content": "<li>Run workshops</li><li>Plan rollouts</li>"}
+        ],
+        "additionalPlain": "",
+    } | overrides
+
+
+def test_greenhouse_and_lever_boards_are_supported() -> None:
+    from klarflux.ats_board import GREENHOUSE_API
+
+    gh_url, _ = board_url("greenhouse:example-vendor") or ("", None)
+    assert gh_url == GREENHOUSE_API.format(board="example-vendor")
+    url, _ = board_url("lever:example-vendor") or ("", None)
+    assert url == "https://api.lever.co/v0/postings/example-vendor?mode=json"
+    assert board_url("workday:example-vendor") is None
+
+
+def test_greenhouse_reply_gives_postings_with_plain_text() -> None:
+    from klarflux.ats_board import parse_greenhouse
+
+    postings = parse_greenhouse(
+        greenhouse_reply(
+            greenhouse_job(1),
+            greenhouse_job(2, location=None, first_published=None),
+            {"title": "No link"},
+        )
+    )
+    assert [p.title for p in postings] == ["Implementation Manager 1", "Implementation Manager 2"]
+    first, second = postings
+    assert first.url == "https://boards.greenhouse.io/example-vendor/jobs/1"
+    assert first.location == "Remote, Germany"
+    assert first.published_on == date(2026, 11, 27)
+    assert first.text == "Lead customer rollouts & onboarding."
+    assert second.location is None
+    assert second.published_on == date(2026, 11, 28)
+
+
+def test_lever_reply_gives_postings_with_workplace_and_lists() -> None:
+    from klarflux.ats_board import parse_lever
+
+    postings = parse_lever(
+        json.dumps(
+            [
+                lever_job(1),
+                lever_job(2, workplaceType="on-site", categories={}, createdAt="soon"),
+                {"text": "No link"},
+            ]
+        ).encode()
+    )
+    assert [p.title for p in postings] == ["Solutions Consultant 1", "Solutions Consultant 2"]
+    first, second = postings
+    assert first.location == "Germany (Remote)"
+    assert first.published_on is not None
+    assert "Run workshops" in first.text and "kickoff to go-live" in first.text
+    assert second.location is None
+    assert second.published_on is None
+
+
+@pytest.mark.parametrize("body", [b"{}", b"[]", b"not json"])
+def test_unexpected_greenhouse_replies_are_errors(body: bytes) -> None:
+    from klarflux.ats_board import parse_greenhouse
+
+    with pytest.raises(ValueError):
+        parse_greenhouse(body)
+
+
+def test_unexpected_lever_replies_are_errors() -> None:
+    from klarflux.ats_board import parse_lever
+
+    with pytest.raises(ValueError):
+        parse_lever(b'{"jobs": []}')
+
+
+def test_greenhouse_and_lever_boards_join_collection() -> None:
+    boards = [
+        source(
+            source_id="example-gh",
+            type="ats_board",
+            address="greenhouse:example-vendor",
+            name="Example Vendor Inc.",
+        ),
+        source(
+            source_id="example-lever",
+            type="ats_board",
+            address="lever:example-vendor",
+            name="Example Platform Inc.",
+        ),
+    ]
+    fetcher = FakeFetcher(
+        {
+            "https://boards-api.greenhouse.io/v1/boards/example-vendor/jobs?content=true": (
+                greenhouse_reply(greenhouse_job(1))
+            ),
+            "https://api.lever.co/v0/postings/example-vendor?mode=json": json.dumps(
+                [lever_job(1)]
+            ).encode(),
+        }
+    )
+    step = collect(boards, set(), fetcher, TODAY)
+    assert [(p.employer, p.title) for p in step.postings] == [
+        ("Example Vendor Inc.", "Implementation Manager 1"),
+        ("Example Platform Inc.", "Solutions Consultant 1"),
+    ]
+    assert step.errors == {}
