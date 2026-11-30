@@ -19,6 +19,9 @@ Every tab has exactly one writer.
 | `verdicts` | The candidate's verdicts on postings, taken over from the verdict inbox (#94) | `PostingVerdict` | System | Candidate, Claude |
 | `shortlist` | Open postings, strictly ranked for applications; rewritten in every run (#123) | `ShortlistItem` | System | Candidate, Claude |
 | `work_model` | Work model of postings the candidate decided to apply to, against the role profile (#128) | `WorkModelAssessment` | System | Candidate, Claude |
+| `role_names` | Role names the candidate knows or Klarflux discovered at an apply decision (#143) | `RoleName` | System, from entries Claude appends to the role name inbox after the candidate's approval, and from discovered names | Candidate, Claude |
+| `role_name_matches` | The role name each posting the candidate decided to apply to was matched to (#143) | `RoleNameMatch` | System | Candidate, Claude |
+| `alert_suggestions` | Job alert criteria from approved role names and locations; rewritten in every run (#143) | `AlertSuggestion` | System | Candidate |
 
 ## Format rules
 
@@ -146,6 +149,9 @@ Every posting that passed coarse qualification is handed over exactly once. A ru
 | `board_postings_skipped` | no | Number of new job board postings dropped before storing because their title matched an exclusion rule (#7) |
 | `shortlist_entries` | no | Number of entries written to the shortlist (#123) |
 | `work_models_assessed` | no | Number of postings to apply to whose work model was assessed (#128) |
+| `role_names_taken_over` | no | Number of role name entries taken over from the role name inbox (#143) |
+| `role_names_judged` | no | Number of postings to apply to matched to a role name (#143) |
+| `role_names_proposed` | no | Number of new role names proposed at apply decisions (#143) |
 
 Every run that reaches the sheet appends exactly one row, also when it fails after it has started (`status` `failed`, then the workflow fails). `partial` means some messages could not be read. If the sheet cannot be reached at all, no row is written and the failed workflow is the signal. `run_id` is `gh-<run>-<attempt>` for GitHub Actions runs.
 
@@ -196,6 +202,7 @@ The candidate gives verdicts in the chat; Claude appends them to the verdict inb
 | `decision` | no | The candidate's decision from the latest verdict |
 | `role_level` | no | The role level the candidate set |
 | `work_model` | no | The work model level, if assessed |
+| `role_name` | no | The role name the posting was matched to, for postings to apply to (#143) |
 
 Every run replaces all rows below the header. Open postings are listed: those whose role fit that counts is `fits` or `unsure`, and any posting whose latest verdict is `keep`; a latest verdict `dismiss` always leaves a posting out. The order is strict. Postings whose latest verdict has the decision `apply` or `apply_with_question` come first, ranked by role level (`very_good`, `good`, `ok`, empty last), then work model (`very_good`, `good`, `unknown` or not yet assessed, `ok`), then the newest found first (#128). All other open postings follow, ranked by fit (`fits`, `unsure`, `does_not_fit`), then postings whose latest verdict is `keep` before the others, then the newest found first (#125). The rank is a proposal; the decision stays with the candidate (P1).
 
@@ -211,3 +218,38 @@ Every run replaces all rows below the header. Open postings are listed: those wh
 | `profile_version` | yes | Last modification time of the role profile the assessment is based on |
 
 Postings whose latest verdict has the decision `apply` or `apply_with_question` are assessed once, in a step of its own after role fit, so that a failure there never affects role fit. The model judges only the work model against what the role profile says about work location; the posting text is passed where a source provides it. An answer that does not validate stores nothing and is counted as an error of type `work-model-invalid-answer`; the posting is tried again in a later run. The step stops at an estimated 0.10 EUR per run (`KLARFLUX_WORK_MODEL_MAX_COST_EUR`).
+
+### `role_names`
+
+| Column | Required | Meaning |
+| --- | --- | --- |
+| `name` | yes | Role name, e.g. `Solutions Engineer` |
+| `origin` | yes | `seed` (known to the candidate before) or `discovered` (found at an apply decision) |
+| `status` | yes | `proposed`, `approved` or `rejected` |
+| `example_posting_key` | no | Posting the name was discovered with, or an example |
+| `reason` | no | One-sentence reason, naming the core task |
+| `added_on` | yes | Date the entry was made |
+
+Entries are only appended; with several entries for one name, compared case- and space-insensitively, the latest one counts. The candidate confirms or rejects names in the chat; Claude appends them to the role name inbox, a Google Doc in the candidate's Klarflux folder, one entry per line as JSON with the fields `name`, `origin`, `status`, `example_posting_key` (optional), `reason` (optional) and `added_on`. Each run validates every line in code and appends entries not yet stored; invalid lines are counted, never stored. Every name in the list is *known*, whatever its status: approved names are used for alert suggestions, rejected ones are never proposed again. A name with origin `discovered` and status `approved` is a role Klarflux discovered that the candidate applies to and did not know before (H12).
+
+### `role_name_matches`
+
+| Column | Required | Meaning |
+| --- | --- | --- |
+| `posting_key` | yes | Posting the match belongs to |
+| `judged_on` | yes | Date of the judgement |
+| `role_name` | yes | The role name the posting was matched to |
+| `new` | yes | `True` when the role was not yet in the list and was proposed as a new name |
+| `reason` | yes | One-sentence reason given by the model, naming the core task |
+| `model` | yes | Model that judged |
+
+Postings whose latest verdict has the decision `apply` or `apply_with_question` are judged once, after the work model step, against every name in `role_names`, rejected ones included: the same role (a variant in language, gender form or seniority, or a synonym) is matched to the listed name; a role whose core task differs from every listed role is appended to `role_names` as `discovered` and `proposed`. Role fit and other verdicts never add names. Nothing is judged while the list is empty. An answer that does not validate stores nothing and is counted as an error of type `role-names-invalid-answer`; the posting is tried again in a later run. The step stops at an estimated 0.10 EUR per run (`KLARFLUX_ROLE_NAME_MAX_COST_EUR`).
+
+### `alert_suggestions`
+
+| Column | Required | Meaning |
+| --- | --- | --- |
+| `role_name` | yes | An approved role name |
+| `location` | yes | A location from the repository variable `KLARFLUX_ALERT_LOCATIONS`, separated by `;` |
+
+Every run replaces all rows below the header: every approved role name at every location. The candidate creates job alerts himself; Klarflux creates nothing externally (P1, ADR-0008).

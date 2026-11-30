@@ -1,0 +1,89 @@
+{
+  "names": [
+    {
+      "name": "Account Manager",
+      "status": "approved"
+    },
+    {
+      "name": "Product Manager",
+      "status": "rejected"
+    },
+    {
+      "name": "Solutions Engineer",
+      "status": "approved"
+    },
+    {
+      "name": "Implementation Manager",
+      "status": "approved"
+    },
+    {
+      "name": "Customer Success Manager",
+      "status": "approved"
+    }
+  ],
+  "postings": [
+    {
+      "title": "Accountmanagerin (m/w/d)",
+      "employer": "Beispiel Software GmbH",
+      "location": "Musterstadt",
+      "expected": "Account Manager"
+    },
+    {
+      "title": "Produktmanager B2B SaaS (w/m/d)",
+      "employer": "Beispiel Software GmbH",
+      "location": "Musterstadt",
+      "expected": "Product Manager"
+    },
+    {
+      "title": "Senior Solutions Engineer – DACH",
+      "employer": "Example Cloud Inc.",
+      "location": "Remote, Germany",
+      "expected": "Solutions Engineer"
+    },
+    {
+      "title": "Lösungsingenieur Pre-Sales (m/w/d)",
+      "employer": "Beispiel Automation AG",
+      "location": "Musterstadt",
+      "expected": "Solutions Engineer"
+    },
+    {
+      "title": "Head of Implementation EMEA",
+      "employer": "Example Cloud Inc.",
+      "location": "Remote, Europe",
+      "expected": "Implementation Manager"
+    },
+    {
+      "title": "Kundenerfolgsmanager Onboarding (m/w/d)",
+      "employer": "Beispiel Software GmbH",
+      "location": "Musterstadt",
+      "expected": "Customer Success Manager"
+    },
+    {
+      "title": "Lead Deployment Strategist – EMEA",
+      "employer": "Example Automation Inc.",
+      "location": "Remote, Europe",
+      "text": "Build and lead a team that turns enterprise automation opportunities into measurable business impact; own the deployment methodology from discovery to handover.",
+      "expected": "new"
+    },
+    {
+      "title": "Forward Deployed Engineer",
+      "employer": "Example AI Inc.",
+      "location": "Remote, Germany",
+      "text": "Embed with enterprise customers to design and build AI applications on our platform, from first workshop to production.",
+      "expected": "new"
+    },
+    {
+      "title": "Staff Product Manager – Platform",
+      "employer": "Example Cloud Inc.",
+      "location": "Remote, Germany",
+      "expected": "Product Manager"
+    },
+    {
+      "title": "Partner Delivery Manager",
+      "employer": "Example Automation Inc.",
+      "location": "Remote, Europe",
+      "text": "Make sure external delivery partners follow our engagement methodology and quality standards; certify partner consultants.",
+      "expected": "new"
+    }
+  ]
+}

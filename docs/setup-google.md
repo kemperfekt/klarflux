@@ -157,6 +157,18 @@ The application skill drafts cover letter and CV in a dialogue (ADR-0025, #135).
 2. **Configuration:** copy `application.example.toml` to `application.local.toml` (git-ignored) and fill in your name, the address of your experience inventory and of both folders.
 3. **Use:** ask Claude to draft an application for a posting. The skill asks for what is missing, starting with your core scene, and checks its draft with `python -m klarflux.application_check`, including whether the CV can be read by machines and covers every must-have of the posting (#139). It never sends anything.
 
+## 16. Role names and alert suggestions
+
+The candidate confirms role names in the chat; Claude appends them to the role name inbox, and each run takes new entries over into the tab `role_names` (#143). When the candidate decides to apply to a posting, the run matches it to a known role name or proposes a new one; approved names become alert suggestions.
+
+1. **Inbox:** Claude creates the Google Doc *Klarflux – Rollennamen* in the Klarflux folder; it may start with a comment line beginning with `#`.
+2. **Sharing:** share the document with the service account as *Viewer*; the run never changes it.
+3. **Secret:** store its ID as the GitHub secret `KLARFLUX_ROLE_NAME_INBOX_ID`.
+4. **Locations:** store the locations for alert suggestions, separated by `;`, as the GitHub repository variable `KLARFLUX_ALERT_LOCATIONS` (*Settings → Secrets and variables → Actions → Variables*), for example `Germany; Remote EU`.
+5. **Seed:** confirm the role names you already know in the chat, approved or rejected, before the first apply decision; without them nothing is judged.
+
+The step stops at an estimated 0.10 EUR per run (`KLARFLUX_ROLE_NAME_MAX_COST_EUR`). The run summary shows entries taken over, postings judged and names proposed, never names or content.
+
 ## What the script can and cannot do
 
 The script's permissions are limited by its scopes, not only by its code: `gmail.readonly` allows reading mail but not deleting, moving, labelling or marking it as read; `drive.file` allows access only to files the script created itself. Alert messages therefore stay unchanged in the mailbox; only the copies in the alert buffer are deleted after three days.
