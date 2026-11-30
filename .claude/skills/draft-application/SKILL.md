@@ -73,3 +73,4 @@ The CV is read by people and, increasingly, by AI-assisted screening that marks 
 5. List the application form's questions and make sure each has an answer, including requested attachments or links. Store the run record in the application folder. Send the candidate the two links and at most three points to check (assumptions, uncertain facts).
 6. Work in the candidate's feedback, document by document. If a draft misses the point, write a new one rather than patching it.
 7. Propose new facts as inventory entries, in the inventory's format, and write them only after the candidate confirms each one.
+8. When the candidate has sent the application, read the review points in `docs/hypotheses.md` and check whether one has been reached, for example "after the first applications". For each one reached, propose the result and status to the candidate, with the signals observed, and record it only after the candidate confirms.
