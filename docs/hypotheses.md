@@ -7,6 +7,7 @@ Some features rest on ideas that are plausible but not proven. They are recorded
 - Every unproven idea that shapes a decision gets an entry with a stable ID (`H1`, `H2`, …).
 - ADRs, stories and pull requests that rest on a hypothesis name its ID. Issues that test one carry the label `hypothesis`.
 - Signals are observed in everyday use: run log, the candidate's feedback, applications and their outcomes.
+- Review points are counted in use — applications, decisions, weeks of daily runs — not in calendar dates, and set as low as a meaningful result allows: when the search succeeds, use ends. They are checked after every application that is sent (application skill, #148).
 - At the review point, the result is recorded below and the status updated. A refuted or adapted hypothesis leads to a new ADR where a decision depends on it.
 
 Status: **open** (being tested), **confirmed**, **refuted**, **adapted** (changed into a new hypothesis).
@@ -25,6 +26,7 @@ Status: **open** (being tested), **confirmed**, **refuted**, **adapted** (change
 | **Review points** | After calibration of role fit; after the first applications. |
 | **Status** | Open |
 | **Result** | — |
+| **Note** | First strong signal (30 November 2026): a posting made the candidate aware of a role type he had not known, which he now sees as his sweet spot — deployment roles at software vendors that want their product to work at large customers in Germany. To be confirmed at the review point after the first applications. |
 
 ### H2 — The origin of a finding can usually be found unambiguously
 
