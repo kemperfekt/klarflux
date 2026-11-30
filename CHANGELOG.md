@@ -24,6 +24,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Alert e-mails of saved searches in the BA job search are read: title, employer, location and job detail link (#164). No BA page is fetched (spike 0005).
 - Role names (#143): the candidate confirms the role names he knows; at an apply decision a model call matches the posting to a known name or proposes a new one (H12); approved names and configured locations become alert suggestions; the shortlist shows the role name.
 - Employer check in the application skill before documents are drafted: public review figures from a web search, classified, with profile links; the candidate decides (ADR-0027, supersedes ADR-0014, #17).
 - Spike 0004: no employer review platform permits automated retrieval or offers a usable API; recommendation to check employers at the apply decision in the application skill (#16).

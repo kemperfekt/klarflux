@@ -1,0 +1,8 @@
+{
+  "message_id": "m-ba-0002",
+  "received_at": "2026-11-30T01:17:46.000Z",
+  "sender": "Bundesagentur für Arbeit <jobsuche@arbeitsagentur.de>",
+  "subject": "Neues zu Ihrer Stellensuche \"Rollout\"",
+  "body_type": "text/html",
+  "body": "<!DOCTYPE html><html lang=\"de\"><head><meta charset=\"utf-8\"><title>Jobsuche</title></head><body>\n<table><tr><td><p>Guten Tag,</p><p>zu Ihrer gespeicherten Stellensuche &quot;Rollout&quot; liegen 3 neue Treffer vor:</p></td></tr></table>\n\n<table><tr><td><p>Ihre Bundesagentur für Arbeit</p><p>Sie erhalten diese Nachricht, weil Sie eine Stellensuche gespeichert haben.</p></td></tr></table></body></html>"
+}
