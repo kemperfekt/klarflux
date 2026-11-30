@@ -24,6 +24,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Employer check in the application skill before documents are drafted: public review figures from a web search, classified, with profile links; the candidate decides (ADR-0027, supersedes ADR-0014, #17).
+- Spike 0004: no employer review platform permits automated retrieval or offers a usable API; recommendation to check employers at the apply decision in the application skill (#16).
 - CV coverage and machine readability (#139): the application checklist reads the CV PDF as a machine would, fails if the text is too short or the candidate's name is displaced, and fails if a must-have of the posting is not in the CV in the posting's terms or lacks inventory evidence; uncovered nice-to-haves are reported. New dependency: `pypdf`.
 - Application skill (#135, ADR-0025): `.claude/skills/draft-application` drafts cover letter and CV for one posting in a dialogue with the candidate, from the experience inventory, sent applications and the candidate's core scene; `klarflux.application_check` checks page counts, structure (four to six body paragraphs), date, sender, claims traced to inventory IDs, numbers without a claim and stock phrases, and writes the run record; configuration in the git-ignored `application.local.toml`.
 - ADR-0025: application documents are drafted by an agent skill in the repository, generic for any candidate, with logic as code and storage actions through the agent session.

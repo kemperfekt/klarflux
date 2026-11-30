@@ -25,8 +25,8 @@ When a new term is introduced, add it here in the same pull request.
 | **Source status** | Quellenstatus | Per source: last attempt, last complete success, number of postings and errors. |
 | **Review queue** | Prüfqueue | Postings that passed coarse qualification and are waiting for fine qualification. |
 | **Coarse qualification** | Grobqualifizierung | Automatic filter for postings that are fundamentally out of question; hard exclusions by keyword rules and role fit against the role profile (ADR-0013, ADR-0020). |
-| **Employer litmus test** | Kununu-Lackmustest | Part of coarse qualification: a check of the employer's public review figures, once per employer, resulting in *unremarkable*, *critical voices present*, *predominantly critical* or *unknown* (ADR-0014). |
-| **Employer** | Arbeitgeber | The organisation that publishes a posting; holds its origin, employer profile and litmus test result. Either discovered through findings or watched. |
+| **Employer check** | Arbeitgebercheck | Step of the application skill before documents are drafted: the employer's public review figures from a web search, classified as *unremarkable*, *critical voices present*, *predominantly critical* or *unknown*; the candidate decides (ADR-0027). Replaces the employer litmus test of ADR-0014. |
+| **Employer** | Arbeitgeber | The organisation that publishes a posting; holds its origin and employer profile. Either discovered through findings or watched. |
 | **Watched employer** | Beobachteter Arbeitgeber | An employer the candidate added, or approved after a proposal; its origin is read daily as a source. |
 | **Employer profile** | Unternehmensprofil | Per-employer research for fine qualification: employee reviews, financial performance, product strategy, culture and values, each with its source. |
 | **Fine qualification** | Feinqualifizierung | Review of pre-qualified postings with the candidate, in dialogue, leading to the decision whether to apply. |

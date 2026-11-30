@@ -19,7 +19,7 @@ New records: copy [`template.md`](template.md), use the next free number, and su
 | [0011](0011-privacy-by-design.md) | Privacy by design | Accepted |
 | [0012](0012-mvp-starts-with-retrieval.md) | MVP starts with retrieval | Accepted |
 | [0013](0013-three-stage-qualification.md) | Three-stage qualification | Accepted; keyword-only method superseded by ADR-0020 |
-| [0014](0014-employer-litmus-test.md) | Employer litmus test in coarse qualification | Accepted |
+| [0014](0014-employer-litmus-test.md) | Employer litmus test in coarse qualification | Superseded by ADR-0027 |
 | [0015](0015-technology-choice.md) | Technology choice | Accepted |
 | [0016](0016-data-protection-assessment-for-personal-use.md) | Data protection assessment for personal use | Accepted |
 | [0017](0017-access-to-job-alerts-and-google-storage.md) | Access to job alerts and Google storage | Accepted |
@@ -32,3 +32,4 @@ New records: copy [`template.md`](template.md), use the next free number, and su
 | [0024](0024-source-types-and-ai-discovery.md) | Source types, AI discovery and early selection | Accepted |
 | [0025](0025-application-documents-via-agent-skill.md) | Application documents via an agent skill | Accepted |
 | [0026](0026-daily-run-started-by-alert-export.md) | Daily run started by the alert export | Accepted |
+| [0027](0027-employer-check-at-apply-decision.md) | Employer check at the apply decision | Accepted |
