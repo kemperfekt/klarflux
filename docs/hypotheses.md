@@ -24,9 +24,9 @@ Status: **open** (being tested), **confirmed**, **refuted**, **adapted** (change
 | **Signals for** | In calibration, the candidate agrees with most role-fit classifications; postings marked *new for you* are regularly worth a look; applications arise from postings that keyword rules would have missed. |
 | **Signals against** | The candidate often overrules classifications; *new for you* produces noise; the career interview yields no drivers that discriminate between postings. |
 | **Review points** | After calibration of role fit; after the first applications. |
-| **Status** | Open |
-| **Result** | — |
-| **Note** | First strong signal (30 November 2026): a posting made the candidate aware of a role type he had not known, which he now sees as his sweet spot — deployment roles at software vendors that want their product to work at large customers in Germany. To be confirmed at the review point after the first applications. |
+| **Status** | Confirmed |
+| **Result** | Confirmed (30 November 2026): a posting surfaced by Klarflux made the candidate aware of a role type he had not known — deployment roles at software vendors that want their product to work at large customers in Germany. He now sees it as his sweet spot and sent his first application for such a role. |
+| **Note** | First strong signal (30 November 2026): a posting made the candidate aware of a role type he had not known, which he now sees as his sweet spot — deployment roles at software vendors that want their product to work at large customers in Germany. |
 
 ### H2 — The origin of a finding can usually be found unambiguously
 
