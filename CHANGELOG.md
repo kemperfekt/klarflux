@@ -24,6 +24,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Remote job board Himalayas as a `portal` source: searched once per approved role name for remote postings open to a country, with the posting's company as employer and a link back to the board (#169).
 - Job boards of Greenhouse and Lever as `ats_board` providers besides Ashby, through their official public APIs (#120).
 - Alert e-mails of saved searches in the BA job search are read: title, employer, location and job detail link (#164). No BA page is fetched (spike 0005).
 - Spike 0005: the BA job search offers no official API and its terms prohibit automated access; more postings come from alert e-mails of further boards and from official job board APIs of applicant tracking systems (#162).

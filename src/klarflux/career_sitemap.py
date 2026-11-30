@@ -91,9 +91,11 @@ class UrlFetcher:
         self,
         delay_seconds: float = DEFAULT_DELAY_SECONDS,
         sleep: Callable[[float], None] = time.sleep,
+        headers: Mapping[str, str] | None = None,
     ) -> None:
         self.delay_seconds = delay_seconds
         self.sleep = sleep
+        self.headers = {"User-Agent": USER_AGENT, **(headers or {})}
         self._used = False
 
     def get(self, url: str) -> bytes:
@@ -102,7 +104,7 @@ class UrlFetcher:
         if self._used:
             self.sleep(self.delay_seconds)
         self._used = True
-        request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+        request = urllib.request.Request(url, headers=self.headers)
         try:
             with urllib.request.urlopen(request, timeout=20) as response:
                 body: bytes = response.read(MAX_BYTES + 1)

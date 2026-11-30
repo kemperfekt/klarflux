@@ -378,6 +378,7 @@ def text_reader(fetcher: Fetcher) -> Callable[[Source, str], str | None]:
     """Posting texts for role fit (#105): read per source type, ``None`` where there is none."""
     from klarflux.ats_board import BoardTexts
     from klarflux.career_sitemap import TextReader
+    from klarflux.remote_board import text as remote_text
 
     pages, boards = TextReader(fetcher), BoardTexts(fetcher)
 
@@ -386,6 +387,8 @@ def text_reader(fetcher: Fetcher) -> Callable[[Source, str], str | None]:
             return pages(url)
         if source.type is SourceType.ATS_BOARD:
             return boards(source, url)
+        if source.type is SourceType.PORTAL:
+            return remote_text(source, url)
         return None
 
     return read
@@ -412,9 +415,18 @@ def sitemap_step(storage: Storage, today: date) -> SitemapStep:
 
 
 def board_step(storage: Storage, today: date) -> BoardStep:
+    """Job boards of applicant tracking systems (#7) and remote job boards (#169)."""
     from klarflux.ats_board import run_step
+    from klarflux.remote_board import run_step as search_remote
 
-    return run_step(storage, today, os.environ)
+    step = run_step(storage, today, os.environ)
+    remote = search_remote(storage, today, os.environ)
+    step.postings += remote.postings
+    step.sources += remote.sources
+    step.skipped += remote.skipped
+    step.errors.update(remote.errors)
+    step.notices += remote.notices
+    return step
 
 
 def connect(folder_id: str, sheet_id: str) -> tuple[Iterable[bytes], Storage]:
