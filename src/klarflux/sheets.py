@@ -18,11 +18,14 @@ from typing import Any, Protocol
 from pydantic import BaseModel, ValidationError
 
 from klarflux.models import (
+    AlertSuggestion,
     CoarseOutcome,
     Posting,
     PostingVerdict,
     ReviewItem,
     RoleFitResult,
+    RoleName,
+    RoleNameMatch,
     Rule,
     RuleStatus,
     Run,
@@ -34,6 +37,8 @@ from klarflux.models import (
 from klarflux.storage import (
     StorageError,
     check_new_role_fits,
+    check_new_role_name_matches,
+    check_new_role_names,
     check_new_sources,
     check_new_verdicts,
     check_new_work_models,
@@ -52,6 +57,9 @@ TABS: dict[str, type[BaseModel]] = {
     "verdicts": PostingVerdict,
     "shortlist": ShortlistItem,
     "work_model": WorkModelAssessment,
+    "role_names": RoleName,
+    "role_name_matches": RoleNameMatch,
+    "alert_suggestions": AlertSuggestion,
 }
 SYSTEM_TABS = (
     "sources",
@@ -62,6 +70,9 @@ SYSTEM_TABS = (
     "verdicts",
     "shortlist",
     "work_model",
+    "role_names",
+    "role_name_matches",
+    "alert_suggestions",
 )
 PROTECTION_NOTE = "Written by Klarflux. Edit only if you know why (sheet contract)."
 
@@ -267,6 +278,27 @@ class SheetsStorage:
         check_new_verdicts(self.verdicts(), verdicts)
         if verdicts:
             self.api.append("verdicts", [to_row(v) for v in verdicts])
+
+    def role_names(self) -> list[RoleName]:
+        return self._records("role_names", RoleName)
+
+    def append_role_names(self, entries: Sequence[RoleName]) -> None:
+        check_new_role_names(self.role_names(), entries)
+        if entries:
+            self.api.append("role_names", [to_row(e) for e in entries])
+
+    def role_name_matches(self) -> list[RoleNameMatch]:
+        return self._records("role_name_matches", RoleNameMatch)
+
+    def append_role_name_matches(self, matches: Sequence[RoleNameMatch]) -> None:
+        check_new_role_name_matches(self.role_name_matches(), matches)
+        if matches:
+            self.api.append("role_name_matches", [to_row(m) for m in matches])
+
+    def replace_alert_suggestions(self, suggestions: Sequence[AlertSuggestion]) -> None:
+        self.api.clear_rows("alert_suggestions")
+        if suggestions:
+            self.api.append("alert_suggestions", [to_row(s) for s in suggestions])
 
     def awaiting_hand_over(self) -> list[Posting]:
         queued = {i.posting_key for i in self._records("review_queue", ReviewItem)}

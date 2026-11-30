@@ -163,12 +163,12 @@ Status: **open** (being tested), **confirmed**, **refuted**, **adapted** (change
 
 | | |
 | --- | --- |
-| **Statement** | Proposing unfamiliar role titles from postings that fit, or that the candidate applies to, and using them in retrieval finds fitting postings the candidate would not have searched for. |
+| **Statement** | Recognising, at the apply decision, roles the candidate did not know before, and using the confirmed role names in job alerts, finds fitting postings the candidate would not have searched for. |
 | **Origin** | The candidate, after a fitting role appeared under a title he had never searched for. |
-| **Used in** | Discover new role names (#143). |
+| **Used in** | Role names (#143): names with origin `discovered` and status `approved` count the discoveries; alert suggestions carry them into retrieval. |
 | **Signals for** | Approved role names yield postings that pass role fit or lead to apply decisions; the candidate recognises roles he did not know. |
 | **Signals against** | Proposed names are synonyms of known ones or yield mostly postings that do not fit. |
-| **Review points** | After the first proposals; after four weeks of use in retrieval. |
+| **Review points** | After the first three proposals; after four weeks of alerts built from the suggestions. |
 | **Status** | Open |
 | **Result** | — |
 

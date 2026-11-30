@@ -258,3 +258,39 @@ def test_google_api_deletes_tab_by_id() -> None:
     GoogleSheetsApi("sheet-id", service=service).delete_tab(0)
     body = service.spreadsheets().batchUpdate.call_args.kwargs["body"]
     assert body == {"requests": [{"deleteSheet": {"sheetId": 0}}]}
+
+
+def test_role_names_matches_and_alert_suggestions_round_trip() -> None:
+    from klarflux.models import (
+        AlertSuggestion,
+        RoleName,
+        RoleNameMatch,
+        RoleNameOrigin,
+        RoleNameStatus,
+    )
+
+    store, api = storage()
+    entry = RoleName(
+        name="Solutions Engineer",
+        origin=RoleNameOrigin.SEED,
+        status=RoleNameStatus.APPROVED,
+        added_on=DAY,
+    )
+    match = RoleNameMatch(
+        posting_key="https://jobs.example.com/1",
+        judged_on=DAY,
+        role_name="Solutions Engineer",
+        new=True,
+        reason="Synthetic reason.",
+        model="fake-model",
+    )
+    store.append_role_names([entry])
+    store.append_role_name_matches([match])
+    for place in ("Germany", "Musterstadt"):
+        suggestion = AlertSuggestion(role_name="Solutions Engineer", location=place)
+        store.replace_alert_suggestions([suggestion])
+    assert store.role_names() == [entry]
+    assert store.role_name_matches() == [match]
+    assert api.data["alert_suggestions"][1:] == [["Solutions Engineer", "Musterstadt"]]
+    with pytest.raises(StorageError):
+        store.append_role_name_matches([match])

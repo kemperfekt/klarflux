@@ -362,6 +362,9 @@ class Run(Record):
     board_postings_skipped: Count = 0
     shortlist_entries: Count = 0
     work_models_assessed: Count = 0
+    role_names_taken_over: Count = 0
+    role_names_judged: Count = 0
+    role_names_proposed: Count = 0
 
     @model_validator(mode="after")
     def _check(self) -> Self:
@@ -421,3 +424,78 @@ class ShortlistItem(Record):
     decision: Decision | None = None
     role_level: Level | None = None
     work_model: WorkModelLevel | None = None
+    role_name: Text | None = None
+
+
+# Role names (#143)
+class RoleNameOrigin(StrEnum):
+    SEED = "seed"
+    DISCOVERED = "discovered"
+
+
+class RoleNameStatus(StrEnum):
+    PROPOSED = "proposed"
+    APPROVED = "approved"
+    REJECTED = "rejected"
+
+
+class RoleName(Record):
+    """A role name the candidate knows, or one Klarflux discovered (#143).
+
+    Entries are only appended; with several entries for one name (compared
+    case-insensitively), the latest one counts. A name is *known* once it is in
+    the list, whatever its status: approved names are used for alert
+    suggestions, rejected ones are never proposed again.
+    """
+
+    name: Text
+    origin: RoleNameOrigin
+    status: RoleNameStatus
+    example_posting_key: Text | None = None
+    reason: Text | None = None
+    added_on: date
+
+    def key(self) -> str:
+        return role_name_key(self.name)
+
+    def identity(self) -> tuple[str, RoleNameOrigin, RoleNameStatus, str | None, date]:
+        """What makes an entry the same entry."""
+        return (self.key(), self.origin, self.status, self.example_posting_key, self.added_on)
+
+
+def role_name_key(name: str) -> str:
+    """Names are compared case- and space-insensitively."""
+    return " ".join(name.casefold().split())
+
+
+def latest_role_names(entries: Sequence[RoleName]) -> dict[str, RoleName]:
+    """The entry that counts per name; later entries replace earlier ones."""
+    latest: dict[str, RoleName] = {}
+    for entry in entries:
+        latest[entry.key()] = entry
+    return latest
+
+
+class RoleNameMatch(Record):
+    """The role name an apply decision was matched to (#143).
+
+    Judged once per posting by a model call. ``new`` is true when the posting
+    was judged to be a role that was not yet in the list.
+    """
+
+    posting_key: Text
+    judged_on: date
+    role_name: Text
+    new: bool
+    reason: Text
+    model: Identifier
+
+
+class AlertSuggestion(Record):
+    """One suggested job alert: an approved role name at one location (#143, #65).
+
+    Rewritten in every run. The candidate creates alerts himself (P1).
+    """
+
+    role_name: Text
+    location: Text

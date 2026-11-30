@@ -27,6 +27,7 @@ from klarflux.models import (
     PostingVerdict,
     RoleFit,
     RoleFitResult,
+    RoleNameMatch,
     ShortlistItem,
     Verdict,
     WorkModelAssessment,
@@ -77,11 +78,13 @@ def build(
     role_fits: Iterable[RoleFitResult],
     verdicts: Sequence[PostingVerdict],
     work_models: Iterable[WorkModelAssessment] = (),
+    role_name_matches: Iterable[RoleNameMatch] = (),
 ) -> list[ShortlistItem]:
     """Open postings with a role fit, strictly ranked from 1."""
     fits = latest_role_fits(role_fits)
     latest = latest_verdicts(verdicts)
     work = {a.posting_key: a.level for a in work_models}
+    role_names = {m.posting_key: m.role_name for m in role_name_matches}
     entries = [
         (posting, fits[posting.posting_key], latest.get(posting.posting_key))
         for posting in postings
@@ -118,6 +121,7 @@ def build(
             decision=verdict.decision if verdict else None,
             role_level=verdict.role_level if verdict else None,
             work_model=work.get(posting.posting_key),
+            role_name=role_names.get(posting.posting_key),
         )
         for rank, (posting, fit, verdict) in enumerate(entries, 1)
     ]
@@ -140,6 +144,7 @@ def run_step(storage: Storage) -> ShortlistStep:
             storage.all_role_fits(),
             storage.verdicts(),
             storage.all_work_models(),
+            storage.role_name_matches(),
         )
         storage.replace_shortlist(items)
     except Exception:

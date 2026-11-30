@@ -12,11 +12,14 @@ from dataclasses import dataclass, field
 from typing import Protocol
 
 from klarflux.models import (
+    AlertSuggestion,
     CoarseOutcome,
     Posting,
     PostingVerdict,
     ReviewItem,
     RoleFitResult,
+    RoleName,
+    RoleNameMatch,
     Rule,
     RuleStatus,
     Run,
@@ -102,6 +105,26 @@ class Storage(Protocol):
         """Append verdicts; the same verdict is stored at most once."""
         ...
 
+    def role_names(self) -> list[RoleName]:
+        """Every valid role name entry, in the order appended (#143)."""
+        ...
+
+    def append_role_names(self, entries: Sequence[RoleName]) -> None:
+        """Append role name entries; the same entry is stored at most once."""
+        ...
+
+    def role_name_matches(self) -> list[RoleNameMatch]:
+        """Every valid role name match (#143)."""
+        ...
+
+    def append_role_name_matches(self, matches: Sequence[RoleNameMatch]) -> None:
+        """Append matches; a posting is matched at most once."""
+        ...
+
+    def replace_alert_suggestions(self, suggestions: Sequence[AlertSuggestion]) -> None:
+        """Replace all alert suggestions (#143)."""
+        ...
+
     def append_run(self, run: Run) -> None:
         """Add an entry to the run log."""
         ...
@@ -120,6 +143,9 @@ class InMemoryStorage:
     stored_verdicts: list[PostingVerdict] = field(default_factory=list)
     shortlist: list[ShortlistItem] = field(default_factory=list)
     work_models: list[WorkModelAssessment] = field(default_factory=list)
+    stored_role_names: list[RoleName] = field(default_factory=list)
+    matches: list[RoleNameMatch] = field(default_factory=list)
+    alert_suggestions: list[AlertSuggestion] = field(default_factory=list)
 
     def active_sources(self) -> list[Source]:
         return [s for s in self.sources if s.status is SourceStatus.ACTIVE]
@@ -194,6 +220,23 @@ class InMemoryStorage:
         check_new_verdicts(self.stored_verdicts, verdicts)
         self.stored_verdicts.extend(verdicts)
 
+    def role_names(self) -> list[RoleName]:
+        return list(self.stored_role_names)
+
+    def append_role_names(self, entries: Sequence[RoleName]) -> None:
+        check_new_role_names(self.stored_role_names, entries)
+        self.stored_role_names.extend(entries)
+
+    def role_name_matches(self) -> list[RoleNameMatch]:
+        return list(self.matches)
+
+    def append_role_name_matches(self, matches: Sequence[RoleNameMatch]) -> None:
+        check_new_role_name_matches(self.matches, matches)
+        self.matches.extend(matches)
+
+    def replace_alert_suggestions(self, suggestions: Sequence[AlertSuggestion]) -> None:
+        self.alert_suggestions = list(suggestions)
+
     def append_run(self, run: Run) -> None:
         if any(r.run_id == run.run_id for r in self.runs):
             raise StorageError("run id already logged")
@@ -234,3 +277,21 @@ def check_new_sources(known: set[str], new: Sequence[Source]) -> None:
         raise StorageError("duplicate source identifiers in one write")
     if known.intersection(ids):
         raise StorageError("source already in the register")
+
+
+def check_new_role_names(stored: Sequence[RoleName], new: Sequence[RoleName]) -> None:
+    """Reject a write that would store the same role name entry twice."""
+    identities = [e.identity() for e in new]
+    if len(set(identities)) != len(identities):
+        raise StorageError("duplicate role name entries in one write")
+    if {e.identity() for e in stored}.intersection(identities):
+        raise StorageError("role name entry already stored")
+
+
+def check_new_role_name_matches(
+    stored: Sequence[RoleNameMatch], new: Sequence[RoleNameMatch]
+) -> None:
+    """A posting is matched to a role name at most once."""
+    keys = [m.posting_key for m in new]
+    if len(set(keys)) != len(keys) or {m.posting_key for m in stored}.intersection(keys):
+        raise StorageError("posting already matched to a role name")
