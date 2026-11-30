@@ -59,7 +59,7 @@ The condition ensures that only workflows of this repository can use the pool.
 2. *Project settings*: enable **Show "appsscript.json" manifest file in editor**.
 3. In the editor, replace the content of `appsscript.json` with [`apps-script/src/appsscript.json`](../apps-script/src/appsscript.json).
 4. Rename `Code.gs` to `main.gs` and paste [`apps-script/src/main.js`](../apps-script/src/main.js). Add a file `logic.gs` and paste [`apps-script/src/logic.js`](../apps-script/src/logic.js).
-5. *Project settings → Script properties*: add `LABEL` with the exact name of the Gmail label that receives job alerts.
+5. *Project settings → Script properties*: add `LABEL` with the exact name of the Gmail label that receives job alerts. Supported senders: LinkedIn job alerts and saved searches of the BA job search (`jobsuche@arbeitsagentur.de`, #164); other senders are counted as unsupported.
 6. In the editor, select the function `setup` and click **Run**. Google asks for permission: read Gmail, manage files the script creates, and run on a schedule. The app is your own and unverified; continue via *Advanced*.
 7. *Executions* shows a line `alerts.export listed=… exported=… deleted=…`.
 
