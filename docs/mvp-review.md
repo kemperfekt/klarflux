@@ -13,7 +13,7 @@ Status: **met**, **partly met**, **open**. Proposals for open items: **build** b
 | Incremental collection | Met | Deduplication by posting key (#8); posting keys keep identifying query parameters (#115). | — |
 | Per-source status | Open | The run log records errors and error types per run, not per source. | Move out: after the MVP, together with new sources (#9); decided by the candidate on 30 November. |
 | Coarse qualification | Met | Hard exclusions and must-have and nice-to-have rules (#12, #13, #15); role fit in shadow mode (#82) on the posting text (#105). Filtered postings stay in the posting inventory with rule and reason. Leaving shadow mode depends on agreement between verdicts and role fit (#99, H1, H5). | — |
-| Employer litmus test | Open | Not built; its precondition, the check of the review platform's terms of use (#16), is not done. | Build first. Drafting documents for an employer with a poor work environment is the worst outcome of the whole search, so the check must run for every posting before its application documents are drafted. Running it at the apply decision rather than for every passed posting may change ADR-0014; this is decided with #16 and #17. |
+| Employer check (formerly employer litmus test) | Met | No review platform permits automated retrieval (spike 0004, #16); the check runs in the application skill before documents are drafted (ADR-0027, #17). | — |
 | Handover to the review queue | Met | Review queue (#10); the predecessor solution reads it (#25). | — |
 | Run log and drop warning | Partly met | Run log with one row per run, also on failure (#21); daily run (#20), started by the alert export since ADR-0026 (#152), because GitHub's schedule started runs late or not at all. The drop warning was merged into #9 (#22). | Move out with #9 |
 | Interface: Google Sheets | Met | Sheet contract ([`sheet-contract.md`](sheet-contract.md)); ADR-0002. | — |
@@ -35,10 +35,9 @@ Built although not part of the MVP, because the constraint moved to choosing and
 
 ## To close the MVP
 
-1. Employer litmus test (#16, #17), at the latest before application documents are drafted — next.
-2. Monthly budget after a week of reliable daily runs (from about 7 December), then the budget cap (#23).
-3. Spot checks of filtered-out postings (#18), on 14 December.
-4. The candidate's judgement on manual search and trust in coverage, on 14 December.
+1. Monthly budget after a week of reliable daily runs (from about 7 December), then the budget cap (#23).
+2. Spot checks of filtered-out postings (#18), on 14 December.
+3. The candidate's judgement on manual search and trust in coverage, on 14 December.
 
 Moved out of the MVP on 30 November: per-source status with drop warning (#9), to be built together with new sources.
 

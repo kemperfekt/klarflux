@@ -60,9 +60,10 @@ The CV is read by people and, increasingly, by AI-assisted screening that marks 
 ## Steps
 
 1. Read the configuration and gather the inputs. Ask only for what is missing.
-2. Create the application folder. Copy the most recent sent cover letter and CV into it (so that photo, signature and layout carry over) and replace their content with the full drafts. If nothing has been sent yet, ask the candidate for a template document.
-3. Export both documents as PDF and write a draft bundle (JSON, see `klarflux.application_check.DraftBundle`): the letter as plain text, every claim with its inventory IDs, the posting's requirements (must-haves and nice-to-haves, each with the posting's terms and its inventory IDs), all inventory IDs, the inputs read and any new facts that surfaced.
-4. Run the checklist:
+2. **Employer check (ADR-0027), before any document is drafted.** Search the web for the employer on kununu, Glassdoor and Indeed. Never fetch platform pages automatically and never use a scraping service; read search results only. Match the employer carefully — legal name, location, division — and say when you are unsure. Report per platform: overall rating, number of reviews, recommendation rate and date of the latest review where visible, recurring critical themes, or *no data*. Give the profile links, so that the candidate opens them himself, especially kununu. Classify the result as *unremarkable*, *critical voices present*, *predominantly critical* or *unknown*. The candidate decides: go, no go, or raise it in the interview. Record the result in the application folder (step 3). Continue only on *go*.
+3. Create the application folder. Copy the most recent sent cover letter and CV into it (so that photo, signature and layout carry over) and replace their content with the full drafts. If nothing has been sent yet, ask the candidate for a template document.
+4. Export both documents as PDF and write a draft bundle (JSON, see `klarflux.application_check.DraftBundle`): the letter as plain text, every claim with its inventory IDs, the posting's requirements (must-haves and nice-to-haves, each with the posting's terms and its inventory IDs), all inventory IDs, the inputs read and any new facts that surfaced.
+5. Run the checklist:
 
    ```
    python -m klarflux.application_check --bundle draft.json \
@@ -70,7 +71,7 @@ The CV is read by people and, increasingly, by AI-assisted screening that marks 
    ```
 
    It also reads the CV PDF as a machine would and checks that the text is readable and every must-have is covered. Fix what fails before showing the drafts; if a rule cannot be met, say why.
-5. List the application form's questions and make sure each has an answer, including requested attachments or links. Store the run record in the application folder. Send the candidate the two links and at most three points to check (assumptions, uncertain facts).
-6. Work in the candidate's feedback, document by document. If a draft misses the point, write a new one rather than patching it.
-7. Propose new facts as inventory entries, in the inventory's format, and write them only after the candidate confirms each one.
-8. When the candidate has sent the application, read the review points in `docs/hypotheses.md` and check whether one has been reached, for example "after the first applications". For each one reached, propose the result and status to the candidate, with the signals observed, and record it only after the candidate confirms.
+6. List the application form's questions and make sure each has an answer, including requested attachments or links. Store the run record in the application folder. Send the candidate the two links and at most three points to check (assumptions, uncertain facts).
+7. Work in the candidate's feedback, document by document. If a draft misses the point, write a new one rather than patching it.
+8. Propose new facts as inventory entries, in the inventory's format, and write them only after the candidate confirms each one.
+9. When the candidate has sent the application, read the review points in `docs/hypotheses.md` and check whether one has been reached, for example "after the first applications". For each one reached, propose the result and status to the candidate, with the signals observed, and record it only after the candidate confirms.
