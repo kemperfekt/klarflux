@@ -115,7 +115,9 @@ class UrlFetcher:
         return body
 
 
-TRACKING = re.compile(r"^(utm(_.*)?|gclid|fbclid|mc_cid|mc_eid)$", re.IGNORECASE)
+TRACKING = re.compile(
+    r"^(utm(_.*)?|gclid|fbclid|mc_cid|mc_eid|gh_src|lever-source|lever-origin)$", re.IGNORECASE
+)
 
 
 def canonical(url: str) -> str:

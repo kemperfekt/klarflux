@@ -147,7 +147,7 @@ Approved sources reach the source register through the source inbox (#104); acti
 
 Each run fetches at most 50 new posting pages (`KLARFLUX_SITEMAP_MAX_PAGES`), one second apart (`KLARFLUX_SITEMAP_DELAY_SECONDS`), and respects each site's robots.txt; a large first load spreads over several days. A sitemap that lists a whole website needs a `path_pattern` in its inbox line, such as `/jobs/*`, so that only postings count (#113). Entries whose address contains a keyword of an active exclusion rule on the title are skipped before fetching. The run summary shows sources taken over, pages fetched and pages skipped, never content.
 
-An employer whose postings are published through the public job board of its applicant tracking system is added with the type `ats_board` and an address that names provider and board, such as `ashby:example` for the board `jobs.ashbyhq.com/example`; the `name` is used as employer (#7). Each run reads every active board once; the run summary shows job board postings and those skipped early.
+An employer whose postings are published through the public job board of its applicant tracking system is added with the type `ats_board` and an address that names provider and board, such as `ashby:example` for the board `jobs.ashbyhq.com/example`, `greenhouse:example` for `boards.greenhouse.io/example` or `lever:example` for `jobs.lever.co/example` (#120); the `name` is used as employer (#7). Each run reads every active board once; the run summary shows job board postings and those skipped early.
 
 ## 15. Application skill
 

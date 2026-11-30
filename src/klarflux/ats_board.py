@@ -12,11 +12,13 @@ API delivers is not stored; role fit reads it again at classification time
 (#105). Logs and summary carry counts only (P8). A failing board gives a
 notice and never fails the run.
 
-Supported providers: Ashby. Further providers are added as one parser each.
+Supported providers: Ashby, Greenhouse and Lever (#120). Further providers are added
+as one parser each.
 """
 
 from __future__ import annotations
 
+import html
 import json
 import re
 from collections import Counter
@@ -42,6 +44,9 @@ from klarflux.sanitize import clean_text
 from klarflux.storage import Storage
 
 ASHBY_API = "https://api.ashbyhq.com/posting-api/job-board/{board}"
+GREENHOUSE_API = "https://boards-api.greenhouse.io/v1/boards/{board}/jobs?content=true"
+LEVER_API = "https://api.lever.co/v0/postings/{board}?mode=json"
+TAG = re.compile(r"<[^>]+>")
 BOARD = re.compile(r"^(?P<provider>[a-z]+):(?P<board>[A-Za-z0-9._-]+)$")
 
 NOTICE_FAILED = "A job board could not be read; the next run tries again."
@@ -103,8 +108,92 @@ def parse_ashby(body: bytes) -> list[BoardPosting]:
     return postings
 
 
+def _plain(markup: str) -> str:
+    """Plain text of an HTML fragment, also when the fragment itself is entity-encoded."""
+    text = TAG.sub(" ", html.unescape(markup))
+    return clean_text(html.unescape(text), MAX_POSTING_TEXT)
+
+
+def parse_greenhouse(body: bytes) -> list[BoardPosting]:
+    """Postings of a Greenhouse job board; raises ValueError on an unexpected reply."""
+    document = json.loads(body)
+    jobs = document.get("jobs") if isinstance(document, dict) else None
+    if not isinstance(jobs, list):
+        raise ValueError("no job list in the reply")
+    postings: list[BoardPosting] = []
+    for job in jobs:
+        if not isinstance(job, dict):
+            continue
+        url, title = job.get("absolute_url"), job.get("title")
+        if not isinstance(url, str) or not isinstance(title, str) or not title.strip():
+            continue
+        place = job.get("location")
+        name = place.get("name") if isinstance(place, dict) else None
+        content = job.get("content")
+        postings.append(
+            BoardPosting(
+                url=canonical(url),
+                title=clean_text(title),
+                location=clean_text(name) or None if isinstance(name, str) else None,
+                published_on=_date(job.get("first_published") or job.get("updated_at")),
+                text=_plain(content) if isinstance(content, str) else "",
+            )
+        )
+    return postings
+
+
+def _lever_location(job: Mapping[str, object]) -> str | None:
+    categories = job.get("categories")
+    value = categories.get("location") if isinstance(categories, dict) else None
+    location = clean_text(value) if isinstance(value, str) else ""
+    workplace = {"remote": "Remote", "hybrid": "Hybrid"}.get(str(job.get("workplaceType")))
+    if workplace and workplace not in location:
+        location = f"{location} ({workplace})" if location else workplace
+    return location or None
+
+
+def _lever_date(value: object) -> date | None:
+    if not isinstance(value, int | float) or isinstance(value, bool):
+        return None
+    try:
+        return date.fromtimestamp(value / 1000)
+    except (OverflowError, OSError, ValueError):
+        return None
+
+
+def parse_lever(body: bytes) -> list[BoardPosting]:
+    """Postings of a Lever job board; raises ValueError on an unexpected reply."""
+    jobs = json.loads(body)
+    if not isinstance(jobs, list):
+        raise ValueError("no job list in the reply")
+    postings: list[BoardPosting] = []
+    for job in jobs:
+        if not isinstance(job, dict):
+            continue
+        url, title = job.get("hostedUrl"), job.get("text")
+        if not isinstance(url, str) or not isinstance(title, str) or not title.strip():
+            continue
+        parts = [job.get("descriptionPlain"), job.get("additionalPlain")]
+        for entry in job.get("lists") or []:
+            if isinstance(entry, dict):
+                parts += [entry.get("text"), _plain(str(entry.get("content") or ""))]
+        text = " ".join(p for p in parts if isinstance(p, str) and p.strip())
+        postings.append(
+            BoardPosting(
+                url=canonical(url),
+                title=clean_text(title),
+                location=_lever_location(job),
+                published_on=_lever_date(job.get("createdAt")),
+                text=clean_text(text, MAX_POSTING_TEXT),
+            )
+        )
+    return postings
+
+
 PROVIDERS: dict[str, tuple[str, Callable[[bytes], list[BoardPosting]]]] = {
     "ashby": (ASHBY_API, parse_ashby),
+    "greenhouse": (GREENHOUSE_API, parse_greenhouse),
+    "lever": (LEVER_API, parse_lever),
 }
 
 
