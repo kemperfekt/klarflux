@@ -247,3 +247,20 @@ def test_step_without_reader_classifies_from_titles() -> None:
     step = run_step(store, TODAY, ENV, lambda _: document(), lambda: FakeModel())
     assert step.classified == 2
     assert step.with_text == 0
+
+
+def test_job_board_postings_outside_the_region_are_not_classified() -> None:
+    board = source(source_id="example-board", type="ats_board", address="ashby:x", name="Example")
+    abroad = posting(
+        posting_key="https://jobs.example.com/abroad",
+        source_id="example-board",
+        location="Remote, United States",
+    )
+    at_home = posting(
+        posting_key="https://jobs.example.com/home", source_id="example-board", location="Germany"
+    )
+    from_alert = posting(posting_key="https://jobs.example.com/alert", location="Example City")
+    store = InMemoryStorage(sources=[board, source()], postings=[abroad, at_home, from_alert])
+    step = run_step(store, TODAY, ENV, lambda _: document(), lambda: FakeModel())
+    assert step.classified == 2
+    assert store.role_fit_keys() == {at_home.posting_key, from_alert.posting_key}

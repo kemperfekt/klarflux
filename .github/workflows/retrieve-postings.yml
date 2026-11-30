@@ -58,5 +58,6 @@ jobs:
           KLARFLUX_ANTHROPIC_API_KEY: ${{ secrets.KLARFLUX_ANTHROPIC_API_KEY }}
           KLARFLUX_HIMALAYAS_API_KEY: ${{ secrets.KLARFLUX_HIMALAYAS_API_KEY }}
           KLARFLUX_REMOTE_BOARD_MAX_PAGES: ${{ vars.KLARFLUX_REMOTE_BOARD_MAX_PAGES }}
+          KLARFLUX_BOARD_LOCATION_TERMS: ${{ vars.KLARFLUX_BOARD_LOCATION_TERMS }}
           KLARFLUX_RUN_TRIGGER: ${{ inputs.trigger }}
         run: uv run --no-dev python -m klarflux.retrieve

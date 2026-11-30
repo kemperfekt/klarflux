@@ -38,6 +38,7 @@ from klarflux.career_sitemap import (
     canonical,
     exclusion_rules,
 )
+from klarflux.locations import DEFAULT_TERMS, open_to, terms_from_env
 from klarflux.models import Posting, Rule, Source, SourceType
 from klarflux.rules import contains
 from klarflux.sanitize import clean_text
@@ -236,8 +237,10 @@ def collect(
     fetcher: Fetcher,
     today: date,
     rules: Iterable[Rule] = (),
+    location_terms: Iterable[str] = DEFAULT_TERMS,
 ) -> BoardStep:
     """Read every active job board once and keep new postings that pass early selection."""
+    places = tuple(location_terms)
     step = BoardStep()
     exclusions = exclusion_rules(rules)
     for source in sources:
@@ -257,7 +260,7 @@ def collect(
         for item in listed:
             if item.url in known_keys:
                 continue
-            if _excluded(item.title, exclusions):
+            if _excluded(item.title, exclusions) or not open_to(item.location, places):
                 step.skipped += 1
                 continue
             try:
@@ -323,4 +326,5 @@ def run_step(
         fetcher or UrlFetcher(delay_seconds=delay),
         today,
         rules=rules,
+        location_terms=terms_from_env(env),
     )
