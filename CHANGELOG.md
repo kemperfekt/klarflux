@@ -14,6 +14,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- Secret scanning (gitleaks) runs in CI only; every session runs the local hooks once and reports the result; security docs describe only checks that actually run (post-mortem 0001, #183).
 - MVP review: per-source status (#9) moved out of the MVP; spot checks and the candidate's judgement planned for 14 December; H1 confirmed.
 - The daily run is started by the alert export between 07:00 and 08:00 German time instead of GitHub's schedule, which started runs late or not at all (ADR-0026, #152).
 - Hypothesis review points are counted in use and checked by the application skill after every application that is sent; first signal for H1 recorded (#148).

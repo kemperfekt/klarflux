@@ -78,7 +78,7 @@ The [board](https://github.com/users/kemperfekt/projects/6) shows the current wo
 
 ## Privacy and safety by design
 
-- **No personal data in the repository:** tests use a fictional candidate; a denylist scan and gitleaks block every change that contains personal terms or secrets (ADR-0011).
+- **No personal data in the repository:** tests use a fictional candidate; a denylist scan and a secret scan (gitleaks) in CI flag every pull request that contains personal terms or secrets (ADR-0011).
 - **Content-free logs:** workflow logs and run summaries contain counts and status only (P8).
 - **Least privilege:** the export script can only read mail and touch files it created; GitHub sees only the alert buffer and holds no Google key (ADR-0017).
 - **The human decides:** Klarflux sends nothing and changes rules only after approval (ADR-0008).

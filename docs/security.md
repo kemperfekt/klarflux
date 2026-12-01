@@ -6,7 +6,7 @@ Klarflux handles personal data of the candidate and content from third parties. 
 
 | Threat | Mitigation | Where |
 | --- | --- | --- |
-| Personal data ends up in the public repository | Synthetic test data only; denylist scan and gitleaks block commits and pull requests | ADR-0011, CI *Secret and data scan*, pre-commit |
+| Personal data ends up in the public repository | Synthetic test data only; the denylist scan runs before every commit where the git-ignored `.denylist` exists, and always in CI; gitleaks runs in CI on every pull request and push to `main` | ADR-0011, CI *Secret and data scan*, pre-commit |
 | Personal data in workflow logs | Logs contain counts and status only; `print()` is banned | P8, `klarflux.logging` |
 | A leaked credential exposes the mailbox | GitHub never gets mailbox access: an Apps Script in the candidate's account copies alerts to a buffer; scopes `gmail.readonly` and `drive.file` | ADR-0017 |
 | A stolen key gives lasting access to Google | No service account key exists; GitHub authenticates via Workload Identity Federation, only for this repository | ADR-0017, `docs/setup-google.md` |
@@ -20,7 +20,8 @@ Klarflux handles personal data of the candidate and content from third parties. 
 | Third-party contact data is collected | Contact details are not extracted or stored | ADR-0016 |
 | A workflow runs code from a pull request with write access | `pull_request_target` checks out the default branch only; texts are handled as data | `.github/workflows/strip-attribution.yml` |
 | Supply chain: outdated or compromised dependencies | Locked dependencies (`uv.lock`), Dependabot updates reviewed before merging | ADR-0015, `.github/dependabot.yml` |
-| Changes reach `main` unreviewed | Every change goes through a pull request with green checks and the owner's approval | CLAUDE.md, ruleset prepared (#36) |
+| Changes reach `main` unreviewed | Every change goes through a pull request with green checks and the owner's approval. Not enforced while the repository is private: the ruleset is prepared but inactive, so the rule depends on discipline. Accepted risk until publication. | CLAUDE.md, ruleset prepared (#36) |
+| A documented check silently stops running | Local hooks are run once at the start of every session and the result is reported; CI checks are the binding gate | CLAUDE.md, [post-mortem 0001](postmortems/0001-local-checks-not-running.md) |
 | Data loss in the sheet | Append-only tabs and the sheet's version history; weekly copy planned | Sheet contract, #63 |
 
 ## Reporting
