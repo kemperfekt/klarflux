@@ -14,6 +14,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- Spike 0007: CI is the binding control; the agent states the CI result before every merge; repository hooks do not run in the owner's cloud sessions (#185).
 - The employer check runs once per employer while reviewing the shortlist, before the apply decision, and is reused from the employer check log for 90 days; the application skill reads it instead of checking again (ADR-0028, supersedes ADR-0027, #181).
 - Secret scanning (gitleaks) runs in CI only; every session runs the local hooks once and reports the result; security docs describe only checks that actually run (post-mortem 0001, #183).
 - MVP review: per-source status (#9) moved out of the MVP; spot checks and the candidate's judgement planned for 14 December; H1 confirmed.

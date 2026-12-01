@@ -28,7 +28,7 @@ Agent sessions leave no record of the commands they ran. Why earlier sessions sk
 - gitleaks runs in CI only; the local hooks are the ones that work in every session.
 - Every session runs all hooks once at the start and reports the result, including whether the denylist is present.
 - The docs describe only checks that actually run, and name the missing branch protection as an accepted risk.
-- Follow-up (#185): make the start check independent of the agent following a rule, for example a Claude Code `SessionStart` hook in `.claude/settings.json`, and find a way to see in a pull request that the local checks ran. Evaluate existing tools before building anything.
+- Follow-up (#185): make the start check independent of the agent following a rule, for example a Claude Code `SessionStart` hook in `.claude/settings.json`, and find a way to see in a pull request that the local checks ran. Evaluate existing tools before building anything. Result in [spike 0007](../spikes/0007-seeing-that-checks-ran.md): repository hooks do not run in the owner's sessions; CI is the binding and visible control, and the agent states the CI result before every merge.
 
 ## Lesson
 
