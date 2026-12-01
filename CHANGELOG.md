@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- Role fit forms smaller batches when postings carry long texts (at most 16,000 characters of text per batch) and counts invalid answers by kind, without content (#176).
 - The CV coverage check matches hyphenated terms that PDF text extraction splits, such as "low- code" (#141).
 - The application checklist no longer treats digits inside words, such as in product names, as figures without a claim (#137).
 

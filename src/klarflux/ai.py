@@ -43,6 +43,7 @@ class Completion:
     text: str
     input_tokens: int
     output_tokens: int
+    stop_reason: str = ""
 
 
 class Model(Protocol):
@@ -98,6 +99,7 @@ def parse_completion(reply: dict[str, Any]) -> Completion:
             text=text,
             input_tokens=int(usage.get("input_tokens", 0)),
             output_tokens=int(usage.get("output_tokens", 0)),
+            stop_reason=str(reply.get("stop_reason") or ""),
         )
     except (KeyError, TypeError, ValueError) as error:
         raise ModelError("unexpected reply format") from error
