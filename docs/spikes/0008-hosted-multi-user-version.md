@@ -30,6 +30,7 @@ Should Klarflux become a hosted web application with users, a database and a sim
 - **Not before the MVP review.** The constraint is the owner's job search; the review shows which parts prove themselves in use.
 - **No fork.** A copy would drift. Deliver the same core differently: a web part in this repository or a second repository that uses the core as a package.
 - **A before B.** The public demo gives the reference value at about a quarter of the effort and without personal data risk. B only when there are pilot users (#151).
+- **Separate platform project.** A public demo could later run on the owner's separate platform project (fruehlux), which lacks an application with a real purpose. That is decided there, not here.
 
 ## Limits
 
