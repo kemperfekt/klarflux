@@ -40,7 +40,7 @@ If a task seems to require breaking one of these rules, stop and ask.
 - **Guard the scope.** Ideas outside the current increment become coarse backlog items (label `later`), not stories. Stories are refined just in time.
 - **Verify before recommending.** Establish the cause of a problem with a test before proposing a fix. After a fix, check every affected place: files, commits, issues and pull requests.
 - **State lives in the repository, not in the chat.** After every merge, check that the board, issues, CHANGELOG and docs are current, so that a new session can continue from the repository alone.
-- **Merging** is done by the owner in the GitHub UI; the merge is the approval.
+- **Merging** is done by the owner in the GitHub UI; the merge is the approval. Before the owner merges, state the pull request's CI result explicitly; never propose a pull request for merging without green checks.
 
 ## How to work
 
