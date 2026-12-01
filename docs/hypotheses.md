@@ -47,7 +47,7 @@ Status: **open** (being tested), **confirmed**, **refuted**, **adapted** (change
 | --- | --- |
 | **Statement** | Publicly visible figures from employer review platforms indicate a poor work environment more reliably than the employer's own description. |
 | **Origin** | The candidate's assessment, recorded in ADR-0014. |
-| **Used in** | ADR-0027 (employer check at the apply decision; formerly ADR-0014); tested by #17 |
+| **Used in** | ADR-0028 (employer check while reviewing the shortlist; formerly ADR-0027 and ADR-0014); tested by #17, #181 |
 | **Signals for** | Employers marked *predominantly critical* are confirmed as unsuitable in fine qualification or in contact with the employer. |
 | **Signals against** | The employer check contradicts what fine qualification or contact reveals; review counts are too low to be meaningful for most employers. |
 | **Review points** | After the first five employer checks. |

@@ -13,7 +13,7 @@ Status: **met**, **partly met**, **open**. Proposals for open items: **build** b
 | Incremental collection | Met | Deduplication by posting key (#8); posting keys keep identifying query parameters (#115). | — |
 | Per-source status | Open | The run log records errors and error types per run, not per source. | Move out: after the MVP, together with new sources (#9); decided by the candidate on 30 November. |
 | Coarse qualification | Met | Hard exclusions and must-have and nice-to-have rules (#12, #13, #15); role fit in shadow mode (#82) on the posting text (#105). Filtered postings stay in the posting inventory with rule and reason. Leaving shadow mode depends on agreement between verdicts and role fit (#99, H1, H5). | — |
-| Employer check (formerly employer litmus test) | Met | No review platform permits automated retrieval (spike 0004, #16); the check runs in the application skill before documents are drafted (ADR-0027, #17). | — |
+| Employer check (formerly employer litmus test) | Met | No review platform permits automated retrieval (spike 0004, #16); the check runs once per employer while reviewing the shortlist, before the apply decision (ADR-0028, #17, #181). | — |
 | Handover to the review queue | Met | Review queue (#10); the predecessor solution reads it (#25). | — |
 | Run log and drop warning | Partly met | Run log with one row per run, also on failure (#21); daily run (#20), started by the alert export since ADR-0026 (#152), because GitHub's schedule started runs late or not at all. The drop warning was merged into #9 (#22). | Move out with #9 |
 | Interface: Google Sheets | Met | Sheet contract ([`sheet-contract.md`](sheet-contract.md)); ADR-0002. | — |
