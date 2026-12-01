@@ -30,8 +30,9 @@ def test_parse_completion_joins_text_and_reads_usage() -> None:
     reply = {
         "content": [{"type": "text", "text": "a"}, {"type": "text", "text": "b"}],
         "usage": {"input_tokens": 10, "output_tokens": 3},
+        "stop_reason": "end_turn",
     }
-    assert parse_completion(reply) == Completion("ab", 10, 3)
+    assert parse_completion(reply) == Completion("ab", 10, 3, "end_turn")
 
 
 def test_parse_completion_rejects_unexpected_format() -> None:

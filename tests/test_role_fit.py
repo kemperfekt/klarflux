@@ -324,3 +324,42 @@ def test_unsure_remote_board_results_are_rechecked_once_before_the_date() -> Non
         ).classified
         == 0
     )
+
+
+def test_long_texts_make_batches_smaller() -> None:
+    from klarflux.role_fit import MAX_BATCH_TEXT, batches
+
+    items = postings(7)
+    long_text = "x" * (MAX_BATCH_TEXT // 3)
+    sizes = [len(b) for b, _ in batches(items, lambda p: long_text)]
+    assert sizes == [3, 3, 1]
+    assert [len(b) for b, _ in batches(postings(45), None)] == [20, 20, 5]
+
+
+@pytest.mark.parametrize(
+    ("reply", "stop_reason", "kind"),
+    [
+        (
+            '[{"id": 1, "fit": "fits", "new_for_you": false, "reason": "Synthetic',
+            "max_tokens",
+            "truncated",
+        ),
+        ("I cannot judge these postings.", "end_turn", "no-list"),
+        ('[{"id": 1, "fit": "fits",]', "end_turn", "json"),
+        (
+            '[{"id": 1, "fit": "fits", "new_for_you": false, "reason": "Synthetic."}]',
+            "end_turn",
+            "partial",
+        ),
+    ],
+)
+def test_invalid_batches_are_counted_by_kind(reply: str, stop_reason: str, kind: str) -> None:
+    from klarflux.ai import Completion
+
+    class Scripted(FakeModel):
+        def complete(self, system: str, prompt: str, max_tokens: int) -> Completion:
+            return Completion(reply, 1000, 200, stop_reason)
+
+    outcome = run_classify(postings(2), Scripted())
+    assert outcome.failures == {f"role-fit-invalid-{kind}": 1}
+    assert outcome.invalid >= 1

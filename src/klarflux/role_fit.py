@@ -18,14 +18,14 @@ from __future__ import annotations
 import json
 import re
 from collections import Counter
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal
 
 from pydantic import BaseModel, ValidationError
 
-from klarflux.ai import Model, ModelError, Prices
+from klarflux.ai import Completion, Model, ModelError, Prices
 from klarflux.google_drive import Document
 from klarflux.locations import open_to, terms_from_env
 from klarflux.models import (
@@ -43,6 +43,8 @@ PROMPT_VERSION = 4
 """Version 4 restores the prompt of version 2; version 3 asked for a priority
 and turned whole batches invalid (#125)."""
 BATCH_SIZE = 20
+MAX_BATCH_TEXT = 16_000
+"""Characters of posting text per batch; long texts make batches smaller (#176)."""
 MAX_TOKENS = 4000
 
 TextFor = Callable[[Posting], str | None]
@@ -106,6 +108,46 @@ def build_prompt(
     return "Role profile:\n" + profile.strip() + "\n\nPostings:\n" + "\n".join(lines)
 
 
+def invalid_kind(completion: Completion, answers: Mapping[int, Answer]) -> str:
+    """Why a batch has postings without a valid answer, without its content (P8)."""
+    if completion.stop_reason == "max_tokens":
+        return "truncated"
+    if answers:
+        return "partial"
+    match = re.search(r"\[.*\]", completion.text, re.DOTALL)
+    if not match:
+        return "no-list"
+    try:
+        json.loads(match.group(0))
+    except json.JSONDecodeError:
+        return "json"
+    return "partial"
+
+
+def batches(
+    postings: Sequence[Posting], text_for: TextFor | None
+) -> Iterator[tuple[list[Posting], list[str | None]]]:
+    """Postings with their texts in batches of at most ``BATCH_SIZE`` postings and
+    ``MAX_BATCH_TEXT`` characters of text; texts are read only as batches are formed."""
+    batch: list[Posting] = []
+    texts: list[str | None] = []
+    size = 0
+    for posting in postings:
+        if len(batch) >= BATCH_SIZE:
+            yield batch, texts
+            batch, texts, size = [], [], 0
+        text = text_for(posting) if text_for else None
+        length = len(text or "")
+        if batch and size + length > MAX_BATCH_TEXT:
+            yield batch, texts
+            batch, texts, size = [], [], 0
+        batch.append(posting)
+        texts.append(text)
+        size += length
+    if batch:
+        yield batch, texts
+
+
 def parse_answers(text: str, count: int) -> dict[int, Answer]:
     """Valid answers by posting number; anything malformed is left out."""
     match = re.search(r"\[.*\]", text, re.DOTALL)
@@ -141,16 +183,21 @@ def classify(
 ) -> Classification:
     """Classify up to ``max_postings`` postings in batches, within the cost cap.
 
-    Posting texts are read per batch, so pages beyond the cap are not fetched.
+    Posting texts are read as batches are formed, so pages beyond the cap are not fetched.
     """
     outcome = Classification()
     todo = list(postings)[:max_postings]
-    for start in range(0, len(todo), BATCH_SIZE):
+    pending = batches(todo, text_for)
+    done = 0
+    while done < len(todo):
         if outcome.cost_eur >= max_cost_eur:
             outcome.stopped_by_cap = True
             break
-        batch = todo[start : start + BATCH_SIZE]
-        texts = [text_for(p) if text_for else None for p in batch]
+        formed = next(pending, None)
+        if formed is None:
+            break
+        batch, texts = formed
+        done += len(batch)
         try:
             completion = model.complete(SYSTEM, build_prompt(profile, batch, texts), MAX_TOKENS)
         except ModelError as error:
@@ -161,6 +208,8 @@ def classify(
         outcome.cost_eur += prices.cost(completion)
         outcome.with_text += sum(1 for text in texts if text)
         answers = parse_answers(completion.text, len(batch))
+        if len(answers) < len(batch):
+            outcome.failures[f"role-fit-invalid-{invalid_kind(completion, answers)}"] += 1
         for number, posting in enumerate(batch, 1):
             answer = answers.get(number)
             if answer is None:

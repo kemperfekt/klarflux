@@ -209,6 +209,7 @@ Look up the error type from the run summary or the run log. The run ID (`gh-<num
 | `portal-unsupported` | partial | A `portal` source names an unknown board or country. | Check the address, such as `himalayas:DE` |
 | `posting-page-unreadable` | partial | Some posting pages could not be fetched or had no title; the next run tries again. | Recurs: the site layout may have changed |
 | `role-fit-invalid-answer` | partial | The model's answer for a posting did not validate; the posting is stored as *unsure*. | Usually harmless; if frequent, the prompt needs an update |
+| `role-fit-invalid-truncated`, `-no-list`, `-json`, `-partial` | partial | Why a batch had invalid answers, counted per batch (#176): the answer hit the token limit, held no JSON list, the list did not parse, or postings were missing from it. | Recurs: look at the kind; *truncated* means batches are too large |
 
 The run summary also lists what is missing or limited, for example a role profile that is not configured or a classification limit that was reached.
 
