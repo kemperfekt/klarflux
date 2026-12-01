@@ -63,17 +63,20 @@ uv run pytest                # test
 node --test 'apps-script/test/*.test.js'   # test the Apps Script (Node 22)
 ```
 
-Install the local hooks once per clone; they run before every commit and mirror CI:
+Install the local hooks once per clone and run them once to see that they work; they run before every commit:
 
 ```
-uv run pre-commit install    # ruff, gitleaks, personal data scan, commit hygiene
+uv run pre-commit install          # ruff, personal data scan, commit hygiene
+uv run pre-commit run --all-files  # shows that every hook runs
 ```
+
+The personal data scan checks only where a local `.denylist` exists (see below); without it, it passes. Secret scanning (gitleaks) runs in CI only.
 
 **Personal data denylist:** create a git-ignored file `.denylist` with one personal term per line (names, former employers, addresses). It is never committed. In CI, the same list is stored in the repository secret `KLARFLUX_DENYLIST`. Findings report file and line only.
 
 **Logging:** write log output only through `klarflux.logging.log_event`, which accepts technical values only. `print()` is banned.
 
-CI runs the same checks on every pull request, plus a secret scan (gitleaks), a personal data scan and a pull request title check. A pull request can only be merged when all checks are green.
+CI runs the same checks on every pull request, plus a secret scan (gitleaks), a personal data scan with the denylist and a pull request title check. Merge only when all checks are green; the ruleset that enforces this becomes active before publication (#36).
 
 ## Commit identity and hygiene
 

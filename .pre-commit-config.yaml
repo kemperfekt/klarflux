@@ -2,12 +2,10 @@
 # They mirror the CI checks so that problems never reach GitHub.
 default_install_hook_types: [pre-commit, commit-msg]
 
-repos:
-  - repo: https://github.com/gitleaks/gitleaks
-    rev: v8.24.3
-    hooks:
-      - id: gitleaks
+# Secret scanning (gitleaks) runs in CI only: it cannot be built in agent
+# sessions (post-mortem 0001).
 
+repos:
   - repo: local
     hooks:
       - id: ruff-check

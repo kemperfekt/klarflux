@@ -58,7 +58,7 @@ If a task seems to require breaking one of these rules, stop and ask.
 - **Commits:** [Conventional Commits](https://www.conventionalcommits.org/), e.g. `feat: extract requirements from posting`, `docs: add ADR-0012`.
 - **Versioning:** Semantic Versioning; user-visible changes are recorded in `CHANGELOG.md`.
 - **Stack:** Python 3.12 with uv, ruff, mypy (strict), pytest and Pydantic (ADR-0015).
-- **Session setup:** run `uv sync` and `uv run pre-commit install` at the start of every session, so that local checks run before each commit.
+- **Session setup:** at the start of every session, run `uv sync`, `uv run pre-commit install` and `uv run pre-commit run --all-files`, and report the result to the owner in one line, including whether the personal data denylist is present locally. Fix a failing or missing hook before the first commit; never bypass a hook (`--no-verify`, `SKIP`). Secret scanning (gitleaks) runs in CI only.
 - **Before every commit, run the same checks as CI:**
 
   ```
