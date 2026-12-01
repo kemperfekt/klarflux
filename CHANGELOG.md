@@ -14,6 +14,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- The employer check runs once per employer while reviewing the shortlist, before the apply decision, and is reused from the employer check log for 90 days; the application skill reads it instead of checking again (ADR-0028, supersedes ADR-0027, #181).
 - Secret scanning (gitleaks) runs in CI only; every session runs the local hooks once and reports the result; security docs describe only checks that actually run (post-mortem 0001, #183).
 - MVP review: per-source status (#9) moved out of the MVP; spot checks and the candidate's judgement planned for 14 December; H1 confirmed.
 - The daily run is started by the alert export between 07:00 and 08:00 German time instead of GitHub's schedule, which started runs late or not at all (ADR-0026, #152).
@@ -26,6 +27,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Skill `review-shortlist`: goes through the shortlist one posting at a time with the employer check and records confirmed decisions in the verdict inbox (#181).
 - Role fit reads the text of remote job board postings also in later runs, and rechecks "unsure" results of these postings once from the date in `KLARFLUX_ROLE_FIT_RECHECK_BEFORE` (#174).
 - Early selection by location for job boards: postings located only outside Germany, the DACH region, Europe or EMEA are skipped before storing, and stored ones are not given to role fit (#172).
 - Remote job board Himalayas as a `portal` source: searched once per approved role name for remote postings open to a country, with the posting's company as employer and a link back to the board (#169).

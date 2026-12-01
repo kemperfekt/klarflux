@@ -173,6 +173,13 @@ The candidate confirms role names in the chat; Claude appends them to the role n
 
 The step stops at an estimated 0.10 EUR per run (`KLARFLUX_ROLE_NAME_MAX_COST_EUR`). The run summary shows entries taken over, postings judged and names proposed, never names or content.
 
+## 17. Shortlist review and employer check
+
+The candidate goes through the shortlist in the chat with the skill `review-shortlist`; the employer check runs once per employer and is kept in the employer check log (ADR-0028, #181). It runs in the candidate's own agent session, not in the daily run.
+
+1. **Log:** Claude creates the Google Doc *Klarflux – Arbeitgebercheck* in the Klarflux folder at the first check; it may start with a comment line beginning with `#`. It is not shared with the service account; the run never reads it.
+2. **Use:** ask Claude to go through the shortlist. Decisions you confirm are appended to the verdict inbox (section 13).
+
 ## What the script can and cannot do
 
 The script's permissions are limited by its scopes, not only by its code: `gmail.readonly` allows reading mail but not deleting, moving, labelling or marking it as read; `drive.file` allows access only to files the script created itself. Alert messages therefore stay unchanged in the mailbox; only the copies in the alert buffer are deleted after three days.
