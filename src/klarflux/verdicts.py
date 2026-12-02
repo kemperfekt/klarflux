@@ -11,7 +11,10 @@ A kept posting may carry a ``decision`` (``apply``, ``apply_with_question``,
 ``role_level`` (``very_good``, ``good``, ``ok``) set by the candidate (#128).
 
 Each run reads the inbox and validates every line in code (P4): the posting
-must be stored, the verdict and the date must be valid. Valid verdicts not yet
+must be stored, the verdict and the date must be valid. A line that names the
+posting's link (``url``) instead of its key is taken over under the key when
+exactly one stored posting has that link (#191); links of remote job boards
+carry tracking parameters that keys do not. Valid verdicts not yet
 stored are appended to the tab ``verdicts``; reading the inbox again changes
 nothing. Invalid lines are counted, never stored or logged (P8). Empty lines
 and lines starting with ``#`` are ignored. The step never fails the run.
@@ -21,14 +24,14 @@ from __future__ import annotations
 
 import json
 from collections import Counter
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date
 
 from pydantic import ValidationError
 
 from klarflux.google_drive import Document
-from klarflux.models import PostingVerdict
+from klarflux.models import Posting, PostingVerdict
 from klarflux.storage import Storage
 
 FIELDS = {"posting_key", "verdict", "reason", "given_on", "decision", "role_level"}
@@ -47,8 +50,21 @@ class Parsed:
     invalid: int = 0
 
 
-def parse_inbox(text: str, known_keys: set[str], today: date) -> Parsed:
+def keys_by_link(postings: Sequence[Posting]) -> dict[str, str]:
+    """Posting keys by link, for links that differ from the key and belong to one posting."""
+    counts = Counter(p.url for p in postings if p.url)
+    return {
+        p.url: p.posting_key
+        for p in postings
+        if p.url and p.url != p.posting_key and counts[p.url] == 1
+    }
+
+
+def parse_inbox(
+    text: str, known_keys: set[str], today: date, links: Mapping[str, str] | None = None
+) -> Parsed:
     """Validate every line; a line is either taken over whole or counted as invalid."""
+    links = links or {}
     parsed = Parsed()
     for raw in text.lstrip("﻿").splitlines():
         line = raw.strip()
@@ -62,6 +78,8 @@ def parse_inbox(text: str, known_keys: set[str], today: date) -> Parsed:
         except (ValueError, ValidationError):
             parsed.invalid += 1
             continue
+        if verdict.posting_key not in known_keys and verdict.posting_key in links:
+            verdict = verdict.model_copy(update={"posting_key": links[verdict.posting_key]})
         if verdict.posting_key not in known_keys or verdict.given_on > today:
             parsed.invalid += 1
             continue
@@ -100,7 +118,8 @@ def run_step(
     if not document.text.strip():
         step.notices.append(NOTICE_INBOX_EMPTY)
         return step
-    parsed = parse_inbox(document.text, storage.known_posting_keys(), today)
+    links = keys_by_link(storage.all_postings())
+    parsed = parse_inbox(document.text, storage.known_posting_keys(), today, links)
     stored = {v.identity() for v in storage.verdicts()}
     new: list[PostingVerdict] = []
     for verdict in parsed.verdicts:

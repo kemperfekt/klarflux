@@ -140,3 +140,32 @@ def test_storage_rejects_the_same_verdict_twice() -> None:
         storage.append_verdicts([verdict(date(2026, 11, 27), Verdict.KEEP)])
     storage.append_verdicts([verdict(date(2026, 11, 28), Verdict.DISMISS)])
     assert len(storage.verdicts()) == 2
+
+
+BOARD_KEY = "https://board.example.com/companies/synthetic/jobs/solutions-engineer"
+BOARD_URL = BOARD_KEY + "?utm_source=api"
+
+
+def test_line_with_the_posting_link_is_taken_over_under_its_key() -> None:
+    storage = InMemoryStorage(postings=[posting(posting_key=BOARD_KEY, url=BOARD_URL)])
+    step = run_step(storage, TODAY, ENV, lambda _: inbox(line(posting_key=BOARD_URL)))
+    assert (step.taken_over, step.invalid) == (1, 0)
+    assert [v.posting_key for v in storage.verdicts()] == [BOARD_KEY]
+
+
+def test_line_matching_neither_key_nor_link_stays_invalid() -> None:
+    storage = InMemoryStorage(postings=[posting(posting_key=BOARD_KEY, url=BOARD_URL)])
+    unknown = BOARD_KEY + "?utm_source=other"
+    step = run_step(storage, TODAY, ENV, lambda _: inbox(line(posting_key=unknown)))
+    assert (step.taken_over, step.invalid) == (0, 1)
+
+
+def test_link_shared_by_several_postings_is_not_resolved() -> None:
+    storage = InMemoryStorage(
+        postings=[
+            posting(posting_key=BOARD_KEY, url=BOARD_URL),
+            posting(posting_key=BOARD_KEY + "-2", url=BOARD_URL),
+        ]
+    )
+    step = run_step(storage, TODAY, ENV, lambda _: inbox(line(posting_key=BOARD_URL)))
+    assert (step.taken_over, step.invalid) == (0, 1)
