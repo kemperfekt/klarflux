@@ -123,4 +123,4 @@ Python 3.12 with uv (ADR-0015). See [CONTRIBUTING.md](CONTRIBUTING.md#local-deve
 
 ## License
 
-To be decided before the repository is made public (see [ADR-0006](docs/adr/0006-private-repository-until-public-readiness.md)).
+Klarflux is licensed under the MIT License; see [`LICENSE`](LICENSE) and [ADR-0029](docs/adr/0029-repository-made-public-after-readiness-review.md).

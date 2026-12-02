@@ -29,6 +29,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- MIT License (`LICENSE`), copyright holder "kemperfekt"; ADR-0029 records the public-readiness review of 2026-12-02 and supersedes ADR-0006; the README names the license (#189).
 - Skill `review-shortlist`: goes through the shortlist one posting at a time with the employer check and records confirmed decisions in the verdict inbox (#181).
 - Role fit reads the text of remote job board postings also in later runs, and rechecks "unsure" results of these postings once from the date in `KLARFLUX_ROLE_FIT_RECHECK_BEFORE` (#174).
 - Early selection by location for job boards: postings located only outside Germany, the DACH region, Europe or EMEA are skipped before storing, and stored ones are not given to role fit (#172).
