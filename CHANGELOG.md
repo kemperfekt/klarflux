@@ -16,6 +16,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- Spike 0009: architecture, code, security and workflow review with findings and a recommended order; GitHub secret scanning, push protection, Dependabot security updates and private vulnerability reporting enabled (#198).
 - Security docs, CLAUDE.md and CONTRIBUTING.md describe the public repository with the enforced ruleset *protect main* (#36).
 - Spike 0008: options, effort and running cost of a hosted multi-user version; decision at the MVP review (#150).
 - Spike 0007: CI is the binding control; the agent states the CI result before every merge; repository hooks do not run in the owner's cloud sessions (#185).
