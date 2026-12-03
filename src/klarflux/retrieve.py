@@ -53,6 +53,7 @@ from klarflux.role_names import RoleNameStep
 from klarflux.rules import qualify
 from klarflux.shortlist import ShortlistStep
 from klarflux.source_inbox import SourceStep
+from klarflux.source_status import SourceStatusStep
 from klarflux.storage import Storage
 from klarflux.summary import write as write_summary
 from klarflux.verdicts import VerdictStep
@@ -172,6 +173,7 @@ def build_run(
     shortlist: ShortlistStep | None = None,
     work: WorkModelStep | None = None,
     names: RoleNameStep | None = None,
+    status: SourceStatusStep | None = None,
 ) -> Run:
     """The run log row: technical figures only (P8)."""
     if failure is not None or result is None:
@@ -231,6 +233,7 @@ def build_run(
         role_names_taken_over=names.taken_over if names else 0,
         role_names_judged=names.judged if names else 0,
         role_names_proposed=names.proposed if names else 0,
+        silent_sources=status.silent if status else 0,
     )
 
 
@@ -264,6 +267,7 @@ class Outcome:
     shortlist: ShortlistStep = field(default_factory=ShortlistStep)
     work: WorkModelStep = field(default_factory=WorkModelStep)
     names: RoleNameStep = field(default_factory=RoleNameStep)
+    status: SourceStatusStep = field(default_factory=SourceStatusStep)
 
     @property
     def notices(self) -> list[str]:
@@ -276,6 +280,7 @@ class Outcome:
             *self.work.notices,
             *self.names.notices,
             *self.shortlist.notices,
+            *self.status.notices,
         ]
 
 
@@ -294,6 +299,7 @@ def run_and_log(
     """Run all steps of a run; append one row to the run log, also on failure."""
     started_at = clock()
     today = started_at.date()
+    known_before = storage.known_posting_keys()
     taken_sources = sources(storage, today) if sources else SourceStep()
     collected = sitemaps(storage, today) if sitemaps else SitemapStep()
     listed = boards(storage, today) if boards else BoardStep()
@@ -309,6 +315,7 @@ def run_and_log(
     work = work_models(storage, today) if work_models else WorkModelStep()
     names = role_names(storage, today) if role_names else RoleNameStep()
     ranked = shortlist_step(storage)
+    status = source_status_step(storage, today, known_before)
     run = build_run(
         result,
         started_at,
@@ -321,9 +328,12 @@ def run_and_log(
         shortlist=ranked,
         work=work,
         names=names,
+        status=status,
     )
     storage.append_run(run)
-    return Outcome(result, run, step, taken, taken_sources, collected, listed, ranked, work, names)
+    return Outcome(
+        result, run, step, taken, taken_sources, collected, listed, ranked, work, names, status
+    )
 
 
 def work_model_step(storage: Storage, today: date) -> WorkModelStep:
@@ -352,6 +362,12 @@ def role_name_step(storage: Storage, today: date) -> RoleNameStep:
         delay = DEFAULT_DELAY_SECONDS
     reader = text_reader(UrlFetcher(delay_seconds=delay))
     return run_step(storage, today, os.environ, read_document, model_from_env, reader)
+
+
+def source_status_step(storage: Storage, today: date, known_before: set[str]) -> SourceStatusStep:
+    from klarflux.source_status import run_step
+
+    return run_step(storage, today, known_before)
 
 
 def shortlist_step(storage: Storage) -> ShortlistStep:
@@ -537,6 +553,11 @@ def main(
         "postings.shortlist",
         entries=outcome.shortlist.entries,
         notices=len(outcome.shortlist.notices),
+    )
+    log_event(
+        "postings.source_status",
+        sources=outcome.status.rows,
+        silent=outcome.status.silent,
     )
     write_summary(
         outcome.run,

@@ -25,6 +25,7 @@ from klarflux.models import (
     Run,
     ShortlistItem,
     Source,
+    SourceActivity,
     SourceStatus,
     WorkModelAssessment,
 )
@@ -125,6 +126,10 @@ class Storage(Protocol):
         """Replace all alert suggestions (#143)."""
         ...
 
+    def replace_source_status(self, rows: Sequence[SourceActivity]) -> None:
+        """Replace all rows of the source status (#9)."""
+        ...
+
     def append_run(self, run: Run) -> None:
         """Add an entry to the run log."""
         ...
@@ -146,6 +151,7 @@ class InMemoryStorage:
     stored_role_names: list[RoleName] = field(default_factory=list)
     matches: list[RoleNameMatch] = field(default_factory=list)
     alert_suggestions: list[AlertSuggestion] = field(default_factory=list)
+    source_status: list[SourceActivity] = field(default_factory=list)
 
     def active_sources(self) -> list[Source]:
         return [s for s in self.sources if s.status is SourceStatus.ACTIVE]
@@ -236,6 +242,9 @@ class InMemoryStorage:
 
     def replace_alert_suggestions(self, suggestions: Sequence[AlertSuggestion]) -> None:
         self.alert_suggestions = list(suggestions)
+
+    def replace_source_status(self, rows: Sequence[SourceActivity]) -> None:
+        self.source_status = list(rows)
 
     def append_run(self, run: Run) -> None:
         if any(r.run_id == run.run_id for r in self.runs):

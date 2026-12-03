@@ -31,6 +31,7 @@ from klarflux.models import (
     Run,
     ShortlistItem,
     Source,
+    SourceActivity,
     SourceStatus,
     WorkModelAssessment,
 )
@@ -60,6 +61,7 @@ TABS: dict[str, type[BaseModel]] = {
     "role_names": RoleName,
     "role_name_matches": RoleNameMatch,
     "alert_suggestions": AlertSuggestion,
+    "source_status": SourceActivity,
 }
 SYSTEM_TABS = (
     "sources",
@@ -73,6 +75,7 @@ SYSTEM_TABS = (
     "role_names",
     "role_name_matches",
     "alert_suggestions",
+    "source_status",
 )
 PROTECTION_NOTE = "Written by Klarflux. Edit only if you know why (sheet contract)."
 
@@ -294,6 +297,11 @@ class SheetsStorage:
         check_new_role_name_matches(self.role_name_matches(), matches)
         if matches:
             self.api.append("role_name_matches", [to_row(m) for m in matches])
+
+    def replace_source_status(self, rows: Sequence[SourceActivity]) -> None:
+        self.api.clear_rows("source_status")
+        if rows:
+            self.api.append("source_status", [to_row(r) for r in rows])
 
     def replace_alert_suggestions(self, suggestions: Sequence[AlertSuggestion]) -> None:
         self.api.clear_rows("alert_suggestions")

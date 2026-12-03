@@ -22,6 +22,7 @@ Every tab has exactly one writer.
 | `role_names` | Role names the candidate knows or Klarflux discovered at an apply decision (#143) | `RoleName` | System, from entries Claude appends to the role name inbox after the candidate's approval, and from discovered names | Candidate, Claude |
 | `role_name_matches` | The role name each posting the candidate decided to apply to was matched to (#143) | `RoleNameMatch` | System | Candidate, Claude |
 | `alert_suggestions` | Job alert criteria from approved role names and locations; rewritten in every run (#143) | `AlertSuggestion` | System | Candidate |
+| `source_status` | Per active source: new postings, activity over the last seven days, silent warning; rewritten in every run (#9) | `SourceActivity` | System | Candidate, Claude |
 
 ## Format rules
 
@@ -152,6 +153,7 @@ Every posting that passed coarse qualification is handed over exactly once. A ru
 | `role_names_taken_over` | no | Number of role name entries taken over from the role name inbox (#143) |
 | `role_names_judged` | no | Number of postings to apply to matched to a role name (#143) |
 | `role_names_proposed` | no | Number of new role names proposed at apply decisions (#143) |
+| `silent_sources` | no | Number of active sources marked `silent` in `source_status` (#9) |
 
 Every run that reaches the sheet appends exactly one row, also when it fails after it has started (`status` `failed`, then the workflow fails). `partial` means some messages could not be read. If the sheet cannot be reached at all, no row is written and the failed workflow is the signal. `run_id` is `gh-<run>-<attempt>` for GitHub Actions runs.
 
@@ -253,3 +255,19 @@ Postings whose latest verdict has the decision `apply` or `apply_with_question` 
 | `location` | yes | A location from the repository variable `KLARFLUX_ALERT_LOCATIONS`, separated by `;` |
 
 Every run replaces all rows below the header: every approved role name at every location. The candidate creates job alerts himself; Klarflux creates nothing externally (P1, ADR-0008).
+
+### `source_status`
+
+| Column | Required | Meaning |
+| --- | --- | --- |
+| `source_id` | yes | The source, as in `sources` |
+| `name` | no | The source's display name |
+| `type` | yes | The source type |
+| `checked_on` | yes | Date of the run that wrote the row |
+| `new_this_run` | yes | Postings from this source that were new in this run |
+| `active_days` | yes | Number of the seven days before `checked_on` on which postings from this source were found |
+| `last_new_on` | no | Latest date a posting from this source was found; empty when the source never delivered |
+| `days_since_last_new` | no | Days between `last_new_on` and `checked_on` |
+| `warning` | no | `silent` when the source was active on at least three of the last seven days and delivered nothing new in this run |
+
+Every run replaces all rows below the header with one row per active source. The status is derived from the stored postings; a posting found from an e-mail alert counts on the date of its alert. Errors of a single source are not yet attributed to it (#9, follow-up). The run summary shows the number of silent sources only, never their names (P8).

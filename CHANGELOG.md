@@ -30,6 +30,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Source status per source: every run rewrites the tab `source_status` with new postings, activity over the last seven days and the warning `silent` for a usually active source that delivers nothing; the run log and summary count silent sources (#9).
 - MIT License (`LICENSE`), copyright holder "kemperfekt"; ADR-0029 records the public-readiness review of 2026-12-02 and supersedes ADR-0006; the README names the license (#189).
 - Skill `review-shortlist`: goes through the shortlist one posting at a time with the employer check and records confirmed decisions in the verdict inbox (#181).
 - Role fit reads the text of remote job board postings also in later runs, and rechecks "unsure" results of these postings once from the date in `KLARFLUX_ROLE_FIT_RECHECK_BEFORE` (#174).
