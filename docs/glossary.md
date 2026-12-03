@@ -22,7 +22,8 @@ When a new term is introduced, add it here in the same pull request.
 | **Origin not found** | Ursprung nicht gefunden | State of a finding whose origin could not be found unambiguously; kept with its link and a note that it can be completed in the chat or by hand. |
 | **Source connector** | — | A code module that retrieves postings from one type of source deterministically. |
 | **Source register** | Quellenregister | The candidate-managed list of sources with type, address or query, interval and status. |
-| **Source status** | Quellenstatus | Per source: last attempt, last complete success, number of postings and errors. |
+| **Source status** | Quellenstatus | Per active source, rewritten in every run: new postings in this run, days with postings in the last seven days, last posting found, and the warning *silent* (#9). |
+| **Silent source** | Stille Quelle | A source that delivered postings on at least three of the last seven days and nothing new in the current run (#9). |
 | **Review queue** | Prüfqueue | Postings that passed coarse qualification and are waiting for fine qualification. |
 | **Coarse qualification** | Grobqualifizierung | Automatic filter for postings that are fundamentally out of question; hard exclusions by keyword rules and role fit against the role profile (ADR-0013, ADR-0020). |
 | **Employer check** | Arbeitgebercheck | Once per employer while reviewing the shortlist: the employer's public review figures from a web search, classified as *unremarkable*, *critical voices present*, *predominantly critical* or *unknown*; information for the candidate's decision, never a filter (ADR-0028). Replaces the employer litmus test of ADR-0014. |

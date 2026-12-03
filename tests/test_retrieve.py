@@ -9,7 +9,15 @@ import pytest
 
 from klarflux.career_sitemap import SitemapStep
 from klarflux.google_drive import Document
-from klarflux.models import CoarseOutcome, Posting, RunStatus, RunTrigger
+from klarflux.models import (
+    CoarseOutcome,
+    Posting,
+    RunStatus,
+    RunTrigger,
+    Source,
+    SourceStatus,
+    SourceType,
+)
 from klarflux.retrieve import (
     Retrieval,
     build_run,
@@ -369,3 +377,25 @@ def test_main_writes_summary_when_configuration_is_missing(
     monkeypatch.delenv("KLARFLUX_SHEET_ID")
     assert main() == 1
     assert "`config-missing`" in step_summary.read_text(encoding="utf-8")
+
+
+def test_run_writes_the_source_status_with_postings_new_in_this_run() -> None:
+    first = InMemoryStorage()
+    run_and_log(synthetic.alert_files(), first, clock=ticking_clock())
+    ids = sorted({p.source_id for p in first.postings})
+    sources = [
+        Source(
+            source_id=sid,
+            type=SourceType.EMAIL_ALERT,
+            address="label:job-alerts",
+            status=SourceStatus.ACTIVE,
+            added_on=START.date(),
+            changed_on=START.date(),
+        )
+        for sid in ids
+    ]
+    store = InMemoryStorage(sources=sources)
+    run_and_log(synthetic.alert_files(), store, clock=ticking_clock())
+    assert [r.source_id for r in store.source_status] == ids
+    assert sum(r.new_this_run for r in store.source_status) == store.runs[0].postings_new
+    assert store.runs[0].silent_sources == 0

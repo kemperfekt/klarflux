@@ -58,6 +58,7 @@ def render(
         ("Job board postings skipped early", str(run.board_postings_skipped)),
         ("Work models assessed", str(run.work_models_assessed)),
         ("Shortlist entries", str(run.shortlist_entries)),
+        ("Silent sources", str(run.silent_sources)),
     ]
     if run.verdict_lines_invalid:
         rows.append(("Verdict lines invalid", str(run.verdict_lines_invalid)))

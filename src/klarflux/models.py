@@ -365,6 +365,7 @@ class Run(Record):
     role_names_taken_over: Count = 0
     role_names_judged: Count = 0
     role_names_proposed: Count = 0
+    silent_sources: Count = 0
 
     @model_validator(mode="after")
     def _check(self) -> Self:
@@ -489,6 +490,26 @@ class RoleNameMatch(Record):
     new: bool
     reason: Text
     model: Identifier
+
+
+class SourceActivity(Record):
+    """How one active source delivered, as of one run (#9).
+
+    Rewritten in every run, derived from the stored postings: a source counts as
+    active on a day when a posting from it was found on that day. ``warning`` is
+    ``silent`` when a source active on at least three of the last seven days
+    delivers nothing new in this run.
+    """
+
+    source_id: Identifier
+    name: Text | None = None
+    type: SourceType
+    checked_on: date
+    new_this_run: Count
+    active_days: Count
+    last_new_on: date | None = None
+    days_since_last_new: Count | None = None
+    warning: Identifier | None = None
 
 
 class AlertSuggestion(Record):
