@@ -20,10 +20,10 @@ Klarflux handles personal data of the candidate and content from third parties. 
 | Third-party contact data is collected | Contact details are not extracted or stored | ADR-0016 |
 | A workflow runs code from a pull request with write access | `pull_request_target` checks out the default branch only; texts are handled as data | `.github/workflows/strip-attribution.yml` |
 | Supply chain: outdated or compromised dependencies | Locked dependencies (`uv.lock`), Dependabot updates reviewed before merging | ADR-0015, `.github/dependabot.yml` |
-| Changes reach `main` unreviewed | Every change goes through a pull request with green checks and the owner's approval. Not enforced while the repository is private: the ruleset is prepared but inactive, so the rule depends on discipline. Accepted risk until publication. | CLAUDE.md, ruleset prepared (#36) |
+| Changes reach `main` unreviewed | Every change goes through a pull request. The ruleset *protect main* enforces squash merges and the three required CI checks on `main`, without bypass. The owner's approval is the merge itself; there is no second reviewer. | CLAUDE.md, ruleset *protect main* (#36) |
 | A documented check silently stops running | Local hooks are run once at the start of every session and the result is reported; CI checks are the binding gate | CLAUDE.md, [post-mortem 0001](postmortems/0001-local-checks-not-running.md) |
 | Data loss in the sheet | Append-only tabs and the sheet's version history; weekly copy planned | Sheet contract, #63 |
 
 ## Reporting
 
-The repository is private. A `SECURITY.md` with a reporting address follows before publication (#36).
+The repository is public. A `SECURITY.md` with a way to report vulnerabilities follows (#36).
