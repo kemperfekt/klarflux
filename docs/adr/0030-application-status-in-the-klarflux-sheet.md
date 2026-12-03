@@ -1,6 +1,6 @@
 # ADR-0030: Application status in the Klarflux sheet
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-03
 
 ## Context
