@@ -11,7 +11,7 @@ New records: copy [`template.md`](template.md), use the next free number, and su
 | [0003](0003-experience-inventory-as-source-of-truth.md) | Experience inventory sheet as source of truth | Accepted |
 | [0004](0004-separate-retrieval-from-ai-assessment.md) | Separate deterministic retrieval from AI assessment | Accepted |
 | [0005](0005-github-actions-as-runtime.md) | GitHub Actions as runtime | Accepted; trigger of the daily run superseded by ADR-0026 |
-| [0006](0006-private-repository-until-public-readiness.md) | Private repository until public-readiness review | Accepted |
+| [0006](0006-private-repository-until-public-readiness.md) | Private repository until public-readiness review | Superseded by ADR-0029 |
 | [0007](0007-pay-per-use-llm-api-with-budget-cap.md) | Pay-per-use LLM API with budget cap | Accepted |
 | [0008](0008-human-approval-for-decisions.md) | Human approval for decisions | Accepted |
 | [0009](0009-github-issues-as-backlog.md) | GitHub Issues and Projects as backlog | Accepted |
@@ -34,3 +34,4 @@ New records: copy [`template.md`](template.md), use the next free number, and su
 | [0026](0026-daily-run-started-by-alert-export.md) | Daily run started by the alert export | Accepted |
 | [0027](0027-employer-check-at-apply-decision.md) | Employer check at the apply decision | Superseded by ADR-0028 |
 | [0028](0028-employer-check-while-reviewing-the-shortlist.md) | Employer check while reviewing the shortlist | Accepted |
+| [0029](0029-repository-made-public-after-readiness-review.md) | Repository made public after readiness review | Accepted |

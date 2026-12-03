@@ -1,6 +1,6 @@
 # ADR-0006: Private repository until public-readiness review
 
-- **Status:** Accepted
+- **Status:** Superseded by ADR-0029
 - **Date:** 2026-11-18
 
 ## Context
