@@ -366,6 +366,7 @@ class Run(Record):
     role_names_judged: Count = 0
     role_names_proposed: Count = 0
     silent_sources: Count = 0
+    failed_sources: Count = 0
 
     @model_validator(mode="after")
     def _check(self) -> Self:
@@ -497,8 +498,10 @@ class SourceActivity(Record):
 
     Rewritten in every run, derived from the stored postings: a source counts as
     active on a day when a posting from it was found on that day. ``warning`` is
-    ``silent`` when a source active on at least three of the last seven days
-    delivers nothing new in this run.
+    ``failed`` when the source could not be read in this run, and ``silent``
+    when a source active on at least three of the last seven days delivers
+    nothing new. ``last_success_on`` is carried over from the previous status
+    while a source fails or is not due.
     """
 
     source_id: Identifier
@@ -510,6 +513,9 @@ class SourceActivity(Record):
     last_new_on: date | None = None
     days_since_last_new: Count | None = None
     warning: Identifier | None = None
+    last_attempt_on: date | None = None
+    last_success_on: date | None = None
+    error_type: Identifier | None = None
 
 
 class AlertSuggestion(Record):

@@ -139,6 +139,11 @@ def test_collect_reports_failing_and_unknown_boards() -> None:
     assert step.postings == []
     assert step.sources == 2
     assert step.errors == {"ats-board-unreadable": 1, "ats-board-unsupported": 1}
+    assert step.failed == {
+        BOARD.source_id: "ats-board-unreadable",
+        "other-board": "ats-board-unsupported",
+    }
+    assert step.attempted == {BOARD.source_id, "other-board"}
     assert step.notices == [NOTICE_FAILED, NOTICE_UNSUPPORTED]
 
 

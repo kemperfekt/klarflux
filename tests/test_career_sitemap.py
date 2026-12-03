@@ -133,6 +133,8 @@ def test_sitemap_blocked_by_robots_is_skipped() -> None:
     assert step.postings == []
     assert step.notices == [NOTICE_BLOCKED]
     assert fetcher.requested == [f"{HOST}/robots.txt"]
+    sid = source().source_id
+    assert (step.attempted, step.failed) == ({sid}, {sid: "sitemap-blocked"})
 
 
 def test_missing_robots_allows_and_failing_robots_blocks() -> None:
@@ -145,12 +147,15 @@ def test_missing_robots_allows_and_failing_robots_blocks() -> None:
 
 def test_unreadable_sitemap_and_pages_give_notices() -> None:
     broken = responses(**{SITEMAP: b"<urlset><url>"})
-    assert collect([source()], set(), FakeFetcher(broken), TODAY).notices == [NOTICE_FAILED]
+    failed = collect([source()], set(), FakeFetcher(broken), TODAY)
+    assert failed.notices == [NOTICE_FAILED]
+    assert failed.failed == {source().source_id: "sitemap-unreadable"}
     no_page = responses(**{f"{HOST}/job/b-2": FetchError("gone", 410)})
     step = collect([source()], set(), FakeFetcher(no_page), TODAY)
     assert len(step.postings) == 1
     assert step.errors["posting-page-unreadable"] == 1
     assert step.notices == [NOTICE_PAGES_FAILED]
+    assert step.failed == {}
 
 
 def test_sitemap_index_is_followed_on_the_same_host_only() -> None:

@@ -11,16 +11,17 @@ only the number of silent sources, never their names (P8).
 from __future__ import annotations
 
 from collections import defaultdict
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 
-from klarflux.models import Posting, Source, SourceActivity
+from klarflux.models import Posting, Source, SourceActivity, SourceType
 from klarflux.storage import Storage
 
 WINDOW_DAYS = 7
 MIN_ACTIVE_DAYS = 3
 SILENT = "silent"
+FAILED = "failed"
 
 
 @dataclass
@@ -29,6 +30,7 @@ class SourceStatusStep:
 
     rows: int = 0
     silent: int = 0
+    failed: int = 0
     notices: list[str] = field(default_factory=list)
 
 
@@ -37,8 +39,14 @@ def assess(
     postings: Sequence[Posting],
     new_keys: set[str],
     today: date,
+    attempted: set[str] | None = None,
+    failed: Mapping[str, str] | None = None,
+    previous: Mapping[str, SourceActivity] | None = None,
 ) -> list[SourceActivity]:
     """One row per source; activity counts the days before today only."""
+    attempted = attempted or set()
+    failed = failed or {}
+    previous = previous or {}
     window = {today - timedelta(days=d) for d in range(1, WINDOW_DAYS + 1)}
     days: dict[str, set[date]] = defaultdict(set)
     last: dict[str, date] = {}
@@ -56,7 +64,15 @@ def assess(
         sid = source.source_id
         active = len(days[sid])
         latest = last.get(sid)
-        silent = new[sid] == 0 and active >= MIN_ACTIVE_DAYS
+        before = previous.get(sid)
+        tried = sid in attempted or source.type is SourceType.EMAIL_ALERT
+        error = failed.get(sid)
+        if error:
+            warning: str | None = FAILED
+        elif tried and new[sid] == 0 and active >= MIN_ACTIVE_DAYS:
+            warning = SILENT
+        else:
+            warning = None
         rows.append(
             SourceActivity(
                 source_id=sid,
@@ -67,22 +83,38 @@ def assess(
                 active_days=active,
                 last_new_on=latest,
                 days_since_last_new=(today - latest).days if latest else None,
-                warning=SILENT if silent else None,
+                warning=warning,
+                last_attempt_on=today if tried else (before.last_attempt_on if before else None),
+                last_success_on=(
+                    today if tried and not error else (before.last_success_on if before else None)
+                ),
+                error_type=error,
             )
         )
     return rows
 
 
-def run_step(storage: Storage, today: date, known_before: set[str]) -> SourceStatusStep:
+def run_step(
+    storage: Storage,
+    today: date,
+    known_before: set[str],
+    attempted: set[str] | None = None,
+    failed: Mapping[str, str] | None = None,
+) -> SourceStatusStep:
     """Rewrite the source status; ``known_before`` are the posting keys before the run."""
     postings = storage.all_postings()
     new_keys = {p.posting_key for p in postings} - known_before
-    rows = assess(storage.active_sources(), postings, new_keys, today)
+    previous = {r.source_id: r for r in storage.source_status()}
+    rows = assess(storage.active_sources(), postings, new_keys, today, attempted, failed, previous)
     storage.replace_source_status(rows)
     silent = sum(1 for r in rows if r.warning == SILENT)
-    notices = (
-        [f"{silent} source(s) silent: no new postings although usually active (tab source_status)"]
-        if silent
-        else []
-    )
-    return SourceStatusStep(rows=len(rows), silent=silent, notices=notices)
+    broken = sum(1 for r in rows if r.warning == FAILED)
+    notices = []
+    if broken:
+        notices.append(f"{broken} source(s) failed in this run (tab source_status)")
+    if silent:
+        notices.append(
+            f"{silent} source(s) silent: no new postings although usually active "
+            "(tab source_status)"
+        )
+    return SourceStatusStep(rows=len(rows), silent=silent, failed=broken, notices=notices)

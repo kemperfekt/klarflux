@@ -322,6 +322,8 @@ class SitemapStep:
     pending: int = 0
     errors: Counter[str] = field(default_factory=Counter)
     notices: list[str] = field(default_factory=list)
+    attempted: set[str] = field(default_factory=set)
+    failed: dict[str, str] = field(default_factory=dict)
 
 
 def _robots(fetcher: Fetcher, url: str) -> RobotFileParser:
@@ -399,15 +401,18 @@ def collect(
         if source.type is not SourceType.CAREER_SITEMAP or source.name is None:
             continue
         step.sources += 1
+        step.attempted.add(source.source_id)
         robots = _robots(fetcher, source.address)
         if not robots.can_fetch(USER_AGENT, source.address):
             step.errors["sitemap-blocked"] += 1
+            step.failed[source.source_id] = "sitemap-blocked"
             step.notices.append(NOTICE_BLOCKED)
             continue
         try:
             addresses = _page_addresses(fetcher, source.address, robots, source.path_pattern)
         except (FetchError, ValueError, ElementTree.ParseError):
             step.errors["sitemap-unreadable"] += 1
+            step.failed[source.source_id] = "sitemap-unreadable"
             step.notices.append(NOTICE_FAILED)
             continue
         new = [a for a in addresses if a not in known_keys]

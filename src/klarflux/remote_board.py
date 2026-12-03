@@ -145,9 +145,11 @@ def collect(
     for source in sources:
         if source.type is not SourceType.PORTAL:
             continue
+        step.attempted.add(source.source_id)
         match = ADDRESS.match(source.address.strip())
         if match is None:
             step.errors["portal-unsupported"] += 1
+            step.failed[source.source_id] = "portal-unsupported"
             step.notices.append(NOTICE_UNSUPPORTED)
             continue
         step.sources += 1
@@ -177,6 +179,7 @@ def collect(
                             TEXTS[key] = text
         except (FetchError, ValueError):
             step.errors["portal-unreadable"] += 1
+            step.failed[source.source_id] = "portal-unreadable"
             step.notices.append(NOTICE_FAILED)
     return step
 
