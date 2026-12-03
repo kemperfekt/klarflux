@@ -18,7 +18,7 @@ Klarflux handles personal data of the candidate and content from third parties. 
 | Accidental edits of system tabs | Tabs written by Klarflux are protected with a warning | Sheet contract |
 | Prompt injection through posting content | Posting content is data, never instructions; relevant once an AI model assesses postings | #32 |
 | Third-party contact data is collected | Contact details are not extracted or stored | ADR-0016 |
-| A workflow runs code from a pull request with write access | `pull_request_target` checks out the default branch only; texts are handled as data | `.github/workflows/strip-attribution.yml` |
+| A workflow runs code from a pull request with write access | *Strip tool attribution* uses the `pull_request` trigger and takes its script from the default branch; pull requests from forks get a read-only token. Texts are handled as data. | `.github/workflows/strip-attribution.yml` (#36) |
 | Supply chain: outdated or compromised dependencies | Locked dependencies (`uv.lock`), Dependabot updates reviewed before merging | ADR-0015, `.github/dependabot.yml` |
 | Changes reach `main` unreviewed | Every change goes through a pull request. The ruleset *protect main* enforces squash merges and the three required CI checks on `main`, without bypass. The owner's approval is the merge itself; there is no second reviewer. | CLAUDE.md, ruleset *protect main* (#36) |
 | A documented check silently stops running | Local hooks are run once at the start of every session and the result is reported; CI checks are the binding gate | CLAUDE.md, [post-mortem 0001](postmortems/0001-local-checks-not-running.md) |
