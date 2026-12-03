@@ -16,6 +16,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- ADR-0030: the application status of a posting lives in the Klarflux sheet as append-only events taken over from the verdict inbox; postings applied to leave the shortlist; replaces the refinement of #108 and merges #108, #131 and #157 into one lifecycle story (spike 0009, W1, W2, W4).
 - Spike 0009: architecture, code, security and workflow review with findings and a recommended order; GitHub secret scanning, push protection, Dependabot security updates and private vulnerability reporting enabled (#198).
 - Security docs, CLAUDE.md and CONTRIBUTING.md describe the public repository with the enforced ruleset *protect main* (#36).
 - Spike 0008: options, effort and running cost of a hosted multi-user version; decision at the MVP review (#150).
