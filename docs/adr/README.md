@@ -35,3 +35,4 @@ New records: copy [`template.md`](template.md), use the next free number, and su
 | [0027](0027-employer-check-at-apply-decision.md) | Employer check at the apply decision | Superseded by ADR-0028 |
 | [0028](0028-employer-check-while-reviewing-the-shortlist.md) | Employer check while reviewing the shortlist | Accepted |
 | [0029](0029-repository-made-public-after-readiness-review.md) | Repository made public after readiness review | Accepted |
+| [0030](0030-application-status-in-the-klarflux-sheet.md) | Application status in the Klarflux sheet | Proposed |
