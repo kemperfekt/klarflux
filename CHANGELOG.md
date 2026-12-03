@@ -34,6 +34,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- `SECURITY.md`: vulnerabilities are reported through GitHub's private vulnerability reporting (#36).
 - Source status attributes failures to single sources: every retrieval path reports the sources it attempted and those that failed; `source_status` shows last attempt, last success and error type, warns `failed` instead of reporting zero results, and the run log and summary count failed sources (#9).
 - Source status per source: every run rewrites the tab `source_status` with new postings, activity over the last seven days and the warning `silent` for a usually active source that delivers nothing; the run log and summary count silent sources (#9).
 - MIT License (`LICENSE`), copyright holder "kemperfekt"; ADR-0029 records the public-readiness review of 2026-12-02 and supersedes ADR-0006; the README names the license (#189).

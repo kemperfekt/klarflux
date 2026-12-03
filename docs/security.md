@@ -1,6 +1,6 @@
 # Security
 
-Klarflux handles personal data of the candidate and content from third parties. This page lists the main threats and how they are mitigated. It is proportionate to a single-user system for personal use (ADR-0016); it does not claim to cover every case. Reassess it when anyone else uses the system or before publication (#36, #37).
+Klarflux handles personal data of the candidate and content from third parties. This page lists the main threats and how they are mitigated. It is proportionate to a single-user system for personal use (ADR-0016); it does not claim to cover every case. The repository has been public since the readiness review of 2026-12-02 (ADR-0029); reassess this page when anyone else uses the system (#37).
 
 ## Threats and mitigations
 
@@ -26,4 +26,4 @@ Klarflux handles personal data of the candidate and content from third parties. 
 
 ## Reporting
 
-The repository is public. A `SECURITY.md` with a way to report vulnerabilities follows (#36).
+Report vulnerabilities privately through GitHub's private vulnerability reporting, as described in [`SECURITY.md`](../SECURITY.md).
