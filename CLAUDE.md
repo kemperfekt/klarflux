@@ -45,7 +45,7 @@ If a task seems to require breaking one of these rules, stop and ask.
 ## How to work
 
 - **One story per branch and pull request.** Reference the issue in the PR description.
-- **Never push to `main` directly.** Every change reaches `main` through a pull request, and a pull request is merged only when all CI checks are green and the candidate has approved it. (Branch protection is prepared as a ruleset and becomes enforced when the repository is public.)
+- **Never push to `main` directly.** Every change reaches `main` through a pull request, and a pull request is merged only when all CI checks are green and the candidate has approved it. (The ruleset *protect main* enforces this: squash merges only, the checks *Lint, type check and test*, *Commit hygiene* and *Secret and data scan* required, no bypass.)
 - **Small increments.** Prefer the simplest solution that relieves the current constraint (D1). Structural work without direct user benefit belongs in an explicit enabler story (D2).
 - **Decisions:** If a change involves a significant architecture decision, propose an ADR using [`docs/adr/template.md`](docs/adr/template.md) and ask for approval before implementing. Never edit accepted ADRs; supersede them.
 - **Ask before deciding.** When requirements are ambiguous or a choice has lasting consequences, ask one clear question rather than guessing.

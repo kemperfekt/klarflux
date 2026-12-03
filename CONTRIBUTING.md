@@ -76,7 +76,7 @@ The personal data scan checks only where a local `.denylist` exists (see below);
 
 **Logging:** write log output only through `klarflux.logging.log_event`, which accepts technical values only. `print()` is banned.
 
-CI runs the same checks on every pull request, plus a secret scan (gitleaks), a personal data scan with the denylist and a pull request title check. Merge only when all checks are green; the ruleset that enforces this becomes active before publication (#36).
+CI runs the same checks on every pull request, plus a secret scan (gitleaks), a personal data scan with the denylist and a pull request title check. Merge only when all checks are green; the ruleset *protect main* enforces this on `main`.
 
 ## Commit identity and hygiene
 
