@@ -29,7 +29,7 @@ import os
 import re
 import sys
 from collections import Counter
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime
 from decimal import Decimal
@@ -234,6 +234,7 @@ def build_run(
         role_names_judged=names.judged if names else 0,
         role_names_proposed=names.proposed if names else 0,
         silent_sources=status.silent if status else 0,
+        failed_sources=status.failed if status else 0,
     )
 
 
@@ -315,7 +316,13 @@ def run_and_log(
     work = work_models(storage, today) if work_models else WorkModelStep()
     names = role_names(storage, today) if role_names else RoleNameStep()
     ranked = shortlist_step(storage)
-    status = source_status_step(storage, today, known_before)
+    status = source_status_step(
+        storage,
+        today,
+        known_before,
+        attempted=collected.attempted | listed.attempted,
+        failed={**result.extraction.failed, **collected.failed, **listed.failed},
+    )
     run = build_run(
         result,
         started_at,
@@ -364,10 +371,16 @@ def role_name_step(storage: Storage, today: date) -> RoleNameStep:
     return run_step(storage, today, os.environ, read_document, model_from_env, reader)
 
 
-def source_status_step(storage: Storage, today: date, known_before: set[str]) -> SourceStatusStep:
+def source_status_step(
+    storage: Storage,
+    today: date,
+    known_before: set[str],
+    attempted: set[str],
+    failed: Mapping[str, str],
+) -> SourceStatusStep:
     from klarflux.source_status import run_step
 
-    return run_step(storage, today, known_before)
+    return run_step(storage, today, known_before, attempted, failed)
 
 
 def shortlist_step(storage: Storage) -> ShortlistStep:
@@ -451,6 +464,8 @@ def board_step(storage: Storage, today: date) -> BoardStep:
     step.skipped += remote.skipped
     step.errors.update(remote.errors)
     step.notices += remote.notices
+    step.attempted |= remote.attempted
+    step.failed.update(remote.failed)
     return step
 
 
@@ -558,6 +573,7 @@ def main(
         "postings.source_status",
         sources=outcome.status.rows,
         silent=outcome.status.silent,
+        failed=outcome.status.failed,
     )
     write_summary(
         outcome.run,

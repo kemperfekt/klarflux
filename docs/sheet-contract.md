@@ -154,6 +154,7 @@ Every posting that passed coarse qualification is handed over exactly once. A ru
 | `role_names_judged` | no | Number of postings to apply to matched to a role name (#143) |
 | `role_names_proposed` | no | Number of new role names proposed at apply decisions (#143) |
 | `silent_sources` | no | Number of active sources marked `silent` in `source_status` (#9) |
+| `failed_sources` | no | Number of active sources marked `failed` in `source_status` (#9) |
 
 Every run that reaches the sheet appends exactly one row, also when it fails after it has started (`status` `failed`, then the workflow fails). `partial` means some messages could not be read. If the sheet cannot be reached at all, no row is written and the failed workflow is the signal. `run_id` is `gh-<run>-<attempt>` for GitHub Actions runs.
 
@@ -268,6 +269,9 @@ Every run replaces all rows below the header: every approved role name at every 
 | `active_days` | yes | Number of the seven days before `checked_on` on which postings from this source were found |
 | `last_new_on` | no | Latest date a posting from this source was found; empty when the source never delivered |
 | `days_since_last_new` | no | Days between `last_new_on` and `checked_on` |
-| `warning` | no | `silent` when the source was active on at least three of the last seven days and delivered nothing new in this run |
+| `warning` | no | `failed` when the source could not be read in this run; `silent` when it was attempted, was active on at least three of the last seven days and delivered nothing new |
+| `last_attempt_on` | no | Date of the last run that tried to read the source |
+| `last_success_on` | no | Date of the last run that read the source without error |
+| `error_type` | no | Error type when the source failed in this run, e.g. `sitemap-unreadable`, `ats-board-unreadable`, `portal-unreadable`, `no-postings` |
 
-Every run replaces all rows below the header with one row per active source. The status is derived from the stored postings; a posting found from an e-mail alert counts on the date of its alert. Errors of a single source are not yet attributed to it (#9, follow-up). The run summary shows the number of silent sources only, never their names (P8).
+Every run replaces all rows below the header with one row per active source. The status is derived from the stored postings; a posting found from an e-mail alert counts on the date of its alert. Every retrieval path reports which sources it attempted and which failed. E-mail alert sources count as attempted in every run, because every run reads the alert buffer; an alert source fails when its messages in this run could not be read and none delivered postings. A failed source is never shown as a source without results. `last_attempt_on` and `last_success_on` are carried over from the previous status while a source is not due or fails. The run summary shows the numbers of silent and failed sources only, never their names (P8).

@@ -396,6 +396,6 @@ def test_run_writes_the_source_status_with_postings_new_in_this_run() -> None:
     ]
     store = InMemoryStorage(sources=sources)
     run_and_log(synthetic.alert_files(), store, clock=ticking_clock())
-    assert [r.source_id for r in store.source_status] == ids
-    assert sum(r.new_this_run for r in store.source_status) == store.runs[0].postings_new
+    assert [r.source_id for r in store.source_status()] == ids
+    assert sum(r.new_this_run for r in store.source_status()) == store.runs[0].postings_new
     assert store.runs[0].silent_sources == 0

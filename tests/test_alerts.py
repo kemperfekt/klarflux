@@ -38,6 +38,13 @@ def test_message_without_body_is_an_error() -> None:
     record = synthetic.alert_message("linkedin-alert-1") | {"body": None}
     result = extract([json.dumps(record).encode()])
     assert dict(result.errors) == {"empty_body": 1}
+    assert result.failed == {"linkedin-alerts": "empty-body"}
+
+
+def test_source_with_a_bad_message_and_postings_from_others_has_not_failed() -> None:
+    result = extract(synthetic.alert_files())
+    assert result.errors["no_postings"] == 1
+    assert result.failed == {}
 
 
 def test_folder_id_validation() -> None:

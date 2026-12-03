@@ -225,6 +225,8 @@ class BoardStep:
     skipped: int = 0
     errors: Counter[str] = field(default_factory=Counter)
     notices: list[str] = field(default_factory=list)
+    attempted: set[str] = field(default_factory=set)
+    failed: dict[str, str] = field(default_factory=dict)
 
 
 def _excluded(title: str, rules: Iterable[Rule]) -> bool:
@@ -247,14 +249,17 @@ def collect(
         if source.type is not SourceType.ATS_BOARD or source.name is None:
             continue
         step.sources += 1
+        step.attempted.add(source.source_id)
         try:
             listed = read_board(fetcher, source.address)
         except LookupError:
             step.errors["ats-board-unsupported"] += 1
+            step.failed[source.source_id] = "ats-board-unsupported"
             step.notices.append(NOTICE_UNSUPPORTED)
             continue
         except (FetchError, ValueError):
             step.errors["ats-board-unreadable"] += 1
+            step.failed[source.source_id] = "ats-board-unreadable"
             step.notices.append(NOTICE_FAILED)
             continue
         for item in listed:

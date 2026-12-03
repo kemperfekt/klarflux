@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import date, timedelta
 
 from klarflux.models import Posting, Source, SourceStatus, SourceType
-from klarflux.source_status import SILENT, assess, run_step
+from klarflux.source_status import FAILED, SILENT, assess, run_step
 from klarflux.storage import InMemoryStorage
 
 TODAY = date(2026, 12, 3)
@@ -78,5 +78,82 @@ def test_run_step_replaces_the_tab_and_counts_silent_sources() -> None:
     storage = InMemoryStorage(sources=[source("alerts"), source("board")], postings=known)
     step = run_step(storage, TODAY, known_before={p.posting_key for p in known})
     assert (step.rows, step.silent) == (2, 1)
-    assert [r.source_id for r in storage.source_status] == ["alerts", "board"]
+    assert [r.source_id for r in storage.source_status()] == ["alerts", "board"]
     assert step.notices and "alerts" not in step.notices[0]
+
+
+def board(source_id: str) -> Source:
+    return Source(
+        source_id=source_id,
+        type=SourceType.ATS_BOARD,
+        address="https://boards.example.com/synthetic",
+        status=SourceStatus.ACTIVE,
+        added_on=date(2026, 11, 1),
+        changed_on=date(2026, 11, 1),
+        name="Beispiel GmbH",
+    )
+
+
+def test_failed_source_shows_the_error_and_no_success() -> None:
+    known = history("board", [1, 2, 3])
+    rows = assess(
+        [board("board")],
+        known,
+        new_keys=set(),
+        today=TODAY,
+        attempted={"board"},
+        failed={"board": "ats-board-unreadable"},
+    )
+    assert (rows[0].warning, rows[0].error_type) == (FAILED, "ats-board-unreadable")
+    assert (rows[0].last_attempt_on, rows[0].last_success_on) == (TODAY, None)
+
+
+def test_last_success_is_kept_from_the_previous_status() -> None:
+    previous = assess(
+        [board("board")], [], new_keys=set(), today=TODAY - timedelta(days=1), attempted={"board"}
+    )
+    rows = assess(
+        [board("board")],
+        [],
+        new_keys=set(),
+        today=TODAY,
+        attempted={"board"},
+        failed={"board": "ats-board-unreadable"},
+        previous={r.source_id: r for r in previous},
+    )
+    assert rows[0].last_success_on == TODAY - timedelta(days=1)
+
+
+def test_source_not_attempted_keeps_its_dates_and_is_not_silent() -> None:
+    known = history("board", [1, 2, 3])
+    previous = assess(
+        [board("board")],
+        known,
+        new_keys=set(),
+        today=TODAY - timedelta(days=1),
+        attempted={"board"},
+    )
+    rows = assess(
+        [board("board")],
+        known,
+        new_keys=set(),
+        today=TODAY,
+        attempted=set(),
+        previous={r.source_id: r for r in previous},
+    )
+    assert rows[0].warning is None
+    assert rows[0].last_attempt_on == TODAY - timedelta(days=1)
+
+
+def test_email_alerts_count_as_attempted_in_every_run() -> None:
+    rows = assess([source("alerts")], [], new_keys=set(), today=TODAY)
+    assert (rows[0].last_attempt_on, rows[0].last_success_on) == (TODAY, TODAY)
+
+
+def test_run_step_counts_failed_sources_without_names() -> None:
+    storage = InMemoryStorage(sources=[board("board")])
+    step = run_step(
+        storage, TODAY, known_before=set(), attempted={"board"}, failed={"board": "x-unreadable"}
+    )
+    assert (step.silent, step.failed) == (0, 1)
+    assert step.notices and "board" not in " ".join(step.notices)

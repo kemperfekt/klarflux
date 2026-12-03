@@ -50,6 +50,7 @@ class Extraction:
     duplicates: int = 0
     unsupported: int = 0
     errors: Counter[str] = field(default_factory=Counter)
+    failed: dict[str, str] = field(default_factory=dict)
 
 
 def sender_address(sender: str | None) -> str:
@@ -68,6 +69,8 @@ def extract(files: Iterable[bytes]) -> Extraction:
             result.errors["invalid_record"] += 1
 
     seen: set[str] = set()
+    trouble: dict[str, str] = {}
+    delivered: set[str] = set()
     for message in sorted(messages, key=lambda m: m.received_at):
         entry = PARSERS.get(sender_address(message.sender))
         if entry is None:
@@ -76,20 +79,25 @@ def extract(files: Iterable[bytes]) -> Extraction:
         source_id, parse = entry
         if not message.body:
             result.errors["empty_body"] += 1
+            trouble[source_id] = "empty-body"
             continue
         found_on: date = message.received_at.date()
         try:
             postings = parse(message.body, source_id=source_id, found_on=found_on)
         except (linkedin_alert.AlertParseError, ba_jobsuche_alert.AlertParseError):
             result.errors["no_postings"] += 1
+            trouble[source_id] = "no-postings"
             continue
         except ValidationError:
             result.errors["invalid_posting"] += 1
+            trouble[source_id] = "invalid-posting"
             continue
+        delivered.add(source_id)
         for posting in postings:
             if posting.posting_key in seen:
                 result.duplicates += 1
                 continue
             seen.add(posting.posting_key)
             result.postings.append(posting)
+    result.failed = {sid: kind for sid, kind in trouble.items() if sid not in delivered}
     return result

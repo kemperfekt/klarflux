@@ -298,6 +298,9 @@ class SheetsStorage:
         if matches:
             self.api.append("role_name_matches", [to_row(m) for m in matches])
 
+    def source_status(self) -> list[SourceActivity]:
+        return self._records("source_status", SourceActivity)
+
     def replace_source_status(self, rows: Sequence[SourceActivity]) -> None:
         self.api.clear_rows("source_status")
         if rows:

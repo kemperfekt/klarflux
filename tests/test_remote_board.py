@@ -173,6 +173,7 @@ def test_failing_board_never_fails_the_step() -> None:
     assert step.postings == []
     assert step.notices == [NOTICE_FAILED]
     assert step.errors == {"portal-unreadable": 1}
+    assert step.failed == {PORTAL.source_id: "portal-unreadable"}
 
 
 def test_run_step_skips_without_portal_and_reads_settings() -> None:
