@@ -69,8 +69,20 @@ The mailbox never leaves Google: the daily run can read only the alert buffer, a
 | Ranking of postings to apply to (#128) | Done |
 | Role names learned at the apply decision, alert suggestions (#143) | Done |
 | Application skill: cover letter and CV in a dialogue (#135) | Done |
+| Writer agent and recruiter review for application documents (#208) | Done |
 
 Retrieval runs every morning between 07:00 and 08:00 German time, started by the alert export (ADR-0026), and can be started by hand; the [setup guide](docs/setup-google.md#11-daily-run) explains how to pause it and how to troubleshoot a failed run.
+
+Application documents are drafted with the agent skill `draft-application` in three roles (ADR-0031). From the candidate's side:
+
+1. Ask for the documents for one posting.
+2. Preparation: posting version, employer check, application form and open points, one question at a time.
+3. Confirm the three or four core requirements of the role.
+4. A writer agent drafts; a recruiter agent reviews. The candidate sees no draft yet.
+5. Answer the recruiter's questions, if facts or decisions are missing, one at a time.
+6. Receive links to cover letter and CV, a short recruiter verdict and only the points that remain weak.
+7. Give feedback; documents change only after the wording is agreed.
+8. After sending: confirm or reject the learnings the skill proposes and state the rework time (H14).
 
 Several features rest on hypotheses that are tested in use; see the [hypothesis register](docs/hypotheses.md).
 

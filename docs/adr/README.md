@@ -30,9 +30,10 @@ New records: copy [`template.md`](template.md), use the next free number, and su
 | [0022](0022-anthropic-api-for-role-fit.md) | Anthropic API for role fit | Accepted |
 | [0023](0023-first-full-text-source.md) | Employer career sitemaps as the first full-text source | Accepted |
 | [0024](0024-source-types-and-ai-discovery.md) | Source types, AI discovery and early selection | Accepted |
-| [0025](0025-application-documents-via-agent-skill.md) | Application documents via an agent skill | Accepted |
+| [0025](0025-application-documents-via-agent-skill.md) | Application documents via an agent skill | Accepted; letter structure and single-session drafting superseded by ADR-0031 |
 | [0026](0026-daily-run-started-by-alert-export.md) | Daily run started by the alert export | Accepted |
 | [0027](0027-employer-check-at-apply-decision.md) | Employer check at the apply decision | Superseded by ADR-0028 |
 | [0028](0028-employer-check-while-reviewing-the-shortlist.md) | Employer check while reviewing the shortlist | Accepted |
 | [0029](0029-repository-made-public-after-readiness-review.md) | Repository made public after readiness review | Accepted |
 | [0030](0030-application-status-in-the-klarflux-sheet.md) | Application status in the Klarflux sheet | Accepted |
+| [0031](0031-writer-agent-and-recruiter-review.md) | Writer agent and recruiter review for application documents | Accepted |

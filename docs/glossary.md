@@ -86,8 +86,12 @@ Conditions are described on two sides: what a posting offers, and what the candi
 | **Career station** | Station | A position or engagement in the candidate's history, with context and outcome. |
 | **Experience entry** | Erfahrung | A single, selectable building block of a career station: contribution, result, metric, verification status and limitations. |
 | **Verification status** | Prüfstand | How an entry is substantiated, e.g. *documented in reference*, *confirmed by candidate*. |
-| **Application skill** | Bewerbungs-Skill | The agent skill that drafts cover letter and CV for one posting in a dialogue with the candidate, from the experience inventory (ADR-0025, #135). |
-| **Core scene** | Kernszene | Three to five sentences from the candidate about one concrete moment that fits the role; the story of the cover letter is built around it. |
+| **Application skill** | Bewerbungs-Skill | The agent skill that drafts cover letter and CV for one posting in a dialogue with the candidate, from the experience inventory (ADR-0025, #135). Its session acts as coordinator for a writer agent and a recruiter agent (ADR-0031, #208). |
+| **Briefing** | Briefing | Everything the writer agent needs for one application, gathered by the coordinator: posting, core requirements, mapping, inventory entries with limits, form questions, settled open points, tone references. Stored in the application folder, never in the repository. |
+| **Core requirements** | Kernanforderungen | The three or four things a role really needs, named by the coordinator from the posting and confirmed by the candidate before drafting; the writer must cover each and the recruiter checks each (ADR-0031). |
+| **Writer agent** | Schreib-Agent | Subagent with a fresh context that drafts cover letter, CV and form answers from the briefing alone and returns plain text with claims and inventory IDs (ADR-0031). |
+| **Recruiter review** | Recruiter-Prüfung | Review of the drafts by a subagent that has not seen the drafting, before the candidate sees them: verdict, coverage of the core requirements, findings for the writer or questions for the candidate (ADR-0031). |
+| **Core scene** | Kernszene | Three to five sentences from the candidate about one concrete moment that fits the role. Optional since ADR-0031: the writer may use it as evidence; it no longer frames the letter. |
 | **Must-have coverage** | Abdeckung der Muss-Anforderungen | Every must-have of the posting appears in the CV in the posting's terms and is backed by inventory evidence; checked on the text extracted from the CV PDF (#139). |
 | **Run record** | Laufprotokoll | The record the application skill stores in the application folder: inputs, inventory IDs used, checklist result, proposed new facts. |
 
