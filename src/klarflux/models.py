@@ -211,6 +211,8 @@ class RoleFitResult(Record):
     profile_version: Text
     priority: Priority | None = None
     """Only written by prompt version 3 (#123) and no longer used (#125)."""
+    office_dog: bool | None = None
+    """Whether the posting text says dogs may come to the office; empty without text (#206)."""
 
     @property
     def valid(self) -> bool:
@@ -466,6 +468,7 @@ class ShortlistItem(Record):
     role_level: Level | None = None
     work_model: WorkModelLevel | None = None
     role_name: Text | None = None
+    office_dog: bool | None = None
 
 
 # Role names (#143)

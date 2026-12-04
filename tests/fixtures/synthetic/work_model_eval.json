@@ -1,5 +1,5 @@
 {
-  "role_profile": "Mara Beispiel (synthetic). Role profile: product roles in B2B software. Work location: on site only near Musterstadt, up to about 45 minutes by car. Hybrid also further away when presence is rare, at most two days a week. Remote is possible when the work can be done from Germany; employers in Germany are preferred. She likes hybrid near Musterstadt with up to two office days best. Remote from Germany and on site near Musterstadt are good. Less attractive but possible: a long way to office days, more presence than preferred, or an employer outside Germany.",
+  "role_profile": "Mara Beispiel (synthetic). Role profile: product roles in B2B software. Work location: on site only near Musterstadt, up to about 45 minutes by car. Hybrid also further away when presence is rare, at most two days a week. Remote is possible when the work can be done from Germany; employers in Germany are preferred. She likes hybrid near Musterstadt with up to two office days best. Remote from Germany and on site near Musterstadt are good. A long way to office days within Musterland is good if the employer allows bringing a dog to the office. Less attractive but possible: a long way to office days, more presence than preferred, or an employer outside Germany.",
   "postings": [
     {
       "title": "Product Manager",
@@ -34,6 +34,20 @@
       "employer": "Beispiel Media GmbH",
       "location": "Fernstadt (Hybrid)",
       "text": "Our office in Fernstadt, six hours away by train from Musterstadt, expects you two days a week.",
+      "expected": "ok"
+    },
+    {
+      "title": "Product Owner Platform",
+      "employer": "Beispiel Werke GmbH",
+      "location": "Weitstadt (Hybrid)",
+      "text": "Our office in Weitstadt, two and a half hours by car from Musterstadt in Musterland, expects you two days a week. Office dogs are welcome.",
+      "expected": "good"
+    },
+    {
+      "title": "Product Manager Payments",
+      "employer": "Muster Finanz GmbH",
+      "location": "Weitstadt (Hybrid)",
+      "text": "Our office in Weitstadt, two and a half hours by car from Musterstadt in Musterland, expects you two days a week.",
       "expected": "ok"
     },
     {

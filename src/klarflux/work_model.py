@@ -4,8 +4,9 @@ For postings whose latest verdict carries the decision *apply* or *apply with
 question*, a separate model call judges the work model — on site, hybrid with
 how many days of presence, remote, and from where — against the work location
 section of the candidate's role profile: *very good*, *good*, *ok* or
-*unknown*, with a one-line reason. The shortlist uses the level to rank
-postings to apply to.
+*unknown*, with a one-line reason. A posting whose text says dogs may come to
+the office carries a note saying so (#206); how much it counts comes from the
+role profile. The shortlist uses the level to rank postings to apply to.
 
 The step runs on its own, after role fit, so that a failure here can never
 affect role fit (#125). A posting is assessed once; an answer that does not
@@ -36,12 +37,14 @@ from klarflux.models import (
     WorkModelLevel,
     latest_verdicts,
 )
+from klarflux.office_dog import mentions_office_dog
 from klarflux.role_fit import TextFor, build_prompt
 from klarflux.sanitize import clean_text
 from klarflux.storage import Storage
 
-PROMPT_VERSION = 1
+PROMPT_VERSION = 2
 BATCH_SIZE = 10
+OFFICE_DOG_NOTE = "Office dog: allowed"
 MAX_TOKENS = 2000
 
 SYSTEM = """You support a job search. You receive a candidate's role profile and a
@@ -60,6 +63,10 @@ Answer for every posting with one of:
 - "unknown": the posting does not say enough to judge the work model.
 Use only what the profile says; do not apply your own preferences. Answer
 "unknown" rather than guess.
+
+A posting may carry the line "Office dog: allowed". It means the posting says
+employees may bring their dog to the office. Take it into account only as far
+as the role profile says something about dogs in the office.
 
 Give a reason of at most one short sentence, in English, naming the work model
 and, for "unknown", what is missing. Do not repeat the title and do not quote
@@ -126,8 +133,10 @@ def assess(
             break
         batch = todo[start : start + BATCH_SIZE]
         texts = [text_for(p) if text_for else None for p in batch]
+        notes = [OFFICE_DOG_NOTE if mentions_office_dog(t) else None for t in texts]
+        prompt = build_prompt(profile, batch, texts, notes)
         try:
-            completion = model.complete(SYSTEM, build_prompt(profile, batch, texts), MAX_TOKENS)
+            completion = model.complete(SYSTEM, prompt, MAX_TOKENS)
         except ModelError as error:
             outcome.failures[error.kind] += 1
             continue

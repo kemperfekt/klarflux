@@ -173,6 +173,7 @@ Every run that reaches the sheet appends exactly one row, also when it fails aft
 | `model` | yes | Model that classified, e.g. `claude-haiku-5-5` |
 | `profile_version` | yes | Last modification time of the role profile the result is based on |
 | `priority` | no | Written only by prompt version 3 on one day (#123) and no longer used (#125); empty otherwise |
+| `office_dog` | no | `true` if the posting text says employees may bring their dog to the office, `false` if the text says nothing about it, empty without text; found by a fixed word list in code (#206) |
 
 A posting is classified at most once per day, and results are only appended: the latest valid result per posting counts, earlier ones stay as history; a result without a valid answer counts only while the posting has no valid one (#125). Postings without a result are classified in later runs, newest first, within the limits per run. In shadow mode nothing is filtered: the result is for calibration (#82). An answer that does not validate is stored as `unsure` and counted as an error of type `role-fit-invalid-answer`.
 
@@ -209,6 +210,7 @@ The candidate gives verdicts in the chat; Claude appends them to the verdict inb
 | `role_level` | no | The role level the candidate set |
 | `work_model` | no | The work model level, if assessed |
 | `role_name` | no | The role name the posting was matched to, for postings to apply to (#143) |
+| `office_dog` | no | From the role fit that counts: `true` if the posting text says dogs may come to the office (#206) |
 
 Every run replaces all rows below the header. Open postings are listed: those whose role fit that counts is `fits` or `unsure`, and any posting whose latest verdict is `keep`; a latest verdict `dismiss` always leaves a posting out. The order is strict. Postings whose latest verdict has the decision `apply` or `apply_with_question` come first, ranked by role level (`very_good`, `good`, `ok`, empty last), then work model (`very_good`, `good`, `unknown` or not yet assessed, `ok`), then the newest found first (#128). All other open postings follow, ranked by fit (`fits`, `unsure`, `does_not_fit`), then postings whose latest verdict is `keep` before the others, then the newest found first (#125). The rank is a proposal; the decision stays with the candidate (P1).
 
