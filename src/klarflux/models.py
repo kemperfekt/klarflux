@@ -320,6 +320,44 @@ class ReviewItem(Record):
         )
 
 
+# Alerts (#195)
+
+ALERT_LABEL_MAX = 200
+AlertLabel = Annotated[
+    str,
+    BeforeValidator(lambda v: clean_text(v, ALERT_LABEL_MAX) if isinstance(v, str) else v),
+    StringConstraints(min_length=1, max_length=ALERT_LABEL_MAX),
+]
+
+
+class Alert(Record):
+    """A job alert of an e-mail alert source, known by the alert's own ID (#195).
+
+    ``label`` is the alert's search text and place as stated in the first
+    message that named them; LinkedIn shortens the search text in its digests.
+    """
+
+    alert_id: Identifier
+    source_id: Identifier
+    label: AlertLabel | None = None
+    first_seen_on: date
+
+
+class AlertFinding(Record):
+    """A posting delivered by an alert (#195): at most one per posting and alert.
+
+    A posting several alerts delivered has one finding per alert, so overlap
+    between alerts can be counted.
+    """
+
+    posting_key: Text
+    alert_id: Identifier
+    first_found_on: date
+
+    def pair(self) -> tuple[str, str]:
+        return (self.posting_key, self.alert_id)
+
+
 # Runs
 
 
@@ -367,6 +405,7 @@ class Run(Record):
     role_names_proposed: Count = 0
     silent_sources: Count = 0
     failed_sources: Count = 0
+    alert_findings_recorded: Count = 0
 
     @model_validator(mode="after")
     def _check(self) -> Self:

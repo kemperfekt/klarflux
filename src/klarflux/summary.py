@@ -60,6 +60,7 @@ def render(
         ("Shortlist entries", str(run.shortlist_entries)),
         ("Silent sources", str(run.silent_sources)),
         ("Failed sources", str(run.failed_sources)),
+        ("Alert findings recorded", str(run.alert_findings_recorded)),
     ]
     if run.verdict_lines_invalid:
         rows.append(("Verdict lines invalid", str(run.verdict_lines_invalid)))
