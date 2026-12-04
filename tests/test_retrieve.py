@@ -116,7 +116,7 @@ def test_report_logs_counts_only(capsys: pytest.CaptureFixture[str]) -> None:
     line = capsys.readouterr().out.strip()
     assert line == (
         "postings.retrieve files=4 postings=4 duplicates=1 known=0 new=4 filtered=0 handed_over=4 "
-        "unsupported=1 "
+        "alerts_new=2 alert_findings=5 unsupported=1 "
         "errors=1 invalid_rows=0 foreign_tabs=0 error_no_postings=1"
     )
 
@@ -172,7 +172,7 @@ def test_manual_run_without_errors_succeeds(monkeypatch: pytest.MonkeyPatch) -> 
     monkeypatch.delenv("GITHUB_RUN_ID", raising=False)
     monkeypatch.setenv("GITHUB_EVENT_NAME", "workflow_dispatch")
     store = InMemoryStorage()
-    files = [f for f in synthetic.alert_files() if b"Ihre Jobbenachrichtigung" not in f]
+    files = [f for f in synthetic.alert_files() if b'"m-0004"' not in f]
     run_and_log(files, store, clock=ticking_clock())
     (run,) = store.runs
     assert run.status is RunStatus.SUCCEEDED
@@ -399,3 +399,40 @@ def test_run_writes_the_source_status_with_postings_new_in_this_run() -> None:
     assert [r.source_id for r in store.source_status()] == ids
     assert sum(r.new_this_run for r in store.source_status()) == store.runs[0].postings_new
     assert store.runs[0].silent_sources == 0
+
+
+# Alerts and alert findings (#195)
+
+
+def test_alerts_and_findings_are_stored_once() -> None:
+    store = InMemoryStorage()
+    first = retrieve(synthetic.alert_files(), store)
+    second = retrieve(synthetic.alert_files(), store)
+    assert (first.alerts_new, first.alert_findings) == (2, 5)
+    assert (second.alerts_new, second.alert_findings) == (0, 0)
+    assert len(store.alerts) == 2
+    assert len(store.alert_findings) == 5
+
+
+def test_findings_of_known_postings_are_recorded() -> None:
+    store = InMemoryStorage()
+    retrieve([synthetic.alert_files()[0]], store)
+    later = retrieve(synthetic.alert_files(), store)
+    assert later.alert_findings == 2
+    assert {f.alert_id for f in store.alert_findings} == {"1000000001", "1000000002"}
+
+
+def test_run_log_counts_alert_findings() -> None:
+    store = InMemoryStorage()
+    run_and_log(synthetic.alert_files(), store, clock=ticking_clock())
+    assert store.runs[0].alert_findings_recorded == 5
+
+
+def test_alert_findings_with_sheets_storage() -> None:
+    api = FakeSheetsApi()
+    store = SheetsStorage(api)
+    store.ensure_structure()
+    retrieve(synthetic.alert_files(), store)
+    retrieve(synthetic.alert_files(), store)
+    assert len(api.data["alerts"]) == 3
+    assert len(api.data["alert_findings"]) == 6

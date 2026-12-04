@@ -18,6 +18,8 @@ from typing import Any, Protocol
 from pydantic import BaseModel, ValidationError
 
 from klarflux.models import (
+    Alert,
+    AlertFinding,
     AlertSuggestion,
     CoarseOutcome,
     Posting,
@@ -37,6 +39,8 @@ from klarflux.models import (
 )
 from klarflux.storage import (
     StorageError,
+    check_new_alert_findings,
+    check_new_alerts,
     check_new_role_fits,
     check_new_role_name_matches,
     check_new_role_names,
@@ -62,6 +66,8 @@ TABS: dict[str, type[BaseModel]] = {
     "role_name_matches": RoleNameMatch,
     "alert_suggestions": AlertSuggestion,
     "source_status": SourceActivity,
+    "alerts": Alert,
+    "alert_findings": AlertFinding,
 }
 SYSTEM_TABS = (
     "sources",
@@ -76,6 +82,8 @@ SYSTEM_TABS = (
     "role_name_matches",
     "alert_suggestions",
     "source_status",
+    "alerts",
+    "alert_findings",
 )
 PROTECTION_NOTE = "Written by Klarflux. Edit only if you know why (sheet contract)."
 
@@ -305,6 +313,22 @@ class SheetsStorage:
         self.api.clear_rows("source_status")
         if rows:
             self.api.append("source_status", [to_row(r) for r in rows])
+
+    def alert_ids(self) -> set[str]:
+        return {a.alert_id for a in self._records("alerts", Alert)}
+
+    def append_alerts(self, alerts: Sequence[Alert]) -> None:
+        check_new_alerts(self.alert_ids(), alerts)
+        if alerts:
+            self.api.append("alerts", [to_row(a) for a in alerts])
+
+    def alert_finding_pairs(self) -> set[tuple[str, str]]:
+        return {f.pair() for f in self._records("alert_findings", AlertFinding)}
+
+    def append_alert_findings(self, findings: Sequence[AlertFinding]) -> None:
+        check_new_alert_findings(self.alert_finding_pairs(), findings)
+        if findings:
+            self.api.append("alert_findings", [to_row(f) for f in findings])
 
     def replace_alert_suggestions(self, suggestions: Sequence[AlertSuggestion]) -> None:
         self.api.clear_rows("alert_suggestions")

@@ -202,6 +202,7 @@ Look up the error type from the run summary or the run log. The run ID (`gh-<num
 | `sheetcontracterror` | failed | A tab's header row differs from the [sheet contract](sheet-contract.md) and the tab already holds data. | The header row of the tab named in the workflow log |
 | `no-postings` | partial | An alert e-mail contained no recognisable postings, for example a changed LinkedIn layout. | Usually harmless once; if it repeats, the parser needs an update |
 | `empty-body`, `invalid-record` | partial | A file in the alert buffer has no e-mail body or is not a valid export. | The export script (step 6) |
+| `alert-id-missing` | partial | The job links of a LinkedIn alert e-mail carry no usable alert ID, or more than one; its postings are stored, but not linked to an alert (#195). | Usually harmless once; if it repeats, LinkedIn changed its links and the parser needs an update |
 | `invalid-posting` | partial | A posting in an alert has a field that fails validation. | The parser |
 | `role-profile-unreadable` | partial | The target picture document cannot be read. | Step 12.4: sharing and secret |
 | `role-fit-model-error-401` | partial | The Anthropic API key is missing, wrong or revoked. | Step 12.3 |

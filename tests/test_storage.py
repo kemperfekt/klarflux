@@ -1,6 +1,6 @@
 import pytest
 
-from klarflux.models import ReviewItem
+from klarflux.models import Alert, AlertFinding, ReviewItem
 from klarflux.storage import InMemoryStorage, Storage, StorageError
 from tests.factories import DAY, posting, rule, run, source
 
@@ -58,3 +58,19 @@ def test_run_id_is_unique() -> None:
     storage.append_run(run())
     with pytest.raises(StorageError):
         storage.append_run(run())
+
+
+def test_alerts_and_findings_are_stored_at_most_once() -> None:
+    store = InMemoryStorage()
+    alert = Alert(alert_id="1000000001", source_id="linkedin-alerts", first_seen_on=DAY)
+    finding = AlertFinding(
+        posting_key=posting().posting_key, alert_id="1000000001", first_found_on=DAY
+    )
+    store.append_alerts([alert])
+    store.append_alert_findings([finding])
+    with pytest.raises(StorageError):
+        store.append_alerts([alert])
+    with pytest.raises(StorageError):
+        store.append_alert_findings([finding])
+    assert store.alert_ids() == {"1000000001"}
+    assert store.alert_finding_pairs() == {(posting().posting_key, "1000000001")}

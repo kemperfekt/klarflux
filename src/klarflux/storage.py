@@ -12,6 +12,8 @@ from dataclasses import dataclass, field
 from typing import Protocol
 
 from klarflux.models import (
+    Alert,
+    AlertFinding,
     AlertSuggestion,
     CoarseOutcome,
     Posting,
@@ -134,6 +136,22 @@ class Storage(Protocol):
         """Replace all rows of the source status (#9)."""
         ...
 
+    def alert_ids(self) -> set[str]:
+        """IDs of every alert stored (#195)."""
+        ...
+
+    def append_alerts(self, alerts: Sequence[Alert]) -> None:
+        """Add alerts not seen before; known IDs are rejected (#195)."""
+        ...
+
+    def alert_finding_pairs(self) -> set[tuple[str, str]]:
+        """(posting key, alert ID) of every alert finding stored (#195)."""
+        ...
+
+    def append_alert_findings(self, findings: Sequence[AlertFinding]) -> None:
+        """Add alert findings; a posting and alert pair is stored at most once (#195)."""
+        ...
+
     def append_run(self, run: Run) -> None:
         """Add an entry to the run log."""
         ...
@@ -156,6 +174,8 @@ class InMemoryStorage:
     matches: list[RoleNameMatch] = field(default_factory=list)
     alert_suggestions: list[AlertSuggestion] = field(default_factory=list)
     status_rows: list[SourceActivity] = field(default_factory=list)
+    alerts: list[Alert] = field(default_factory=list)
+    alert_findings: list[AlertFinding] = field(default_factory=list)
 
     def active_sources(self) -> list[Source]:
         return [s for s in self.sources if s.status is SourceStatus.ACTIVE]
@@ -253,6 +273,20 @@ class InMemoryStorage:
     def replace_source_status(self, rows: Sequence[SourceActivity]) -> None:
         self.status_rows = list(rows)
 
+    def alert_ids(self) -> set[str]:
+        return {a.alert_id for a in self.alerts}
+
+    def append_alerts(self, alerts: Sequence[Alert]) -> None:
+        check_new_alerts(self.alert_ids(), alerts)
+        self.alerts.extend(alerts)
+
+    def alert_finding_pairs(self) -> set[tuple[str, str]]:
+        return {f.pair() for f in self.alert_findings}
+
+    def append_alert_findings(self, findings: Sequence[AlertFinding]) -> None:
+        check_new_alert_findings(self.alert_finding_pairs(), findings)
+        self.alert_findings.extend(findings)
+
     def append_run(self, run: Run) -> None:
         if any(r.run_id == run.run_id for r in self.runs):
             raise StorageError("run id already logged")
@@ -311,3 +345,17 @@ def check_new_role_name_matches(
     keys = [m.posting_key for m in new]
     if len(set(keys)) != len(keys) or {m.posting_key for m in stored}.intersection(keys):
         raise StorageError("posting already matched to a role name")
+
+
+def check_new_alerts(known: set[str], new: Sequence[Alert]) -> None:
+    """An alert ID is stored at most once (#195)."""
+    ids = [a.alert_id for a in new]
+    if len(set(ids)) != len(ids) or known.intersection(ids):
+        raise StorageError("alert already stored")
+
+
+def check_new_alert_findings(stored: set[tuple[str, str]], new: Sequence[AlertFinding]) -> None:
+    """A posting and alert pair is stored at most once (#195)."""
+    pairs = [f.pair() for f in new]
+    if len(set(pairs)) != len(pairs) or stored.intersection(pairs):
+        raise StorageError("alert finding already stored")

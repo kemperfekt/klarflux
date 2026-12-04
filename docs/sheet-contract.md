@@ -23,6 +23,8 @@ Every tab has exactly one writer.
 | `role_name_matches` | The role name each posting the candidate decided to apply to was matched to (#143) | `RoleNameMatch` | System | Candidate, Claude |
 | `alert_suggestions` | Job alert criteria from approved role names and locations; rewritten in every run (#143) | `AlertSuggestion` | System | Candidate |
 | `source_status` | Per active source: new postings, activity over the last seven days, silent warning; rewritten in every run (#9) | `SourceActivity` | System | Candidate, Claude |
+| `alerts` | Job alerts of e-mail alert sources, one row per alert, as named in their messages (#195) | `Alert` | System | Candidate, Claude |
+| `alert_findings` | Which alert delivered which posting, one row per posting and alert (#195) | `AlertFinding` | System | Candidate, Claude |
 
 ## Format rules
 
@@ -155,6 +157,7 @@ Every posting that passed coarse qualification is handed over exactly once. A ru
 | `role_names_proposed` | no | Number of new role names proposed at apply decisions (#143) |
 | `silent_sources` | no | Number of active sources marked `silent` in `source_status` (#9) |
 | `failed_sources` | no | Number of active sources marked `failed` in `source_status` (#9) |
+| `alert_findings_recorded` | no | Number of rows added to `alert_findings` (#195) |
 
 Every run that reaches the sheet appends exactly one row, also when it fails after it has started (`status` `failed`, then the workflow fails). `partial` means some messages could not be read. If the sheet cannot be reached at all, no row is written and the failed workflow is the signal. `run_id` is `gh-<run>-<attempt>` for GitHub Actions runs.
 
@@ -275,3 +278,24 @@ Every run replaces all rows below the header: every approved role name at every 
 | `error_type` | no | Error type when the source failed in this run, e.g. `sitemap-unreadable`, `ats-board-unreadable`, `portal-unreadable`, `no-postings` |
 
 Every run replaces all rows below the header with one row per active source. The status is derived from the stored postings; a posting found from an e-mail alert counts on the date of its alert. Every retrieval path reports which sources it attempted and which failed. E-mail alert sources count as attempted in every run, because every run reads the alert buffer; an alert source fails when its messages in this run could not be read and none delivered postings. A failed source is never shown as a source without results. `last_attempt_on` and `last_success_on` are carried over from the previous status while a source is not due or fails. The run summary shows the numbers of silent and failed sources only, never their names (P8).
+
+### `alerts`
+
+| Column | Required | Meaning |
+| --- | --- | --- |
+| `alert_id` | yes | The alert's own ID, as it appears in the job links of its messages; for LinkedIn the saved search ID |
+| `source_id` | yes | The e-mail alert source the messages came from, as in `sources` |
+| `label` | no | The alert's search text and place as stated in the first message that named them, at most 200 characters; the place is kept and the search text shortened. LinkedIn states the full text in its confirmation ("wurde erstellt") and a shortened one in its digests |
+| `first_seen_on` | yes | Date of the first message from this alert |
+
+Append-only; an alert ID is stored once. Alerts are read from LinkedIn messages only, because only they name their alert in every job link. A message whose job links carry no alert ID, or more than one, keeps its postings and is counted as an error of type `alert-id-missing`. Deleted alerts stay in the tab; their last message ends their findings.
+
+### `alert_findings`
+
+| Column | Required | Meaning |
+| --- | --- | --- |
+| `posting_key` | yes | Key of the posting in `postings` |
+| `alert_id` | yes | The alert that delivered it, as in `alerts` |
+| `first_found_on` | yes | Date of the first message in which this alert delivered the posting |
+
+Append-only; one row per posting and alert, so a posting several alerts delivered has several rows and overlap between alerts can be counted. Findings are recorded for every message in the alert buffer, also for postings already in the inventory; since the buffer keeps messages for three days, a run records the findings of those days. Counts and verdicts per alert are derived by joining with `postings` and `verdicts`. The run log and summary show the number of rows added only, never IDs or labels (P8).

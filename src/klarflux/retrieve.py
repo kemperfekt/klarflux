@@ -21,6 +21,8 @@ qualification as alert postings. The work model of postings the candidate
 decided to apply to is assessed in its own step (#128), and the same postings
 are matched to known role names or proposed as new ones (#143); at the end of
 every run, the shortlist of open postings is rewritten, strictly ranked (#123).
+For alert messages that name their alert, the alert and which postings it
+delivered are recorded with the postings (#195).
 """
 
 from __future__ import annotations
@@ -68,6 +70,8 @@ class Retrieval:
     handed_over: int = 0
     filtered: int = 0
     filtered_by_rule: Counter[str] = field(default_factory=Counter)
+    alerts_new: int = 0
+    alert_findings: int = 0
 
     @property
     def passed(self) -> int:
@@ -101,6 +105,12 @@ def retrieve(
     handed_over_on = today or datetime.now(UTC).date()
     items = [ReviewItem.from_posting(p, handed_over_on) for p in storage.awaiting_hand_over()]
     storage.hand_over(items)
+    known_alerts = storage.alert_ids()
+    new_alerts = [a for a in extraction.alerts.values() if a.alert_id not in known_alerts]
+    storage.append_alerts(new_alerts)
+    recorded = storage.alert_finding_pairs()
+    findings = [f for f in extraction.findings if f.pair() not in recorded]
+    storage.append_alert_findings(findings)
     return Retrieval(
         extraction=extraction,
         known=len(extraction.postings) - len(new),
@@ -108,6 +118,8 @@ def retrieve(
         handed_over=len(items),
         filtered=len(filtered),
         filtered_by_rule=Counter(rule_id for p in filtered for rule_id in p.rule_ids),
+        alerts_new=len(new_alerts),
+        alert_findings=len(findings),
     )
 
 
@@ -122,6 +134,8 @@ def report(result: Retrieval, invalid_rows: int = 0, foreign_tabs: int = 0) -> N
         new=result.new,
         filtered=result.filtered,
         handed_over=result.handed_over,
+        alerts_new=result.alerts_new,
+        alert_findings=result.alert_findings,
         unsupported=e.unsupported,
         errors=sum(e.errors.values()),
         invalid_rows=invalid_rows,
@@ -235,6 +249,7 @@ def build_run(
         role_names_proposed=names.proposed if names else 0,
         silent_sources=status.silent if status else 0,
         failed_sources=status.failed if status else 0,
+        alert_findings_recorded=result.alert_findings,
     )
 
 

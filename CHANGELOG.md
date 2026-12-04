@@ -34,6 +34,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Alerts and alert findings (#195): every LinkedIn alert message names its alert in its job links; the run records each alert once in the new tab `alerts` (ID, source, search text and place as stated) and which alert delivered which posting in the new tab `alert_findings`, also for postings already known and for every message in the alert buffer, so alerts can be judged by their postings and their overlap. Run log column `alert_findings_recorded`; a message without alert ID counts as `alert-id-missing`.
 - `SECURITY.md`: vulnerabilities are reported through GitHub's private vulnerability reporting (#36).
 - Source status attributes failures to single sources: every retrieval path reports the sources it attempted and those that failed; `source_status` shows last attempt, last success and error type, warns `failed` instead of reporting zero results, and the run log and summary count failed sources (#9).
 - Source status per source: every run rewrites the tab `source_status` with new postings, activity over the last seven days and the warning `silent` for a usually active source that delivers nothing; the run log and summary count silent sources (#9).

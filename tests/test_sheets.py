@@ -5,7 +5,16 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from klarflux.models import PostingVerdict, ReviewItem, RoleFit, RoleFitResult, Run, Verdict
+from klarflux.models import (
+    Alert,
+    AlertFinding,
+    PostingVerdict,
+    ReviewItem,
+    RoleFit,
+    RoleFitResult,
+    Run,
+    Verdict,
+)
 from klarflux.sheets import (
     SYSTEM_TABS,
     TABS,
@@ -143,6 +152,15 @@ def test_header_of_an_empty_tab_is_updated_to_the_contract() -> None:
         rule(keywords=("Internship", "Praktikum")),
         posting(outcome="filtered", rule_ids=("no-internship",), reason="Internship"),
         ReviewItem.from_posting(posting(outcome="passed", rule_ids=("remote",)), DAY),
+        Alert(
+            alert_id="1000000001",
+            source_id="linkedin-alerts",
+            label="Tester in X",
+            first_seen_on=DAY,
+        ),
+        AlertFinding(
+            posting_key="https://example.com/1", alert_id="1000000001", first_found_on=DAY
+        ),
         run(
             postings_found=2,
             postings_new=2,
