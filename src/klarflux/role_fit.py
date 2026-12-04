@@ -36,6 +36,7 @@ from klarflux.models import (
     Source,
     SourceType,
 )
+from klarflux.office_dog import mentions_office_dog
 from klarflux.sanitize import clean_text
 from klarflux.storage import Storage
 
@@ -97,11 +98,17 @@ class Classification:
 
 
 def build_prompt(
-    profile: str, postings: Sequence[Posting], texts: Sequence[str | None] = ()
+    profile: str,
+    postings: Sequence[Posting],
+    texts: Sequence[str | None] = (),
+    notes: Sequence[str | None] = (),
 ) -> str:
     lines = []
     for i, p in enumerate(postings, 1):
         lines.append(f"{i}. {p.title} | {p.employer} | {p.location or 'unknown'}")
+        note = notes[i - 1] if i <= len(notes) else None
+        if note:
+            lines.append(f"   {note}")
         text = texts[i - 1] if i <= len(texts) else None
         if text:
             lines.append(f"   Text: {text}")
@@ -223,6 +230,7 @@ def classify(
                     new_for_you=answer.new_for_you if answer else False,
                     model=model.name.replace("@", "-").replace(".", "-").lower(),
                     profile_version=profile_version,
+                    office_dog=mentions_office_dog(texts[number - 1]),
                 )
             )
     if len(postings) > max_postings and not outcome.stopped_by_cap:

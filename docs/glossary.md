@@ -64,6 +64,7 @@ Conditions are described on two sides: what a posting offers, and what the candi
 | **Decision** | Entscheidung | What the candidate decided to do next with a kept posting: *apply*, *apply with question*, *read first* or *ask first*; part of the verdict (#128). |
 | **Role level** | Rollenpassung (Stufe) | The candidate's own rating of a posting to apply to: *very good*, *good* or *ok*; set on the card, used to rank (#128). |
 | **Work model assessment** | Einschätzung des Arbeitsmodells | A separate model call judging only the work model of a posting to apply to against the role profile: *very good*, *good*, *ok* or *unknown* (#128). |
+| **Office dog signal** | Bürohund-Hinweis | Whether a posting text says employees may bring their dog to the office, found by a fixed word list in code; *mentioned*, *not mentioned* or unknown without text. Shown on the decision card and passed to the work model assessment (#206). |
 | **Role name** | Rollenname | A name for a role type, e.g. *Solutions Engineer*. The candidate confirms which names he knows (approved or rejected); at an apply decision, a model call matches the posting to a known name or proposes a new one, compared by core task, not by wording (#143, H12). |
 | **Alert** | Jobbenachrichtigung | A saved search that sends postings by e-mail, such as a LinkedIn job alert; known by its own ID from the job links of its messages (#195). |
 | **Alert finding** | Alert-Fund | That one alert delivered one posting, recorded once per posting and alert (#195). |

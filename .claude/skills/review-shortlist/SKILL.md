@@ -28,7 +28,7 @@ All in the candidate's Google Drive folder `Klarflux` (see `docs/setup-google.md
 ## Steps
 
 1. Read the tab `shortlist` and take the postings without a `decision`, in rank order. Read the employer check log. Tell the candidate how many postings are open and start with the first.
-2. **For each posting**, show: title, employer, location, role fit and its reason, found on, link, and the employer check (step 3).
+2. **For each posting**, show: title, employer, location, role fit and its reason, found on, link, the office dog signal from the column `office_dog` (*office dog mentioned*, *not mentioned*, or *unknown* when empty), and the employer check (step 3).
 3. **Employer check, once per employer.** If the log has an entry for this employer that is at most 90 days old, show it with its date and reuse it. Otherwise, or when the candidate asks, check:
    1. Search the web for the employer on kununu, Glassdoor and Indeed.
    2. Match the employer carefully: legal name, location, division. A group's rating is not a division's rating. Say when you are unsure.

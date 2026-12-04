@@ -122,6 +122,7 @@ def build(
             role_level=verdict.role_level if verdict else None,
             work_model=work.get(posting.posting_key),
             role_name=role_names.get(posting.posting_key),
+            office_dog=fit.office_dog,
         )
         for rank, (posting, fit, verdict) in enumerate(entries, 1)
     ]
