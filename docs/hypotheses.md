@@ -184,3 +184,16 @@ Status: **open** (being tested), **confirmed**, **refuted**, **adapted** (change
 | **Review points** | After the interview of the first two stations; after the next three applications. |
 | **Status** | Open |
 | **Result** | — |
+
+### H14 — A separate review before the candidate sees the drafts reduces rework
+
+| | |
+| --- | --- |
+| **Statement** | When a writer agent drafts from a briefing with confirmed core requirements and a recruiter agent reviews the drafts before the candidate sees them, the candidate's rework per application falls clearly below the one to two hours observed with single-session drafting. |
+| **Origin** | The candidate's experience with the application skill: most rework concerned the letter's structure and opening and its relevance to the posting. |
+| **Used in** | ADR-0031; #208 |
+| **Signals for** | Rework time stated after sending falls to under 30 minutes; fewer drafts that miss the point; the candidate's changes shift from structure to wording. |
+| **Signals against** | Rework time stays above an hour; the recruiter's findings do not match the candidate's changes; the questions before the drafts add more time than they save. |
+| **Review points** | After the next five applications drafted with the skill. |
+| **Status** | Open |
+| **Result** | — |

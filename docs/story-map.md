@@ -56,7 +56,7 @@ Revised by ADR-0020: coarse qualification judges role fit against a role profile
 
 ## Current state (29 November 2026)
 
-The MVP (stages 1 and 2) runs daily: LinkedIn alerts, employer career sitemaps and ATS boards (Ashby) feed the posting inventory; hard exclusions and role fit on the full posting text qualify postings; verdicts and apply decisions come from the chat; the shortlist ranks postings to apply to. Beyond the MVP, the application skill (ADR-0025, #135, #139) drafts cover letter and CV in a dialogue from the experience inventory. The [MVP review](mvp-review.md) (#146) lists what is still needed to close the MVP, starting with spot checks of filtered-out postings and the candidate's judgement on 14 December; the employer check runs once per employer while the candidate reviews the shortlist (ADR-0028).
+The MVP (stages 1 and 2) runs daily: LinkedIn alerts, employer career sitemaps and ATS boards (Ashby) feed the posting inventory; hard exclusions and role fit on the full posting text qualify postings; verdicts and apply decisions come from the chat; the shortlist ranks postings to apply to. Beyond the MVP, the application skill (ADR-0025, #135, #139) drafts cover letter and CV in a dialogue from the experience inventory, with a writer agent and a recruiter review before the candidate sees the drafts (ADR-0031, #208). The [MVP review](mvp-review.md) (#146) lists what is still needed to close the MVP, starting with spot checks of filtered-out postings and the candidate's judgement on 14 December; the employer check runs once per employer while the candidate reviews the shortlist (ADR-0028).
 
 ## Order of the next increments
 
@@ -73,6 +73,6 @@ Earlier coverage work stays in the backlog: further ATS boards (#119, #120), sta
 Captured as coarse backlog items, refined only when an increment that includes them is planned.
 
 - **Fine qualification:** assessment core, decision and feedback in one step, employer profile.
-- **Documents:** CV and cover letter composition from the experience inventory: spike #132 done, application skill (ADR-0025, #135); how-to for new users later (#134).
+- **Documents:** CV and cover letter composition from the experience inventory: spike #132 done, application skill (ADR-0025, #135), writer agent and recruiter review (ADR-0031, #208); how-to for new users later (#134).
 - **Coaching:** interview preparation and process guidance.
 - **Compliance:** data protection (GDPR) and AI regulation obligations that apply once others use the system.
