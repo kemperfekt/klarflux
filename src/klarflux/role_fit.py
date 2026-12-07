@@ -30,6 +30,7 @@ from klarflux.google_drive import Document
 from klarflux.locations import open_to, terms_from_env
 from klarflux.models import (
     INVALID_REASON,
+    CoarseOutcome,
     Posting,
     RoleFit,
     RoleFitResult,
@@ -261,6 +262,8 @@ def run_step(
 ) -> Step:
     """Classify postings without role fit, newest first; never fails the run.
 
+    Postings filtered by a keyword rule are never classified (#213).
+
     ``text_reader`` gives the posting text for a posting's source and address,
     or ``None``; postings without a text are classified from the title.
     """
@@ -287,8 +290,9 @@ def run_step(
     classified = storage.role_fit_keys()
     outside = _outside_region(storage, terms_from_env(env))
     newest_first = list(reversed(storage.all_postings()))
-    todo = [p for p in newest_first if p.posting_key not in classified and not outside(p)]
-    recheck = _to_recheck(storage, newest_first, env, today)
+    candidates = [p for p in newest_first if p.outcome is not CoarseOutcome.FILTERED]
+    todo = [p for p in candidates if p.posting_key not in classified and not outside(p)]
+    recheck = _to_recheck(storage, candidates, env, today)
     todo += recheck
     outcome = classify(
         todo,

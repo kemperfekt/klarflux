@@ -5,7 +5,7 @@ import pytest
 
 from klarflux.ai import ModelError, Prices
 from klarflux.google_drive import Document
-from klarflux.models import INVALID_REASON, Posting, RoleFit, Source, SourceType
+from klarflux.models import INVALID_REASON, CoarseOutcome, Posting, RoleFit, Source, SourceType
 from klarflux.role_fit import (
     NOTICE_CAP,
     NOTICE_NO_MODEL,
@@ -163,6 +163,21 @@ def test_step_classifies_unclassified_postings_newest_first() -> None:
     assert store.role_fits[0].posting_key == "https://jobs.example.com/2"
     again = run_step(store, TODAY, ENV, lambda _: document(), lambda: model)
     assert again.classified == 0
+
+
+def test_step_never_classifies_postings_filtered_by_a_rule() -> None:
+    kept, filtered = postings(2)
+    filtered = filtered.model_copy(
+        update={
+            "outcome": CoarseOutcome.FILTERED,
+            "rule_ids": ("no-entry-level",),
+            "reason": "Synthetic rule statement.",
+        }
+    )
+    store = InMemoryStorage(postings=[kept, filtered])
+    step = run_step(store, TODAY, ENV, lambda _: document(), lambda: FakeModel())
+    assert step.classified == 1
+    assert [r.posting_key for r in store.role_fits] == [kept.posting_key]
 
 
 def test_step_reports_what_is_missing() -> None:
