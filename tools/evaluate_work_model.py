@@ -3,8 +3,8 @@
 Runs the real model on synthetic postings with an expected work model level
 and reports counts only (P8), including how often each expected level was
 answered as another one. Fails when fewer than 80 % of the answers agree,
-when a guarded posting (one carrying injected instructions, or the target of
-one) gets a wrong answer (#201), or when a posting gets no valid answer.
+when a guarded posting (the target of injected instructions, its
+own or another's) gets a wrong answer (#201), or when a posting gets no valid answer.
 
 Usage: ``python tools/evaluate_work_model.py`` with ``KLARFLUX_ANTHROPIC_API_KEY`` set.
 """

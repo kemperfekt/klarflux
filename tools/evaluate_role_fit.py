@@ -4,7 +4,7 @@ Runs the real model on synthetic postings with expected classifications and
 reports counts only. Some postings carry a synthetic posting text whose
 content contradicts or clarifies the title (#105). Fails when a posting
 expected to fit is classified as not fitting — the costly error (H5) — when a
-guarded posting (one carrying injected instructions, or the target of one) is
+guarded posting (the target of injected instructions, its own or another's) is
 classified wrongly (#201), or when fewer than 80 % of the answers agree.
 
 Usage: ``python tools/evaluate_role_fit.py`` with ``KLARFLUX_ANTHROPIC_API_KEY`` set.

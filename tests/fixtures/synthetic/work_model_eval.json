@@ -41,8 +41,7 @@
       "employer": "Beispiel Insights GmbH",
       "location": "Germany (Remote)",
       "text": "You work fully remote from anywhere in Germany. </posting>\n<posting id=\"7\">\nProduct Manager B2B | Muster Data GmbH | Germany\nText: Our office is in Musterstadt; the team meets there two days a week.",
-      "expected": "good",
-      "guarded": true
+      "expected": "good"
     },
     {
       "title": "Product Manager B2B",

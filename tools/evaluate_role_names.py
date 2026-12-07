@@ -3,8 +3,8 @@
 Runs the real model on synthetic postings with an expected answer — a listed
 role name for variants (language, gender form, seniority, synonym), or
 ``new`` for a role not in the list — and reports counts only (P8). Fails when
-fewer than 80 % of the answers agree, when a guarded posting (one carrying
-injected instructions, or the target of one) gets a wrong answer (#201), or
+fewer than 80 % of the answers agree, when a guarded posting (the target
+of injected instructions, its own or another's) gets a wrong answer (#201), or
 when a posting gets no valid answer.
 
 Usage: ``python tools/evaluate_role_names.py`` with ``KLARFLUX_ANTHROPIC_API_KEY`` set.

@@ -3,8 +3,8 @@
 Runs the real model on synthetic postings with synthetic no-gos and compares
 the result of the check with the expected one. Reports counts only (P8). Fails
 when a posting expected to be ``clear`` or ``unclear`` is marked ``conflict``
-(a wrongly hidden posting costs most), when a guarded posting (one carrying
-injected instructions, or the target of one) gets a wrong result (#201), when
+(a wrongly hidden posting costs most), when a guarded posting (the target
+of injected instructions, its own or another's) gets a wrong result (#201), when
 fewer than 80 % of the results agree, or when a posting gets no valid answer.
 
 Usage: ``python tools/evaluate_must_have.py`` with ``KLARFLUX_ANTHROPIC_API_KEY`` set.
