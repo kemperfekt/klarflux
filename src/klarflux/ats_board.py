@@ -295,11 +295,16 @@ class BoardTexts:
         self._boards: dict[str, dict[str, str]] = {}
 
     def __call__(self, source: Source, url: str) -> str | None:
+        try:
+            return self.read(source, url)
+        except (LookupError, FetchError, ValueError):
+            self._boards[source.address] = {}
+            return None
+
+    def read(self, source: Source, url: str) -> str | None:
+        """Like calling the reader, but a failed board read raises and is not kept (#219)."""
         if source.address not in self._boards:
-            try:
-                listed = read_board(self.fetcher, source.address)
-            except (LookupError, FetchError, ValueError):
-                listed = []
+            listed = read_board(self.fetcher, source.address)
             self._boards[source.address] = {p.url: p.text for p in listed if p.text}
         return self._boards[source.address].get(canonical(url))
 

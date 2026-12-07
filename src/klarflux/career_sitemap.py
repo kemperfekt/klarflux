@@ -351,15 +351,19 @@ class TextReader:
         self._robots: dict[str, RobotFileParser] = {}
 
     def __call__(self, url: str) -> str | None:
+        try:
+            return self.read(url)
+        except FetchError:
+            return None
+
+    def read(self, url: str) -> str | None:
+        """Like calling the reader, but a failed request raises ``FetchError`` (#219)."""
         host = urlsplit(url).netloc.lower()
         if host not in self._robots:
             self._robots[host] = _robots(self.fetcher, url)
         if not self._robots[host].can_fetch(USER_AGENT, url):
             return None
-        try:
-            page = self.fetcher.get(url).decode("utf-8", "replace")
-        except FetchError:
-            return None
+        page = self.fetcher.get(url).decode("utf-8", "replace")
         return posting_text(page) or None
 
 
