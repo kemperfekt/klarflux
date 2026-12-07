@@ -192,7 +192,7 @@ def test_loop_counts_failed_calls_by_kind_and_goes_on() -> None:
     loop, handled = loop_over(postings(12), FakeModel(fail=True, fail_status=529))
     assert handled == []
     assert loop.failed_calls == 2
-    assert sum(loop.failures.values()) == 2
+    assert loop.failures == {"demo-model-error-529": 2}
 
 
 def test_loop_creates_the_model_only_for_a_batch() -> None:

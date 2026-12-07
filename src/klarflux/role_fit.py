@@ -257,13 +257,17 @@ def run_step(
         max_cost_eur=settings.value(env, settings.ROLE_FIT_MAX_COST_EUR),
         text_for=text_for,
     )
-    storage.append_role_fits(outcome.results)
+    step.cost_eur = outcome.cost_eur
+    step.errors.update(outcome.failures)
+    try:
+        storage.append_role_fits(outcome.results)
+    except Exception:
+        step.errors["role-fit-unwritable"] += 1
+        return step
     step.classified = len(outcome.results)
     again = {p.posting_key for p in recheck}
     step.rechecked = sum(1 for r in outcome.results if r.posting_key in again)
     step.with_text = outcome.with_text
-    step.cost_eur = outcome.cost_eur
-    step.errors.update(outcome.failures)
     if outcome.invalid:
         step.errors["role-fit-invalid-answer"] += outcome.invalid
     if outcome.stopped_by_cap:

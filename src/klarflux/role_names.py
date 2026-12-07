@@ -353,6 +353,8 @@ def _judge(
         max_cost_eur=settings.value(env, settings.ROLE_NAME_MAX_COST_EUR),
         text_for=text_for,
     )
+    step.cost_eur = outcome.cost_eur
+    step.errors.update(outcome.failures)
     try:
         storage.append_role_names(outcome.proposed)
         storage.append_role_name_matches(outcome.matches)
@@ -361,8 +363,6 @@ def _judge(
         return
     step.judged = len(outcome.matches)
     step.proposed = len(outcome.proposed)
-    step.cost_eur = outcome.cost_eur
-    step.errors.update(outcome.failures)
     if outcome.invalid:
         step.errors["role-names-invalid-answer"] += outcome.invalid
     if outcome.proposed:

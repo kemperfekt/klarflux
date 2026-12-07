@@ -63,9 +63,12 @@ def test_configuration_comes_from_environment(monkeypatch: pytest.MonkeyPatch) -
     )
 
 
-def test_model_error_kind_includes_status() -> None:
-    assert ModelError("x", status=404).kind == "role-fit-model-error-404"
-    assert ModelError("x").kind == "role-fit-model-error"
+def test_model_error_kind_names_step_and_status() -> None:
+    assert ModelError("x", status=404).kind("role-fit") == "role-fit-model-error-404"
+    assert ModelError("x").kind("role-fit") == "role-fit-model-error"
+    assert ModelError("x", status=529).kind("work-model") == "work-model-model-error-529"
+    assert ModelError("x").kind("role-names") == "role-names-model-error"
+    assert ModelError("x", status=400).kind("must-have") == "must-have-model-error-400"
 
 
 class FakeResponse:
@@ -110,7 +113,7 @@ def test_anthropic_api_error_carries_status(monkeypatch: pytest.MonkeyPatch) -> 
     monkeypatch.setitem(sys.modules, "requests", FakeRequests(FakeResponse(401, {})))
     with pytest.raises(ModelError) as raised:
         AnthropicClaude("synthetic-key").complete("system", "prompt", 10)
-    assert raised.value.kind == "role-fit-model-error-401"
+    assert raised.value.status == 401
 
 
 def test_provider_is_chosen_by_configuration(monkeypatch: pytest.MonkeyPatch) -> None:

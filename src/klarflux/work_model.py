@@ -204,14 +204,14 @@ def run_step(
         max_cost_eur=settings.value(env, settings.WORK_MODEL_MAX_COST_EUR),
         text_for=text_for,
     )
+    step.cost_eur = outcome.cost_eur
+    step.errors.update(outcome.failures)
     try:
         storage.append_work_models(outcome.results)
     except Exception:
         step.errors["work-model-unwritable"] += 1
         return step
     step.assessed = len(outcome.results)
-    step.cost_eur = outcome.cost_eur
-    step.errors.update(outcome.failures)
     if outcome.invalid:
         step.errors["work-model-invalid-answer"] += outcome.invalid
     if outcome.stopped_by_cap:

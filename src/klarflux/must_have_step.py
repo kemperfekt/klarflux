@@ -156,6 +156,8 @@ def run_step(
     except ModelError:
         step.notices.append(NOTICE_NO_MODEL)
         return step
+    step.cost_eur = outcome.cost_eur
+    step.errors.update(outcome.failures)
     try:
         storage.append_must_have_checks(outcome.results)
     except Exception:
@@ -164,8 +166,6 @@ def run_step(
     step.checked = len(outcome.results)
     step.conflicts = sum(1 for r in outcome.results if r.result is CheckResult.CONFLICT)
     step.without_text = outcome.without_text
-    step.cost_eur = outcome.cost_eur
-    step.errors.update(outcome.failures)
     if outcome.stopped_by_cap or len(todo) > limit:
         step.notices.append(NOTICE_CAP)
     step.validation = validate([*checks, *outcome.results], verdicts)

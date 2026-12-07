@@ -167,7 +167,7 @@ Every posting that passed coarse qualification is handed over exactly once. A ru
 | `validation_dismissed_checked` | no | Postings whose latest verdict is *dismiss* and that have a check with posting text (#212) |
 | `validation_dismissed_conflict` | no | Of those, postings whose latest check is `conflict`: the dismissals the check would have taken over (#212) |
 
-Every run that reaches the sheet appends exactly one row, also when it fails after it has started (`status` `failed`, then the workflow fails). `partial` means some messages could not be read. If the sheet cannot be reached at all, no row is written and the failed workflow is the signal. `run_id` is `gh-<run>-<attempt>` for GitHub Actions runs.
+Every run that reaches the sheet appends exactly one row, also when it fails after it has started (`status` `failed`, with the counts and AI cost known up to the failure, then the workflow fails; #200). `partial` means some messages could not be read. If the sheet cannot be reached at all, no row is written and the failed workflow is the signal. `run_id` is `gh-<run>-<attempt>` for GitHub Actions runs.
 
 ### `role_fit`
 

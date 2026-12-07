@@ -33,9 +33,10 @@ class ModelError(Exception):
         super().__init__(message)
         self.status = status
 
-    @property
-    def kind(self) -> str:
-        return f"role-fit-model-error-{self.status}" if self.status else "role-fit-model-error"
+    def kind(self, step: str) -> str:
+        """Error type of a failed call in a step, such as ``work-model-model-error-529``."""
+        kind = f"{step}-model-error"
+        return f"{kind}-{self.status}" if self.status else kind
 
 
 @dataclass(frozen=True)
