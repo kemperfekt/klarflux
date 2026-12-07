@@ -21,7 +21,8 @@ from klarflux.ats_board import (
 )
 from klarflux.career_sitemap import FetchError
 from klarflux.models import Source
-from klarflux.retrieve import main, text_reader
+from klarflux.posting_texts import text_reader
+from klarflux.retrieve import main
 from klarflux.storage import InMemoryStorage, Storage
 from tests import synthetic
 from tests.factories import rule, source

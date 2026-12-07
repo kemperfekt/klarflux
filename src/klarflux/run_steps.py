@@ -1,0 +1,287 @@
+"""The step list of a run (#226): which steps run, in which order, and what they report.
+
+A new step is one entry in ``STEPS`` plus its own module; the run and the run
+log go through the list and never name a step. Intake and collecting steps run
+before retrieval, and collecting steps hand their postings to it; assessing
+steps run after it, and those that read posting texts share the run's one text
+reader (#219). The shortlist and the source status always run last, with inputs
+only the run has.
+"""
+
+from __future__ import annotations
+
+import os
+from collections.abc import Callable
+from dataclasses import dataclass
+from datetime import date
+from enum import StrEnum
+from typing import Any
+
+from klarflux.ats_board import BoardStep
+from klarflux.career_sitemap import SitemapStep
+from klarflux.must_have import MustHaveStep
+from klarflux.posting_texts import Reader
+from klarflux.role_fit import Step
+from klarflux.role_names import RoleNameStep
+from klarflux.run_log import Report
+from klarflux.shortlist import ShortlistStep
+from klarflux.source_inbox import SourceStep
+from klarflux.source_status import SourceStatusStep
+from klarflux.storage import Storage
+from klarflux.verdicts import VerdictStep
+from klarflux.work_model import WorkModelStep
+
+
+class Phase(StrEnum):
+    INTAKE = "intake"
+    """Before retrieval; called with storage and day."""
+    COLLECT = "collect"
+    """Before retrieval, called with storage and day; the result carries ``postings``,
+    ``sources``, ``attempted`` and ``failed`` for retrieval and the source status."""
+    ASSESS = "assess"
+    """After retrieval; called with storage and day."""
+    TEXTS = "texts"
+    """After retrieval; called with storage, day and the run's text reader."""
+    FINAL = "final"
+    """Always runs last, called by the run itself."""
+
+
+@dataclass(frozen=True)
+class StepEntry:
+    name: str
+    """Key of the step: its factory parameter and its place in the outcome."""
+    event_name: str
+    """Its CI log event, below ``postings.``."""
+    phase: Phase
+    empty: Callable[[], Any]
+    """The result of a step that does not run."""
+    report: Callable[[Any], Report]
+    default: Callable[..., Any] | None = None
+    """The factory a scheduled run uses."""
+
+    @property
+    def event(self) -> str:
+        return f"postings.{self.event_name}"
+
+
+def work_model_step(storage: Storage, today: date, texts: Reader) -> WorkModelStep:
+    from klarflux.ai import model_from_env
+    from klarflux.google_drive import read_document
+    from klarflux.work_model import run_step
+
+    return run_step(storage, today, os.environ, read_document, model_from_env, texts)
+
+
+def must_have_step(storage: Storage, today: date, texts: Reader) -> MustHaveStep:
+    """Must-have check in shadow mode (ADR-0032, #212), with the texts role fit reads."""
+    from klarflux.ai import model_from_env
+    from klarflux.must_have import run_step
+
+    return run_step(storage, today, os.environ, model_from_env, texts)
+
+
+def role_name_step(storage: Storage, today: date, texts: Reader) -> RoleNameStep:
+    from klarflux.ai import model_from_env
+    from klarflux.google_drive import read_document
+    from klarflux.role_names import run_step
+
+    return run_step(storage, today, os.environ, read_document, model_from_env, texts)
+
+
+def role_fit_step(storage: Storage, today: date, texts: Reader) -> Step:
+    from klarflux.ai import model_from_env
+    from klarflux.google_drive import read_document
+    from klarflux.role_fit import run_step
+
+    return run_step(storage, today, os.environ, read_document, model_from_env, texts)
+
+
+def verdict_step(storage: Storage, today: date) -> VerdictStep:
+    from klarflux.google_drive import read_document
+    from klarflux.verdicts import run_step
+
+    return run_step(storage, today, os.environ, read_document)
+
+
+def source_step(storage: Storage, today: date) -> SourceStep:
+    from klarflux.google_drive import read_document
+    from klarflux.source_inbox import run_step
+
+    return run_step(storage, today, os.environ, read_document)
+
+
+def sitemap_step(storage: Storage, today: date) -> SitemapStep:
+    from klarflux.career_sitemap import run_step
+
+    return run_step(storage, today, os.environ)
+
+
+def board_step(storage: Storage, today: date) -> BoardStep:
+    """Job boards of applicant tracking systems (#7) and remote job boards (#169)."""
+    from klarflux.ats_board import run_step
+    from klarflux.remote_board import run_step as search_remote
+
+    step = run_step(storage, today, os.environ)
+    remote = search_remote(storage, today, os.environ)
+    step.postings += remote.postings
+    step.sources += remote.sources
+    step.skipped += remote.skipped
+    step.errors.update(remote.errors)
+    step.notices += remote.notices
+    step.attempted |= remote.attempted
+    step.failed.update(remote.failed)
+    return step
+
+
+def _sources(s: SourceStep) -> Report:
+    return Report(
+        fields={"sources_taken_over": s.taken_over},
+        log={"taken_over": s.taken_over, "invalid": s.invalid, "notices": len(s.notices)},
+        notices=s.notices,
+        errors=s.errors,
+    )
+
+
+def _sitemaps(s: SitemapStep) -> Report:
+    return Report(
+        fields={"pages_fetched": s.pages_fetched, "pages_skipped": s.pages_skipped},
+        log={
+            "sources": s.sources,
+            "pages_fetched": s.pages_fetched,
+            "pages_skipped": s.pages_skipped,
+            "postings": len(s.postings),
+            "pending": s.pending,
+            "notices": len(s.notices),
+        },
+        notices=s.notices,
+        errors=s.errors,
+    )
+
+
+def _boards(s: BoardStep) -> Report:
+    return Report(
+        fields={"board_postings": len(s.postings), "board_postings_skipped": s.skipped},
+        log={
+            "sources": s.sources,
+            "postings": len(s.postings),
+            "skipped": s.skipped,
+            "notices": len(s.notices),
+        },
+        notices=s.notices,
+        errors=s.errors,
+    )
+
+
+def _must_have(s: MustHaveStep) -> Report:
+    validation = {
+        "validation_kept_conflict": s.validation.kept_conflict,
+        "validation_dismissed_checked": s.validation.dismissed_checked,
+        "validation_dismissed_conflict": s.validation.dismissed_conflict,
+    }
+    return Report(
+        fields={
+            "must_have_checked": s.checked,
+            "must_have_conflicts": s.conflicts,
+            "must_have_without_text": s.without_text,
+            **validation,
+        },
+        log={
+            "checked": s.checked,
+            "conflicts": s.conflicts,
+            "without_text": s.without_text,
+            **validation,
+            "notices": len(s.notices),
+        },
+        notices=s.notices,
+        errors=s.errors,
+        cost_eur=s.cost_eur,
+    )
+
+
+def _role_fit(s: Step) -> Report:
+    return Report(
+        fields={"postings_classified": s.classified, "postings_with_text": s.with_text},
+        log={
+            "classified": s.classified,
+            "rechecked": s.rechecked,
+            "with_text": s.with_text,
+            "title_only": s.classified - s.with_text,
+            "notices": len(s.notices),
+        },
+        notices=s.notices,
+        errors=s.errors,
+        cost_eur=s.cost_eur,
+    )
+
+
+def _verdicts(s: VerdictStep) -> Report:
+    return Report(
+        fields={"verdicts_taken_over": s.taken_over, "verdict_lines_invalid": s.invalid},
+        log={"taken_over": s.taken_over, "invalid": s.invalid, "notices": len(s.notices)},
+        notices=s.notices,
+        errors=s.errors,
+    )
+
+
+def _work_model(s: WorkModelStep) -> Report:
+    return Report(
+        fields={"work_models_assessed": s.assessed},
+        log={"assessed": s.assessed, "notices": len(s.notices)},
+        notices=s.notices,
+        errors=s.errors,
+        cost_eur=s.cost_eur,
+    )
+
+
+def _role_names(s: RoleNameStep) -> Report:
+    return Report(
+        fields={
+            "role_names_taken_over": s.taken_over,
+            "role_names_judged": s.judged,
+            "role_names_proposed": s.proposed,
+        },
+        log={
+            "taken_over": s.taken_over,
+            "invalid": s.invalid,
+            "judged": s.judged,
+            "proposed": s.proposed,
+            "suggestions": s.suggestions,
+            "notices": len(s.notices),
+        },
+        notices=s.notices,
+        errors=s.errors,
+        cost_eur=s.cost_eur,
+    )
+
+
+def _shortlist(s: ShortlistStep) -> Report:
+    return Report(
+        fields={"shortlist_entries": s.entries},
+        log={"entries": s.entries, "notices": len(s.notices)},
+        notices=s.notices,
+    )
+
+
+def _source_status(s: SourceStatusStep) -> Report:
+    return Report(
+        fields={"silent_sources": s.silent, "failed_sources": s.failed},
+        log={"sources": s.rows, "silent": s.silent, "failed": s.failed},
+        notices=s.notices,
+    )
+
+
+STEPS: tuple[StepEntry, ...] = (
+    StepEntry("sources", "sources", Phase.INTAKE, SourceStep, _sources, source_step),
+    StepEntry("sitemaps", "sitemaps", Phase.COLLECT, SitemapStep, _sitemaps, sitemap_step),
+    StepEntry("boards", "ats_boards", Phase.COLLECT, BoardStep, _boards, board_step),
+    StepEntry("must_have", "must_have", Phase.TEXTS, MustHaveStep, _must_have, must_have_step),
+    StepEntry("role_fit", "role_fit", Phase.TEXTS, Step, _role_fit, role_fit_step),
+    StepEntry("verdicts", "verdicts", Phase.ASSESS, VerdictStep, _verdicts, verdict_step),
+    StepEntry(
+        "work_models", "work_model", Phase.TEXTS, WorkModelStep, _work_model, work_model_step
+    ),
+    StepEntry("role_names", "role_names", Phase.TEXTS, RoleNameStep, _role_names, role_name_step),
+    StepEntry("shortlist", "shortlist", Phase.FINAL, ShortlistStep, _shortlist),
+    StepEntry("source_status", "source_status", Phase.FINAL, SourceStatusStep, _source_status),
+)
+"""Every step of a run in running order; reports, notices and CI log events follow it."""

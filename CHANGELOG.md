@@ -20,6 +20,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- The retrieval run is split into modules below 300 lines: the entry point `klarflux.retrieve`, retrieval, the run, the step list, the run log and the shared posting text reader. Every step of a run is one entry in the step list with its own report; a new step no longer changes the run or the run log. Behaviour is unchanged (#226, spike 0009 C4).
+
 - All four model steps (role fit, work model, role names, must-have) use one shared model loop: batches, cost cap, error counts and the diagnosis of invalid answers by kind (`<step>-invalid-truncated`, `-no-list`, `-json`, `-partial`), now reported by every step. Defaults of environment numbers are defined in one module (#225).
 
 - Work model and role names form smaller batches when postings carry long texts, as role fit does (at most 16,000 characters of text per batch); batching and answer parsing of all model steps live in one shared module (#223).

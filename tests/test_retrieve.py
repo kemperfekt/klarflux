@@ -21,22 +21,13 @@ from klarflux.models import (
     SourceType,
 )
 from klarflux.must_have import MustHaveStep
-from klarflux.retrieve import (
-    Reader,
-    Retrieval,
-    build_run,
-    error_type,
-    identifier,
-    main,
-    report,
-    retrieve,
-    run_and_log,
-    run_texts,
-    run_trigger,
-    text_reader,
-)
+from klarflux.posting_texts import Reader, run_texts, text_reader
+from klarflux.retrieval import Retrieval, report, retrieve
+from klarflux.retrieve import main
 from klarflux.role_fit import Step, run_step
 from klarflux.role_names import RoleNameStep
+from klarflux.run import run_and_log
+from klarflux.run_log import build_run, error_type, identifier, run_trigger
 from klarflux.sheets import SheetsStorage
 from klarflux.storage import InMemoryStorage, Storage
 from klarflux.verdicts import VerdictStep

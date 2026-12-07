@@ -11,6 +11,7 @@ import pytest
 from klarflux import remote_board
 from klarflux.career_sitemap import FetchError
 from klarflux.models import RoleName, RoleNameOrigin, RoleNameStatus
+from klarflux.posting_texts import text_reader
 from klarflux.remote_board import (
     NOTICE_FAILED,
     NOTICE_NO_NAMES,
@@ -21,7 +22,6 @@ from klarflux.remote_board import (
     run_step,
     search_url,
 )
-from klarflux.retrieve import text_reader
 from klarflux.storage import InMemoryStorage
 from tests.factories import rule, source
 
