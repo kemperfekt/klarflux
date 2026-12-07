@@ -62,6 +62,7 @@ In practice:
 - Prove the vision early with the simplest solution that works, then improve where real use shows the next constraint.
 - Re-evaluate the constraint after each increment, based on actual use and feedback rather than on the original plan.
 - Do not optimise parts of the system that are not the constraint.
+- Count development cost as a possible constraint. Signals that it has become one: the same logic exists in a third place, a module grows beyond 300 lines, or one change has to touch more than two modules. When a signal appears, the enabler that removes it comes before the next story that touches the affected code.
 
 ## D2 — Deliberate enablers
 
@@ -69,6 +70,6 @@ AI-assisted development makes structural work cheap. Therefore we may implement 
 
 - It is an explicit **enabler story** in the backlog, not hidden inside a user story.
 - It states which future constraint or principle it serves.
-- It does not delay relieving the current constraint (D1).
+- It does not delay relieving the current constraint (D1), unless it relieves that constraint itself.
 
 Significant enablers are recorded as an ADR.
