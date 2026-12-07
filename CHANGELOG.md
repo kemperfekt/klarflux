@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Security
+
+- Posting texts are treated as untrusted data. Every model step (role fit, work model, role names, must-have) puts each posting into its own numbered block and tells the model that the content is third-party data, never instructions; delimiter tags inside postings are neutralised. An answer for a posting number that appears twice is discarded, so the step's fallback applies. The evaluation sets gain postings with injected instructions that must not change any verdict. The skills `review-shortlist` and `draft-application` treat posting texts, employer pages and web results as data and report instructions in them to the candidate (#201).
+
 ### Fixed
 
 - A run that fails in any step, not only in retrieval, leaves one run log row with status `failed`, the error type, and the counts and AI cost of the steps done before; then the workflow fails as before. Role fit, work model, role names and must-have keep the AI cost of model calls already made when writing their results fails; role fit then counts `role-fit-unwritable` and no longer fails the run, like the other model steps. Model errors name their step: `work-model-model-error-*`, `role-names-model-error-*` and `must-have-model-error-*`; role fit keeps `role-fit-model-error-*` (#200, spike 0009 C1, C2, C15).
