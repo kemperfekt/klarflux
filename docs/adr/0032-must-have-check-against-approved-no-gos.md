@@ -1,6 +1,6 @@
 # ADR-0032: Must-have check against approved no-gos
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-07
 
 ## Context

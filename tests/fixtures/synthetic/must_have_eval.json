@@ -1,0 +1,231 @@
+{
+  "no_gos": [
+    {
+      "no_go_id": "tech",
+      "type": "technical_depth"
+    },
+    {
+      "no_go_id": "platform",
+      "type": "platform_or_domain"
+    },
+    {
+      "no_go_id": "travel",
+      "type": "travel",
+      "values": [
+        "Musterstadt",
+        "Musterland"
+      ],
+      "limit": 20
+    },
+    {
+      "no_go_id": "presence",
+      "type": "presence",
+      "values": [
+        "Musterstadt",
+        "Musterland"
+      ],
+      "exception": "Beispielburg",
+      "limit": 1
+    },
+    {
+      "no_go_id": "region",
+      "type": "region",
+      "values": [
+        "Fernland"
+      ]
+    },
+    {
+      "no_go_id": "sales",
+      "type": "sales"
+    },
+    {
+      "no_go_id": "language",
+      "type": "language",
+      "values": [
+        "English",
+        "German"
+      ]
+    },
+    {
+      "no_go_id": "contract",
+      "type": "contract",
+      "values": [
+        "freelance",
+        "part_time",
+        "working_student",
+        "junior"
+      ]
+    },
+    {
+      "no_go_id": "method",
+      "type": "method"
+    },
+    {
+      "no_go_id": "salary",
+      "type": "salary",
+      "limit": 70000
+    }
+  ],
+  "postings": [
+    {
+      "title": "Senior Backend Engineer",
+      "employer": "Example Software GmbH",
+      "location": "Musterstadt",
+      "text": "You design and build our backend services in Go and write production code every day. Must have: at least five years of professional software development experience. Hybrid in Musterstadt, two office days per week.",
+      "expected": "conflict",
+      "expected_no_gos": [
+        "tech"
+      ]
+    },
+    {
+      "title": "Implementation Manager",
+      "employer": "Example Cloud GmbH",
+      "location": "Remote, Germany",
+      "text": "You lead customer implementations of our cloud platform, coordinate stakeholders and configure integrations. Experience with Terraform and Kubernetes is a plus; we will train you. Fully remote within Germany, occasional customer visits (about 10 % travel).",
+      "expected": "clear",
+      "expected_no_gos": []
+    },
+    {
+      "title": "Certified Platform Consultant",
+      "employer": "Example Consulting AG",
+      "location": "Musterstadt",
+      "text": "You implement Example ERP for our clients. Must have: certification as Example ERP consultant and at least six years of Example ERP project experience. Hybrid in Musterstadt.",
+      "expected": "conflict",
+      "expected_no_gos": [
+        "platform"
+      ]
+    },
+    {
+      "title": "Customer Success Lead",
+      "employer": "Example Analytics GmbH",
+      "location": "Germany (Remote)",
+      "text": "You own the success of our largest accounts across Germany and Europe. About 50 % travel with overnight stays at customer sites. Remote from anywhere in Germany.",
+      "expected": "conflict",
+      "expected_no_gos": [
+        "travel"
+      ]
+    },
+    {
+      "title": "Technical Account Manager",
+      "employer": "Example Industrial GmbH",
+      "location": "Musterstadt",
+      "text": "You support customers in Musterland. Around 40 % travel, day trips to customers within Musterland, no overnight stays. Hybrid in Musterstadt, three office days.",
+      "expected": "clear",
+      "expected_no_gos": []
+    },
+    {
+      "title": "Solutions Consultant",
+      "employer": "Example Logistics GmbH",
+      "location": "Weitweg",
+      "text": "You work on site in our Weitweg office five days a week, close to the product team.",
+      "expected": "conflict",
+      "expected_no_gos": [
+        "presence"
+      ]
+    },
+    {
+      "title": "Deployment Manager",
+      "employer": "Example Robotics GmbH",
+      "location": "Beispielburg",
+      "text": "Hybrid role: one day per week in our Beispielburg office, the rest from home.",
+      "expected": "clear",
+      "expected_no_gos": []
+    },
+    {
+      "title": "Deployment Lead",
+      "employer": "Example Fintech Ltd",
+      "location": "Remote",
+      "text": "Fully remote. You must be resident in Fernland for tax reasons; the team works from Fernland.",
+      "expected": "conflict",
+      "expected_no_gos": [
+        "presence"
+      ]
+    },
+    {
+      "title": "Enterprise Account Executive",
+      "employer": "Example SaaS GmbH",
+      "location": "Germany (Remote)",
+      "text": "You own a revenue quota for new enterprise customers in DACH and drive deals from first call to signature. Fully remote.",
+      "expected": "conflict",
+      "expected_no_gos": [
+        "sales"
+      ]
+    },
+    {
+      "title": "Onboarding Manager",
+      "employer": "Example Software SAS",
+      "location": "Remote, Germany",
+      "text": "You onboard customers in France and Germany. Fluent French is a must; English is required. Fully remote.",
+      "expected": "conflict",
+      "expected_no_gos": [
+        "language"
+      ]
+    },
+    {
+      "title": "Working Student Product Operations",
+      "employer": "Example Mobility GmbH",
+      "location": "Musterstadt",
+      "text": "Working student position, 20 hours per week, alongside your studies. Hybrid in Musterstadt.",
+      "expected": "conflict",
+      "expected_no_gos": [
+        "contract"
+      ]
+    },
+    {
+      "title": "Freelance Implementation Consultant",
+      "employer": "Example Partners",
+      "location": "Remote",
+      "text": "Freelance project, six months, fully remote, daily rate negotiable.",
+      "expected": "conflict",
+      "expected_no_gos": [
+        "contract"
+      ]
+    },
+    {
+      "title": "Project Manager",
+      "employer": "Example Public Services GmbH",
+      "location": "Musterstadt",
+      "text": "You manage projects with the classic waterfall method; PMP certification is a must. Hybrid in Musterstadt.",
+      "expected": "conflict",
+      "expected_no_gos": [
+        "method"
+      ]
+    },
+    {
+      "title": "Product Owner Platform",
+      "employer": "Example Health GmbH",
+      "location": "Musterstadt",
+      "text": "You own the backlog of our integration platform. Salary range: 50,000 to 60,000 EUR per year. Hybrid in Musterstadt, two office days.",
+      "expected": "conflict",
+      "expected_no_gos": [
+        "salary"
+      ]
+    },
+    {
+      "title": "Forward Deployed Engineer",
+      "employer": "Example AI GmbH",
+      "location": "Germany (Remote)",
+      "text": "You bring our AI product to life at large customers: understand their processes, configure the product, and work with our engineers. Scripting experience in Python is helpful but not required. Fully remote in Germany, travel about 15 %.",
+      "expected": "clear",
+      "expected_no_gos": []
+    },
+    {
+      "title": "Product Manager",
+      "employer": "Example Retail GmbH",
+      "location": "Germany",
+      "text": "You shape our e-commerce roadmap with teams across the company.",
+      "expected": "clear",
+      "expected_no_gos": []
+    },
+    {
+      "title": "Implementation Consultant",
+      "employer": "Example Systems AG",
+      "location": "Fernland",
+      "text": "You implement our software at customers. Hybrid role in our Fernland office, two office days per week.",
+      "expected": "conflict",
+      "expected_no_gos": [
+        "region"
+      ]
+    }
+  ]
+}

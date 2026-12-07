@@ -436,3 +436,41 @@ def test_alert_findings_with_sheets_storage() -> None:
     retrieve(synthetic.alert_files(), store)
     assert len(api.data["alerts"]) == 3
     assert len(api.data["alert_findings"]) == 6
+
+
+def test_must_have_step_is_recorded_in_run_and_summary(step_summary: Path) -> None:
+    from klarflux.models import NoGo
+    from klarflux.must_have import MustHaveStep
+    from klarflux.must_have import run_step as check_step
+
+    store = InMemoryStorage(
+        no_gos=[
+            NoGo.model_validate(
+                {
+                    "no_go_id": "sales",
+                    "type": "sales",
+                    "statement": "Synthetic no-go.",
+                    "status": "active",
+                    "added_on": "2026-12-01",
+                    "changed_on": "2026-12-01",
+                }
+            )
+        ]
+    )
+
+    def connector(folder_id: str, sheet_id: str) -> tuple[Iterable[bytes], Storage]:
+        return synthetic.alert_files(), store
+
+    def must_have(storage: Storage, today: date) -> MustHaveStep:
+        env = {"KLARFLUX_MUST_HAVE_SINCE": "2000-01-01"}
+        return check_step(storage, today, env, lambda: FakeModel(), lambda s, url: None)
+
+    assert main(connector, None, None, None, None, None, None, None, must_have) == 0
+    logged = store.runs[-1]
+    assert logged.must_have_checked == 4
+    assert logged.must_have_without_text == 4
+    assert logged.must_have_conflicts == 0
+    text = step_summary.read_text(encoding="utf-8")
+    assert "| Must-have checked | 4 |" in text
+    assert "| Validation: dismissals taken over | 0 of 0 |" in text
+    assert "No posting text" not in text

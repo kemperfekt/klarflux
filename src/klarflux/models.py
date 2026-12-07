@@ -406,6 +406,12 @@ class Run(Record):
     silent_sources: Count = 0
     failed_sources: Count = 0
     alert_findings_recorded: Count = 0
+    must_have_checked: Count = 0
+    must_have_conflicts: Count = 0
+    must_have_without_text: Count = 0
+    validation_kept_conflict: Count = 0
+    validation_dismissed_checked: Count = 0
+    validation_dismissed_conflict: Count = 0
 
     @model_validator(mode="after")
     def _check(self) -> Self:
@@ -565,3 +571,105 @@ class AlertSuggestion(Record):
 
     role_name: Text
     location: Text
+
+
+# Must-have check (ADR-0032, #212)
+
+
+class NoGoType(StrEnum):
+    """The kinds of no-go the must-have check compares a posting with."""
+
+    TECHNICAL_DEPTH = "technical_depth"
+    PLATFORM_OR_DOMAIN = "platform_or_domain"
+    TRAVEL = "travel"
+    PRESENCE = "presence"
+    REGION = "region"
+    SALES = "sales"
+    LANGUAGE = "language"
+    CONTRACT = "contract"
+    METHOD = "method"
+    SALARY = "salary"
+
+
+class ContractForm(StrEnum):
+    """Contract forms a ``contract`` no-go can rule out."""
+
+    FREELANCE = "freelance"
+    PART_TIME = "part_time"
+    WORKING_STUDENT = "working_student"
+    JUNIOR = "junior"
+
+
+NEEDS_VALUES = (NoGoType.TRAVEL, NoGoType.PRESENCE, NoGoType.REGION, NoGoType.LANGUAGE)
+NEEDS_LIMIT = (NoGoType.TRAVEL, NoGoType.SALARY)
+
+
+class NoGo(Record):
+    """A no-go of the candidate, maintained in the tab ``no_gos`` (ADR-0032).
+
+    Only no-gos with status ``active`` are applied; a no-go becomes active only
+    after the candidate's approval (ADR-0008). The meaning of ``values``,
+    ``limit`` and ``exception`` depends on the type (docs/sheet-contract.md):
+    places of the home region for travel and presence, excluded places for
+    region, accepted languages for language, excluded contract forms for
+    contract; the highest travel share in percent, the salary floor in EUR per
+    year, or the office days per week allowed in the ``exception`` place.
+    """
+
+    no_go_id: Identifier
+    type: NoGoType
+    values: tuple[Text, ...] = ()
+    limit: Annotated[int, Field(ge=0)] | None = None
+    exception: Text | None = None
+    statement: Text
+    status: RuleStatus
+    added_on: date
+    changed_on: date
+
+    @model_validator(mode="after")
+    def _check(self) -> Self:
+        if self.changed_on < self.added_on:
+            raise ValueError("changed_on must not be before added_on")
+        if self.type in NEEDS_VALUES and not self.values:
+            raise ValueError(f"a {self.type.value} no-go needs values")
+        if self.type in NEEDS_LIMIT and self.limit is None:
+            raise ValueError(f"a {self.type.value} no-go needs a limit")
+        if self.type is NoGoType.CONTRACT:
+            forms = {form.value for form in ContractForm}
+            if not self.values or any(v not in forms for v in self.values):
+                raise ValueError("a contract no-go lists contract forms to rule out")
+        if self.exception is not None and self.type is not NoGoType.PRESENCE:
+            raise ValueError("only a presence no-go has an exception place")
+        return self
+
+
+class CheckResult(StrEnum):
+    CONFLICT = "conflict"
+    UNCLEAR = "unclear"
+    CLEAR = "clear"
+
+
+class MustHaveCheck(Record):
+    """The must-have check of one posting against the active no-gos (ADR-0032).
+
+    Stored separately from the posting and tied to what it was based on
+    (ADR-0018). ``verdict`` is the candidate's latest verdict when the posting
+    was checked, for the validation against past verdicts. ``growth_area``
+    names learnable requirements that are no conflict.
+    """
+
+    posting_key: Text
+    checked_on: date
+    result: CheckResult
+    no_go_ids: tuple[Identifier, ...] = ()
+    reason: Text | None = None
+    growth_area: Text | None = None
+    verdict: Verdict | None = None
+    model: Identifier | None = None
+    prompt_version: Count
+
+    @model_validator(mode="after")
+    def _check(self) -> Self:
+        if self.result is CheckResult.CONFLICT and (not self.no_go_ids or self.reason is None):
+            raise ValueError("a conflict needs the no-gos and a reason")
+        return self

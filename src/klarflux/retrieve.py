@@ -50,6 +50,7 @@ from klarflux.models import (
     Source,
     SourceType,
 )
+from klarflux.must_have import MustHaveStep
 from klarflux.role_fit import Step
 from klarflux.role_names import RoleNameStep
 from klarflux.rules import qualify
@@ -188,6 +189,7 @@ def build_run(
     work: WorkModelStep | None = None,
     names: RoleNameStep | None = None,
     status: SourceStatusStep | None = None,
+    must: MustHaveStep | None = None,
 ) -> Run:
     """The run log row: technical figures only (P8)."""
     if failure is not None or result is None:
@@ -209,6 +211,8 @@ def build_run(
         kinds.update(work.errors)
     if names is not None:
         kinds.update(names.errors)
+    if must is not None:
+        kinds.update(must.errors)
     sitemap_ids = {p.source_id for p in sitemaps.postings} if sitemaps else set()
     sitemap_ids |= {p.source_id for p in boards.postings} if boards else set()
     errors = sum(kinds.values())
@@ -232,6 +236,7 @@ def build_run(
             (step.cost_eur if step else Decimal(0))
             + (work.cost_eur if work else Decimal(0))
             + (names.cost_eur if names else Decimal(0))
+            + (must.cost_eur if must else Decimal(0))
         ).quantize(Decimal("0.0001")),
         postings_classified=step.classified if step else 0,
         postings_with_text=step.with_text if step else 0,
@@ -250,6 +255,12 @@ def build_run(
         silent_sources=status.silent if status else 0,
         failed_sources=status.failed if status else 0,
         alert_findings_recorded=result.alert_findings,
+        must_have_checked=must.checked if must else 0,
+        must_have_conflicts=must.conflicts if must else 0,
+        must_have_without_text=must.without_text if must else 0,
+        validation_kept_conflict=must.validation.kept_conflict if must else 0,
+        validation_dismissed_checked=must.validation.dismissed_checked if must else 0,
+        validation_dismissed_conflict=must.validation.dismissed_conflict if must else 0,
     )
 
 
@@ -284,6 +295,7 @@ class Outcome:
     work: WorkModelStep = field(default_factory=WorkModelStep)
     names: RoleNameStep = field(default_factory=RoleNameStep)
     status: SourceStatusStep = field(default_factory=SourceStatusStep)
+    must: MustHaveStep = field(default_factory=MustHaveStep)
 
     @property
     def notices(self) -> list[str]:
@@ -291,6 +303,7 @@ class Outcome:
             *self.sources.notices,
             *self.sitemaps.notices,
             *self.boards.notices,
+            *self.must.notices,
             *self.step.notices,
             *self.verdicts.notices,
             *self.work.notices,
@@ -311,6 +324,7 @@ def run_and_log(
     boards: Callable[[Storage, date], BoardStep] | None = None,
     work_models: Callable[[Storage, date], WorkModelStep] | None = None,
     role_names: Callable[[Storage, date], RoleNameStep] | None = None,
+    must_have: Callable[[Storage, date], MustHaveStep] | None = None,
 ) -> Outcome:
     """Run all steps of a run; append one row to the run log, also on failure."""
     started_at = clock()
@@ -326,6 +340,7 @@ def run_and_log(
     except Exception as failure:
         storage.append_run(build_run(None, started_at, clock(), failure))
         raise
+    must = must_have(storage, today) if must_have else MustHaveStep()
     step = role_fit(storage, today) if role_fit else Step()
     taken = verdicts(storage, today) if verdicts else VerdictStep()
     work = work_models(storage, today) if work_models else WorkModelStep()
@@ -351,10 +366,22 @@ def run_and_log(
         work=work,
         names=names,
         status=status,
+        must=must,
     )
     storage.append_run(run)
     return Outcome(
-        result, run, step, taken, taken_sources, collected, listed, ranked, work, names, status
+        result,
+        run,
+        step,
+        taken,
+        taken_sources,
+        collected,
+        listed,
+        ranked,
+        work,
+        names,
+        status,
+        must,
     )
 
 
@@ -370,6 +397,21 @@ def work_model_step(storage: Storage, today: date) -> WorkModelStep:
         delay = DEFAULT_DELAY_SECONDS
     reader = text_reader(UrlFetcher(delay_seconds=delay))
     return run_step(storage, today, os.environ, read_document, model_from_env, reader)
+
+
+def must_have_step(storage: Storage, today: date) -> MustHaveStep:
+    """Must-have check in shadow mode (ADR-0032, #212), with the texts role fit reads."""
+    from klarflux.ai import model_from_env
+    from klarflux.career_sitemap import DEFAULT_DELAY_SECONDS, UrlFetcher
+    from klarflux.must_have import run_step
+    from klarflux.remote_board import api_fetcher
+
+    try:
+        delay = float(os.environ.get("KLARFLUX_SITEMAP_DELAY_SECONDS", DEFAULT_DELAY_SECONDS))
+    except ValueError:
+        delay = DEFAULT_DELAY_SECONDS
+    reader = text_reader(UrlFetcher(delay_seconds=delay), api_fetcher(os.environ, delay))
+    return run_step(storage, today, os.environ, model_from_env, reader)
 
 
 def role_name_step(storage: Storage, today: date) -> RoleNameStep:
@@ -502,6 +544,7 @@ def main(
     boards: Callable[[Storage, date], BoardStep] | None = board_step,
     work_models: Callable[[Storage, date], WorkModelStep] | None = work_model_step,
     role_names: Callable[[Storage, date], RoleNameStep] | None = role_name_step,
+    must_have: Callable[[Storage, date], MustHaveStep] | None = must_have_step,
 ) -> int:
     started_at = now()
     folder_id = os.environ.get("KLARFLUX_BUFFER_FOLDER_ID", "")
@@ -522,6 +565,7 @@ def main(
             boards=boards,
             work_models=work_models,
             role_names=role_names,
+            must_have=must_have,
         )
     except Exception as failure:
         write_summary(build_run(None, started_at, now(), failure))
@@ -551,6 +595,16 @@ def main(
         notices=len(outcome.boards.notices),
     )
     report(result, invalid_rows=getattr(storage, "invalid_rows", 0), foreign_tabs=foreign_tabs)
+    log_event(
+        "postings.must_have",
+        checked=outcome.must.checked,
+        conflicts=outcome.must.conflicts,
+        without_text=outcome.must.without_text,
+        validation_kept_conflict=outcome.must.validation.kept_conflict,
+        validation_dismissed_checked=outcome.must.validation.dismissed_checked,
+        validation_dismissed_conflict=outcome.must.validation.dismissed_conflict,
+        notices=len(outcome.must.notices),
+    )
     log_event(
         "postings.role_fit",
         classified=step.classified,

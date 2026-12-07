@@ -1,7 +1,7 @@
 name: Evaluate role fit
 
 # Runs the role-fit prompt, the work model prompt (#128) and the role name
-# prompt (#143) against their
+# prompt (#143) and the must-have prompt (#212) against their
 # synthetic evaluation sets with the real model (ADR-0020, ADR-0022).
 # Started by hand after a prompt change. Logs counts only (P8).
 
@@ -40,3 +40,8 @@ jobs:
         env:
           KLARFLUX_ANTHROPIC_API_KEY: ${{ secrets.KLARFLUX_ANTHROPIC_API_KEY }}
         run: uv run --no-dev python tools/evaluate_role_names.py
+
+      - name: Evaluate must-have check
+        env:
+          KLARFLUX_ANTHROPIC_API_KEY: ${{ secrets.KLARFLUX_ANTHROPIC_API_KEY }}
+        run: uv run --no-dev python tools/evaluate_must_have.py
