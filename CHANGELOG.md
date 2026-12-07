@@ -8,6 +8,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- An invalid number in a repository variable, such as a cost cap, a posting limit, the page delay or the maximum pages, no longer stops a step: its default is used and the run summary names the variable once. A failing posting text read counts as "no text" for that posting only (#225).
+
 - Work model and role names read the posting texts of remote job boards with the API key, as role fit does; before, they went without it and could fall back to the title. All steps of a run share one posting text reader, so each posting text is fetched at most once per run; failed reads are tried again by later steps (#219).
 - Postings filtered by a keyword rule no longer appear on the shortlist, even with a role fit result, and are no longer sent to the role fit model (#213).
 - The workflow *Strip tool attribution* runs on pull requests again: it uses the `pull_request` trigger, since GitHub blocks `pull_request_target` in public repositories by default (#36).
@@ -17,6 +19,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - The application checklist no longer treats digits inside words, such as in product names, as figures without a claim (#137).
 
 ### Changed
+
+- All four model steps (role fit, work model, role names, must-have) use one shared model loop: batches, cost cap, error counts and the diagnosis of invalid answers by kind (`<step>-invalid-truncated`, `-no-list`, `-json`, `-partial`), now reported by every step. Defaults of environment numbers are defined in one module (#225).
 
 - Work model and role names form smaller batches when postings carry long texts, as role fit does (at most 16,000 characters of text per batch); batching and answer parsing of all model steps live in one shared module (#223).
 - ADR-0031: the application skill acts as coordinator; a writer agent drafts cover letter and CV from a briefing with three or four core requirements the candidate confirms, and a recruiter agent reviews the drafts and settles open points with the candidate before he sees them. The letter opens with the candidate's view of the role and leads with recent stations; the core scene becomes optional. After sending, the skill proposes learnings and records rework time for H14 (#208).

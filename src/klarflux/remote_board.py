@@ -26,6 +26,7 @@ from urllib.parse import urlencode
 
 from pydantic import ValidationError
 
+from klarflux import settings
 from klarflux.ats_board import BoardStep, _excluded, _plain
 from klarflux.career_sitemap import (
     DEFAULT_DELAY_SECONDS,
@@ -48,7 +49,7 @@ from klarflux.storage import Storage
 
 HIMALAYAS_SEARCH = "https://himalayas.app/jobs/api/search"
 ADDRESS = re.compile(r"^himalayas:(?P<country>[A-Z]{2})$")
-DEFAULT_MAX_PAGES = 2
+DEFAULT_MAX_PAGES = settings.REMOTE_BOARD_MAX_PAGES.default
 
 NOTICE_FAILED = "A remote job board could not be read; the next run tries again."
 NOTICE_UNSUPPORTED = "A job portal names an unknown board or country and was skipped."
@@ -255,14 +256,8 @@ def run_step(
     fetcher: Fetcher | None = None,
 ) -> BoardStep:
     """Search all active remote job boards; never fails the run."""
-    try:
-        delay = float(env.get("KLARFLUX_SITEMAP_DELAY_SECONDS", DEFAULT_DELAY_SECONDS))
-    except ValueError:
-        delay = DEFAULT_DELAY_SECONDS
-    try:
-        max_pages = max(1, int(env.get("KLARFLUX_REMOTE_BOARD_MAX_PAGES", DEFAULT_MAX_PAGES)))
-    except ValueError:
-        max_pages = DEFAULT_MAX_PAGES
+    delay = settings.value(env, settings.DELAY_SECONDS)
+    max_pages = max(1, settings.value(env, settings.REMOTE_BOARD_MAX_PAGES))
     try:
         sources = storage.active_sources()
     except Exception:

@@ -45,6 +45,7 @@ from urllib.robotparser import RobotFileParser
 
 from pydantic import ValidationError
 
+from klarflux import settings
 from klarflux.models import (
     Posting,
     Rule,
@@ -62,8 +63,8 @@ from klarflux.storage import Storage
 USER_AGENT = "Klarflux/1.0 (personal job search; respects robots.txt)"
 MAX_BYTES = 5_000_000
 MAX_CHILD_SITEMAPS = 10
-DEFAULT_MAX_PAGES = 50
-DEFAULT_DELAY_SECONDS = 1.0
+DEFAULT_MAX_PAGES = settings.SITEMAP_MAX_PAGES.default
+DEFAULT_DELAY_SECONDS = settings.DELAY_SECONDS.default
 MAX_POSTING_TEXT = 4000
 
 NOTICE_CAP = "Not every new posting of the career sitemaps was fetched; the next run continues."
@@ -459,11 +460,8 @@ def run_step(
     fetcher: Fetcher | None = None,
 ) -> SitemapStep:
     """Collect postings from all active career sitemaps; never fails the run."""
-    try:
-        max_pages = int(env.get("KLARFLUX_SITEMAP_MAX_PAGES", DEFAULT_MAX_PAGES))
-        delay = float(env.get("KLARFLUX_SITEMAP_DELAY_SECONDS", DEFAULT_DELAY_SECONDS))
-    except ValueError:
-        max_pages, delay = DEFAULT_MAX_PAGES, DEFAULT_DELAY_SECONDS
+    max_pages = settings.value(env, settings.SITEMAP_MAX_PAGES)
+    delay = settings.value(env, settings.DELAY_SECONDS)
     try:
         sources = storage.active_sources()
     except Exception:

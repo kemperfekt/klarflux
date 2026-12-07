@@ -1,21 +1,26 @@
-"""Batches and answer parsing shared by the model steps (#223).
+"""Batches, answer parsing and the model loop shared by the model steps (#223, #225).
 
 Work model, role fit, role names and must-have send postings to the model in
 batches and get back a JSON array with one entry per posting. This module holds
 the parts that are the same for every step: reading posting texts, cutting
-batches by count and text length (#176), and parsing the answer array. What
-counts as a valid entry stays with each step.
+batches by count and text length (#176), the loop that calls the model within a
+cost cap, and parsing and diagnosing the answer array. What counts as a valid
+entry, and what is stored for a posting without one, stays with each step.
 """
 
 from __future__ import annotations
 
 import json
 import re
-from collections.abc import Callable, Iterator, Sequence
+from collections import Counter
+from collections.abc import Callable, Iterator, Mapping, Sequence
+from dataclasses import dataclass, field
+from decimal import Decimal
 from typing import Protocol
 
 from pydantic import ValidationError
 
+from klarflux.ai import Completion, Model, ModelError, Prices
 from klarflux.models import Posting, Source
 from klarflux.storage import Storage
 
@@ -24,6 +29,9 @@ MAX_BATCH_TEXT = 16_000
 
 TextFor = Callable[[Posting], str | None]
 """Gives the posting text of a posting, or ``None`` where there is none."""
+
+WithoutText = Callable[[Posting], None]
+"""Takes a posting without text instead of putting it into a batch."""
 
 
 class Numbered(Protocol):
@@ -44,7 +52,12 @@ def text_reader_for(
 
     def text_for(posting: Posting) -> str | None:
         source = sources.get(posting.source_id)
-        return reader(source, posting.url) if source else None
+        if source is None:
+            return None
+        try:
+            return reader(source, posting.url)
+        except Exception:
+            return None
 
     return text_for
 
@@ -60,9 +73,13 @@ def batches(
     text_for: TextFor | None,
     max_count: int,
     max_text: int = MAX_BATCH_TEXT,
+    without_text: WithoutText | None = None,
 ) -> Iterator[tuple[list[Posting], list[str | None]]]:
     """Postings with their texts in batches of at most ``max_count`` postings and
-    ``max_text`` characters of text; texts are read only as batches are formed."""
+    ``max_text`` characters of text; texts are read only as batches are formed.
+
+    With ``without_text``, a posting without text goes there instead of into a batch.
+    """
     batch: list[Posting] = []
     texts: list[str | None] = []
     size = 0
@@ -73,6 +90,9 @@ def batches(
             yield batch, texts
             batch, texts, size = [], [], 0
         text = text_for(posting) if text_for else None
+        if without_text is not None and not (text and text.strip()):
+            without_text(posting)
+            continue
         length = len(text or "")
         if is_full(len(batch), size, length, max_count, max_text):
             yield batch, texts
@@ -110,3 +130,106 @@ def parse_answers[Entry: Numbered](
         if 1 <= entry.id <= count and entry.id not in entries and valid(entry):
             entries[entry.id] = entry
     return entries
+
+
+def invalid_kind(completion: Completion, answers: Mapping[int, object]) -> str:
+    """Why a batch has postings without a valid answer, without its content (P8)."""
+    if completion.stop_reason == "max_tokens":
+        return "truncated"
+    if answers:
+        return "partial"
+    match = re.search(r"\[.*\]", completion.text, re.DOTALL)
+    if not match:
+        return "no-list"
+    try:
+        json.loads(match.group(0))
+    except json.JSONDecodeError:
+        return "json"
+    return "partial"
+
+
+@dataclass(frozen=True)
+class Call[Entry: Numbered]:
+    """What a step sends to the model for one batch and how it reads the answer."""
+
+    step: str
+    """Prefix of the error types, such as ``role-fit``."""
+    system: str
+    max_tokens: int
+    prompt: Callable[[list[Posting], list[str | None]], str]
+    parse: Callable[[str, int], dict[int, Entry]]
+
+
+type Handle[Entry] = Callable[[Model, list[Posting], list[str | None], Mapping[int, Entry]], None]
+"""Takes the answers of one batch; postings without a valid answer are missing."""
+
+
+@dataclass
+class Loop:
+    """Technical figures of a model loop; no content."""
+
+    calls: int = 0
+    failed_calls: int = 0
+    failures: Counter[str] = field(default_factory=Counter)
+    invalid: int = 0
+    cost_eur: Decimal = Decimal(0)
+    stopped_by_cap: bool = False
+    with_text: int = 0
+
+
+def run_batches[Entry: Numbered](
+    call: Call[Entry],
+    postings: Sequence[Posting],
+    text_for: TextFor | None,
+    model_factory: Callable[[], Model],
+    prices: Prices,
+    max_cost_eur: Decimal,
+    max_count: int,
+    handle: Handle[Entry],
+    without_text: WithoutText | None = None,
+) -> Loop:
+    """Send the postings to the model in batches, within the cost cap.
+
+    The model is created at the first batch, so a run without a batch needs
+    none; an error creating it is raised to the step. Before every batch the
+    cost cap is checked, so no posting text is read once it is reached. Failed
+    calls are counted by kind; every batch with postings missing from the
+    answer is counted once as ``<step>-invalid-<kind>``.
+    """
+    loop = Loop()
+    done = 0
+
+    def skip(posting: Posting) -> None:
+        nonlocal done
+        done += 1
+        if without_text is not None:
+            without_text(posting)
+
+    pending = batches(postings, text_for, max_count, without_text=skip if without_text else None)
+    model: Model | None = None
+    while done < len(postings):
+        if loop.cost_eur >= max_cost_eur:
+            loop.stopped_by_cap = True
+            break
+        formed = next(pending, None)
+        if formed is None:
+            break
+        batch, texts = formed
+        done += len(batch)
+        if model is None:
+            model = model_factory()
+        try:
+            completion = model.complete(call.system, call.prompt(batch, texts), call.max_tokens)
+        except ModelError as error:
+            loop.failed_calls += 1
+            loop.failures[error.kind] += 1
+            continue
+        loop.calls += 1
+        loop.cost_eur += prices.cost(completion)
+        loop.with_text += sum(1 for text in texts if text)
+        answers = call.parse(completion.text, len(batch))
+        if len(answers) < len(batch):
+            loop.invalid += len(batch) - len(answers)
+            loop.failures[f"{call.step}-invalid-{invalid_kind(completion, answers)}"] += 1
+        handle(model, batch, texts, answers)
+    return loop

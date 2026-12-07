@@ -126,6 +126,14 @@ def test_invalid_answers_store_nothing() -> None:
     )
     assert [r.posting_key for r in outcome.results] == [key(1)]
     assert outcome.invalid == 1
+    assert outcome.failures == {"work-model-invalid-partial": 1}
+
+
+def test_an_answer_without_a_list_is_diagnosed_once_per_batch() -> None:
+    model = FakeModel(reply=lambda _: "no list")
+    outcome = assess([item(1), item(2)], PROFILE, "v1", model, TODAY, PRICES, Decimal(1))
+    assert outcome.invalid == 2
+    assert outcome.failures == {"work-model-invalid-no-list": 1}
 
 
 def test_only_postings_to_apply_to_without_assessment() -> None:

@@ -29,8 +29,8 @@ from urllib.parse import quote
 
 from pydantic import ValidationError
 
+from klarflux import settings
 from klarflux.career_sitemap import (
-    DEFAULT_DELAY_SECONDS,
     MAX_POSTING_TEXT,
     Fetcher,
     FetchError,
@@ -316,10 +316,7 @@ def run_step(
     fetcher: Fetcher | None = None,
 ) -> BoardStep:
     """Collect postings from all active job boards; never fails the run."""
-    try:
-        delay = float(env.get("KLARFLUX_SITEMAP_DELAY_SECONDS", DEFAULT_DELAY_SECONDS))
-    except ValueError:
-        delay = DEFAULT_DELAY_SECONDS
+    delay = settings.value(env, settings.DELAY_SECONDS)
     try:
         sources = storage.active_sources()
     except Exception:

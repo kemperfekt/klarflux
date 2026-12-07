@@ -15,8 +15,6 @@ content is logged (P8).
 
 from __future__ import annotations
 
-import json
-import re
 from collections import Counter
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
@@ -25,8 +23,9 @@ from decimal import Decimal
 
 from pydantic import BaseModel
 
-from klarflux.ai import Completion, Model, ModelError, Prices
-from klarflux.batching import MAX_BATCH_TEXT, TextFor, text_reader_for
+from klarflux import settings
+from klarflux.ai import Model, ModelError, Prices
+from klarflux.batching import MAX_BATCH_TEXT, Call, TextFor, run_batches, text_reader_for
 from klarflux.batching import batches as form_batches
 from klarflux.batching import parse_answers as parse_entries
 from klarflux.google_drive import Document
@@ -107,22 +106,6 @@ def build_prompt(
     return "Role profile:\n" + profile.strip() + "\n\nPostings:\n" + "\n".join(lines)
 
 
-def invalid_kind(completion: Completion, answers: Mapping[int, Answer]) -> str:
-    """Why a batch has postings without a valid answer, without its content (P8)."""
-    if completion.stop_reason == "max_tokens":
-        return "truncated"
-    if answers:
-        return "partial"
-    match = re.search(r"\[.*\]", completion.text, re.DOTALL)
-    if not match:
-        return "no-list"
-    try:
-        json.loads(match.group(0))
-    except json.JSONDecodeError:
-        return "json"
-    return "partial"
-
-
 def batches(
     postings: Sequence[Posting], text_for: TextFor | None
 ) -> Iterator[tuple[list[Posting], list[str | None]]]:
@@ -152,34 +135,13 @@ def classify(
     Posting texts are read as batches are formed, so pages beyond the cap are not fetched.
     """
     outcome = Classification()
-    todo = list(postings)[:max_postings]
-    pending = batches(todo, text_for)
-    done = 0
-    while done < len(todo):
-        if outcome.cost_eur >= max_cost_eur:
-            outcome.stopped_by_cap = True
-            break
-        formed = next(pending, None)
-        if formed is None:
-            break
-        batch, texts = formed
-        done += len(batch)
-        try:
-            completion = model.complete(SYSTEM, build_prompt(profile, batch, texts), MAX_TOKENS)
-        except ModelError as error:
-            outcome.failed_calls += 1
-            outcome.failures[error.kind] += 1
-            continue
-        outcome.calls += 1
-        outcome.cost_eur += prices.cost(completion)
-        outcome.with_text += sum(1 for text in texts if text)
-        answers = parse_answers(completion.text, len(batch))
-        if len(answers) < len(batch):
-            outcome.failures[f"role-fit-invalid-{invalid_kind(completion, answers)}"] += 1
+    model_name = model.name.replace("@", "-").replace(".", "-").lower()
+
+    def handle(
+        _: Model, batch: list[Posting], texts: list[str | None], answers: Mapping[int, Answer]
+    ) -> None:
         for number, posting in enumerate(batch, 1):
             answer = answers.get(number)
-            if answer is None:
-                outcome.invalid += 1
             outcome.results.append(
                 RoleFitResult(
                     posting_key=posting.posting_key,
@@ -187,10 +149,35 @@ def classify(
                     fit=answer.fit if answer else RoleFit.UNSURE,
                     reason=answer.reason if answer else INVALID_REASON,
                     new_for_you=answer.new_for_you if answer else False,
-                    model=model.name.replace("@", "-").replace(".", "-").lower(),
+                    model=model_name,
                     profile_version=profile_version,
                 )
             )
+
+    call = Call(
+        "role-fit",
+        SYSTEM,
+        MAX_TOKENS,
+        lambda batch, texts: build_prompt(profile, batch, texts),
+        parse_answers,
+    )
+    loop = run_batches(
+        call,
+        list(postings)[:max_postings],
+        text_for,
+        lambda: model,
+        prices,
+        max_cost_eur,
+        BATCH_SIZE,
+        handle,
+    )
+    outcome.calls = loop.calls
+    outcome.failed_calls = loop.failed_calls
+    outcome.failures = loop.failures
+    outcome.invalid = loop.invalid
+    outcome.cost_eur = loop.cost_eur
+    outcome.stopped_by_cap = loop.stopped_by_cap
+    outcome.with_text = loop.with_text
     if len(postings) > max_postings and not outcome.stopped_by_cap:
         outcome.stopped_by_cap = True
     return outcome
@@ -266,8 +253,8 @@ def run_step(
         model,
         today,
         Prices.from_env(),
-        max_postings=int(env.get("KLARFLUX_ROLE_FIT_MAX_POSTINGS", "100")),
-        max_cost_eur=Decimal(env.get("KLARFLUX_ROLE_FIT_MAX_COST_EUR", "0.50")),
+        max_postings=settings.value(env, settings.ROLE_FIT_MAX_POSTINGS),
+        max_cost_eur=settings.value(env, settings.ROLE_FIT_MAX_COST_EUR),
         text_for=text_for,
     )
     storage.append_role_fits(outcome.results)

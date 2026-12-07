@@ -10,7 +10,7 @@ from typing import Any
 import pytest
 from pydantic import ValidationError
 
-from klarflux.ai import Prices
+from klarflux.ai import ModelError, Prices
 from klarflux.models import (
     CheckResult,
     CoarseOutcome,
@@ -18,6 +18,7 @@ from klarflux.models import (
     NoGo,
     Posting,
     PostingVerdict,
+    Source,
     Verdict,
 )
 from klarflux.must_have import (
@@ -249,6 +250,39 @@ def test_invalid_answer_stores_nothing_so_the_posting_is_tried_again() -> None:
     outcome = run_check(postings(2), FakeModel(reply=lambda prompt: "[]"))
     assert outcome.results == []
     assert outcome.failures["must-have-invalid-answer"] == 2
+    assert outcome.failures["must-have-invalid-partial"] == 1
+
+
+def test_the_model_is_created_only_for_postings_with_text() -> None:
+    def no_model() -> FakeModel:
+        raise ModelError("not configured")
+
+    items = postings(2)
+    text = {items[1].posting_key: "Synthetic posting text."}
+
+    def text_for(p: Posting) -> str | None:
+        return text.get(p.posting_key)
+
+    outcome = check(items, NO_GOS, no_model, TODAY, PRICES, Decimal(1), lambda p: None)
+    assert outcome.without_text == 2
+    with pytest.raises(ModelError):
+        check(items, NO_GOS, no_model, TODAY, PRICES, Decimal(1), text_for)
+
+
+def test_step_treats_a_failing_reader_as_without_text() -> None:
+    store = store_with(postings(1, found_on=TODAY))
+
+    def failing(s: Source, url: str) -> str:
+        raise RuntimeError("page gone")
+
+    found = run_step(store, TODAY, ENV, lambda: FakeModel(), failing)
+    assert (found.checked, found.without_text) == (1, 1)
+
+
+def test_invalid_limits_fall_back_to_defaults() -> None:
+    store = store_with(postings(1, found_on=TODAY))
+    env = ENV | {"KLARFLUX_MUST_HAVE_MAX_POSTINGS": "many", "KLARFLUX_MUST_HAVE_MAX_COST_EUR": "x"}
+    assert step(store, FakeModel(reply=reply_with()), env).checked == 1
 
 
 def test_check_respects_the_cost_cap_and_batch_size() -> None:

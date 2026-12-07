@@ -26,8 +26,9 @@ from typing import Annotated
 
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field
 
+from klarflux import settings
 from klarflux.ai import Model, ModelError, Prices
-from klarflux.batching import MAX_BATCH_TEXT, TextFor, is_full, parse_answers
+from klarflux.batching import Call, TextFor, parse_answers, run_batches, text_reader_for
 from klarflux.models import (
     CheckResult,
     CoarseOutcome,
@@ -379,36 +380,34 @@ def check(
 ) -> Checking:
     """Check postings in order, within the cost cap.
 
-    Texts are read one by one; a posting without text is ``unclear`` without a
-    model call. An answer that does not validate stores nothing, so the posting
-    is checked again in a later run.
+    Texts are read as batches are formed; a posting without text is ``unclear``
+    without a model call, and the model is created only for a batch with text.
+    An answer that does not validate stores nothing, so the posting is checked
+    again in a later run.
     """
     outcome = Checking()
     latest = verdicts or {}
-    model: Model | None = None
-    batch: list[Posting] = []
-    texts: list[str] = []
 
     def verdict_of(posting: Posting) -> Verdict | None:
         given = latest.get(posting.posting_key)
         return given.verdict if given else None
 
-    def flush() -> None:
-        nonlocal model
-        if not batch:
-            return
-        if model is None:
-            model = model_factory()
-        try:
-            completion = model.complete(SYSTEM, build_prompt(batch, texts), MAX_TOKENS)
-        except ModelError as error:
-            outcome.failures[error.kind] += 1
-            return
-        outcome.calls += 1
-        outcome.cost_eur += prices.cost(completion)
-        answers = parse_facts(completion.text, len(batch))
-        if len(answers) < len(batch):
-            outcome.failures["must-have-invalid-answer"] += len(batch) - len(answers)
+    def unclear(posting: Posting) -> None:
+        outcome.without_text += 1
+        outcome.results.append(
+            MustHaveCheck(
+                posting_key=posting.posting_key,
+                checked_on=today,
+                result=CheckResult.UNCLEAR,
+                reason=NO_TEXT_REASON,
+                verdict=verdict_of(posting),
+                prompt_version=PROMPT_VERSION,
+            )
+        )
+
+    def handle(
+        model: Model, batch: list[Posting], texts: list[str | None], answers: Mapping[int, Facts]
+    ) -> None:
         name = model.name.replace("@", "-").replace(".", "-").lower()
         for number, posting in enumerate(batch, 1):
             facts = answers.get(number)
@@ -429,33 +428,30 @@ def check(
                 )
             )
 
-    size = 0
-    for posting in postings:
-        if outcome.cost_eur >= max_cost_eur:
-            outcome.stopped_by_cap = True
-            break
-        text = text_for(posting)
-        if not text or not text.strip():
-            outcome.without_text += 1
-            outcome.results.append(
-                MustHaveCheck(
-                    posting_key=posting.posting_key,
-                    checked_on=today,
-                    result=CheckResult.UNCLEAR,
-                    reason=NO_TEXT_REASON,
-                    verdict=verdict_of(posting),
-                    prompt_version=PROMPT_VERSION,
-                )
-            )
-            continue
-        if is_full(len(batch), size, len(text), BATCH_SIZE, MAX_BATCH_TEXT):
-            flush()
-            batch, texts, size = [], [], 0
-        batch.append(posting)
-        texts.append(text)
-        size += len(text)
-    if not outcome.stopped_by_cap:
-        flush()
+    call = Call(
+        "must-have",
+        SYSTEM,
+        MAX_TOKENS,
+        lambda batch, texts: build_prompt(batch, [text or "" for text in texts]),
+        parse_facts,
+    )
+    loop = run_batches(
+        call,
+        postings,
+        text_for,
+        model_factory,
+        prices,
+        max_cost_eur,
+        BATCH_SIZE,
+        handle,
+        without_text=unclear,
+    )
+    outcome.calls = loop.calls
+    outcome.failures = loop.failures
+    if loop.invalid:
+        outcome.failures["must-have-invalid-answer"] += loop.invalid
+    outcome.cost_eur = loop.cost_eur
+    outcome.stopped_by_cap = loop.stopped_by_cap
     return outcome
 
 
@@ -540,14 +536,6 @@ def to_check(
     return new + judged
 
 
-def _number(env: Mapping[str, str], name: str, default: int) -> int:
-    """A whole number from the environment; empty or invalid gives the default."""
-    try:
-        return int(env.get(name) or default)
-    except ValueError:
-        return default
-
-
 def run_step(
     storage: Storage,
     today: date,
@@ -567,7 +555,6 @@ def run_step(
         verdicts = storage.verdicts()
         checks = storage.must_have_checks()
         todo = to_check(storage.all_postings(), checks, latest_verdicts(verdicts), since)
-        sources = {s.source_id: s for s in storage.active_sources()}
     except Exception:
         step.errors["must-have-unreadable"] += 1
         return step
@@ -575,16 +562,12 @@ def run_step(
         step.notices.append(NOTICE_NO_GOS)
         return step
 
-    def text_for(posting: Posting) -> str | None:
-        source = sources.get(posting.source_id)
-        if source is None or text_reader is None:
-            return None
-        try:
-            return text_reader(source, posting.url)
-        except Exception:
-            return None
+    text_for = text_reader_for(storage, text_reader) if text_reader else None
+    if text_reader is not None and text_for is None:
+        step.errors["must-have-unreadable"] += 1
+        return step
 
-    limit = _number(env, "KLARFLUX_MUST_HAVE_MAX_POSTINGS", 100)
+    limit = settings.value(env, settings.MUST_HAVE_MAX_POSTINGS)
     try:
         outcome = check(
             todo[:limit],
@@ -592,8 +575,8 @@ def run_step(
             model_factory,
             today,
             Prices.from_env(),
-            max_cost_eur=Decimal(env.get("KLARFLUX_MUST_HAVE_MAX_COST_EUR") or "0.20"),
-            text_for=text_for,
+            max_cost_eur=settings.value(env, settings.MUST_HAVE_MAX_COST_EUR),
+            text_for=text_for or (lambda _: None),
             verdicts=latest_verdicts(verdicts),
         )
     except ModelError:
