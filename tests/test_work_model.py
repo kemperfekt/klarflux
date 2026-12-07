@@ -11,6 +11,7 @@ import pytest
 from pydantic import ValidationError
 
 from klarflux.ai import ModelError, Prices
+from klarflux.batching import MAX_BATCH_TEXT
 from klarflux.google_drive import Document
 from klarflux.models import (
     Decision,
@@ -276,3 +277,20 @@ def test_a_posting_is_assessed_once() -> None:
     store.append_work_models([assessment(1, WorkModelLevel.GOOD)])
     with pytest.raises(StorageError):
         store.append_work_models([assessment(1, WorkModelLevel.OK)])
+
+
+def test_long_texts_keep_every_batch_within_the_text_limit() -> None:
+    long_text = "x" * (MAX_BATCH_TEXT // 3)
+    model = FakeModel(reply=levels(*["good"] * 3))
+    outcome = assess(
+        [item(n) for n in range(1, 8)],
+        PROFILE,
+        "v1",
+        model,
+        TODAY,
+        PRICES,
+        max_cost_eur=Decimal(100),
+        text_for=lambda p: long_text,
+    )
+    assert [prompt.count(long_text) for prompt in model.prompts] == [3, 3, 1]
+    assert len(outcome.results) == 7

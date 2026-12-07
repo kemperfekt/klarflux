@@ -23,9 +23,12 @@ from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal
 
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel
 
 from klarflux.ai import Completion, Model, ModelError, Prices
+from klarflux.batching import MAX_BATCH_TEXT, TextFor, text_reader_for
+from klarflux.batching import batches as form_batches
+from klarflux.batching import parse_answers as parse_entries
 from klarflux.google_drive import Document
 from klarflux.locations import open_to, terms_from_env
 from klarflux.models import (
@@ -44,12 +47,7 @@ PROMPT_VERSION = 4
 """Version 4 restores the prompt of version 2; version 3 asked for a priority
 and turned whole batches invalid (#125)."""
 BATCH_SIZE = 20
-MAX_BATCH_TEXT = 16_000
-"""Characters of posting text per batch; long texts make batches smaller (#176)."""
 MAX_TOKENS = 4000
-
-TextFor = Callable[[Posting], str | None]
-"""Gives the posting text of a posting, or ``None`` where there is none."""
 
 SYSTEM = """You support a job search. You receive a candidate's role profile and a
 numbered list of job postings, each with title, employer and location. Some
@@ -130,45 +128,12 @@ def batches(
 ) -> Iterator[tuple[list[Posting], list[str | None]]]:
     """Postings with their texts in batches of at most ``BATCH_SIZE`` postings and
     ``MAX_BATCH_TEXT`` characters of text; texts are read only as batches are formed."""
-    batch: list[Posting] = []
-    texts: list[str | None] = []
-    size = 0
-    for posting in postings:
-        if len(batch) >= BATCH_SIZE:
-            yield batch, texts
-            batch, texts, size = [], [], 0
-        text = text_for(posting) if text_for else None
-        length = len(text or "")
-        if batch and size + length > MAX_BATCH_TEXT:
-            yield batch, texts
-            batch, texts, size = [], [], 0
-        batch.append(posting)
-        texts.append(text)
-        size += length
-    if batch:
-        yield batch, texts
+    return form_batches(postings, text_for, BATCH_SIZE, MAX_BATCH_TEXT)
 
 
 def parse_answers(text: str, count: int) -> dict[int, Answer]:
     """Valid answers by posting number; anything malformed is left out."""
-    match = re.search(r"\[.*\]", text, re.DOTALL)
-    if not match:
-        return {}
-    try:
-        items = json.loads(match.group(0))
-    except json.JSONDecodeError:
-        return {}
-    answers: dict[int, Answer] = {}
-    if not isinstance(items, list):
-        return answers
-    for item in items:
-        try:
-            answer = Answer.model_validate(item)
-        except ValidationError:
-            continue
-        if 1 <= answer.id <= count and answer.id not in answers and clean_text(answer.reason):
-            answers[answer.id] = answer
-    return answers
+    return parse_entries(text, count, Answer.model_validate, lambda a: bool(clean_text(a.reason)))
 
 
 def classify(
@@ -286,7 +251,7 @@ def run_step(
     except ModelError:
         step.notices.append(NOTICE_NO_MODEL)
         return step
-    text_for = _text_for(storage, text_reader) if text_reader else None
+    text_for = text_reader_for(storage, text_reader) if text_reader else None
     classified = storage.role_fit_keys()
     outside = _outside_region(storage, terms_from_env(env))
     newest_first = list(reversed(storage.all_postings()))
@@ -362,17 +327,3 @@ def _outside_region(storage: Storage, terms: tuple[str, ...]) -> Callable[[Posti
         return posting.source_id in boards and not open_to(posting.location, terms)
 
     return outside
-
-
-def _text_for(storage: Storage, reader: Callable[[Source, str], str | None]) -> TextFor | None:
-    """Reads texts for postings of active sources; the reader decides per source type."""
-    try:
-        sources = {s.source_id: s for s in storage.active_sources()}
-    except Exception:
-        return None
-
-    def text_for(posting: Posting) -> str | None:
-        source = sources.get(posting.source_id)
-        return reader(source, posting.url) if source else None
-
-    return text_for

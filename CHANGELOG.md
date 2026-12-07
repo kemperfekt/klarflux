@@ -18,6 +18,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- Work model and role names form smaller batches when postings carry long texts, as role fit does (at most 16,000 characters of text per batch); batching and answer parsing of all model steps live in one shared module (#223).
 - ADR-0031: the application skill acts as coordinator; a writer agent drafts cover letter and CV from a briefing with three or four core requirements the candidate confirms, and a recruiter agent reviews the drafts and settles open points with the candidate before he sees them. The letter opens with the candidate's view of the role and leads with recent stations; the core scene becomes optional. After sending, the skill proposes learnings and records rework time for H14 (#208).
 - ADR-0030: the application status of a posting lives in the Klarflux sheet as append-only events taken over from the verdict inbox; postings applied to leave the shortlist; replaces the refinement of #108 and merges #108, #131 and #157 into one lifecycle story (spike 0009, W1, W2, W4).
 - Spike 0009: architecture, code, security and workflow review with findings and a recommended order; GitHub secret scanning, push protection, Dependabot security updates and private vulnerability reporting enabled (#198).

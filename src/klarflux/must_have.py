@@ -16,8 +16,6 @@ the result has no effect on role fit or the shortlist.
 
 from __future__ import annotations
 
-import json
-import re
 from collections import Counter
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
@@ -26,9 +24,10 @@ from decimal import Decimal
 from enum import StrEnum
 from typing import Annotated
 
-from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field
 
 from klarflux.ai import Model, ModelError, Prices
+from klarflux.batching import MAX_BATCH_TEXT, TextFor, is_full, parse_answers
 from klarflux.models import (
     CheckResult,
     CoarseOutcome,
@@ -48,15 +47,12 @@ from klarflux.storage import Storage
 
 PROMPT_VERSION = 1
 BATCH_SIZE = 10
-MAX_BATCH_TEXT = 16_000
-"""Characters of posting text per batch, as for role fit (#176)."""
 MAX_TOKENS = 4000
 MAX_GROWTH_ITEMS = 5
 DEFAULT_EXCEPTION_DAYS = 1
 
 NO_TEXT_REASON = "No posting text could be read; not checked."
 
-TextFor = Callable[[Posting], str | None]
 
 SYSTEM = """You support a job search. You receive a numbered list of job postings,
 each with title, employer, location and the posting text.
@@ -356,24 +352,7 @@ def build_prompt(postings: Sequence[Posting], texts: Sequence[str]) -> str:
 
 def parse_facts(text: str, count: int) -> dict[int, Facts]:
     """Valid facts by posting number; anything malformed is left out."""
-    match = re.search(r"\[.*\]", text, re.DOTALL)
-    if not match:
-        return {}
-    try:
-        items = json.loads(match.group(0))
-    except json.JSONDecodeError:
-        return {}
-    facts: dict[int, Facts] = {}
-    if not isinstance(items, list):
-        return facts
-    for item in items:
-        try:
-            answer = Facts.model_validate(item)
-        except ValidationError:
-            continue
-        if 1 <= answer.id <= count and answer.id not in facts:
-            facts[answer.id] = answer
-    return facts
+    return parse_answers(text, count, Facts.model_validate)
 
 
 @dataclass
@@ -469,7 +448,7 @@ def check(
                 )
             )
             continue
-        if batch and (len(batch) >= BATCH_SIZE or size + len(text) > MAX_BATCH_TEXT):
+        if is_full(len(batch), size, len(text), BATCH_SIZE, MAX_BATCH_TEXT):
             flush()
             batch, texts, size = [], [], 0
         batch.append(posting)
