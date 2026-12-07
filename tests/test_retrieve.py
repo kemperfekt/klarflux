@@ -20,7 +20,7 @@ from klarflux.models import (
     SourceStatus,
     SourceType,
 )
-from klarflux.must_have import MustHaveStep
+from klarflux.must_have_step import MustHaveStep
 from klarflux.posting_texts import Reader, run_texts, text_reader
 from klarflux.retrieval import Retrieval, report, retrieve
 from klarflux.retrieve import main
@@ -439,8 +439,8 @@ def test_alert_findings_with_sheets_storage() -> None:
 
 def test_must_have_step_is_recorded_in_run_and_summary(step_summary: Path) -> None:
     from klarflux.models import NoGo
-    from klarflux.must_have import MustHaveStep
-    from klarflux.must_have import run_step as check_step
+    from klarflux.must_have_step import MustHaveStep
+    from klarflux.must_have_step import run_step as check_step
 
     store = InMemoryStorage(
         no_gos=[

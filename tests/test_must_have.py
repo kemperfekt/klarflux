@@ -21,16 +21,13 @@ from klarflux.models import (
     Source,
     Verdict,
 )
-from klarflux.must_have import (
-    NO_TEXT_REASON,
+from klarflux.must_have import NO_TEXT_REASON, check, parse_facts
+from klarflux.must_have_facts import Facts, compare
+from klarflux.must_have_step import (
     NOTICE_CAP,
     NOTICE_KEPT_CONFLICT,
     NOTICE_NO_GOS,
     NOTICE_NOT_STARTED,
-    Facts,
-    check,
-    compare,
-    parse_facts,
     run_step,
     to_check,
     validate,

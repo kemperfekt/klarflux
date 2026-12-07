@@ -40,7 +40,7 @@ from datetime import date
 from klarflux.ats_board import BoardStep
 from klarflux.career_sitemap import SitemapStep
 from klarflux.logging import log_event
-from klarflux.must_have import MustHaveStep
+from klarflux.must_have_step import MustHaveStep
 from klarflux.posting_texts import Reader
 from klarflux.retrieval import report
 from klarflux.role_fit import Step

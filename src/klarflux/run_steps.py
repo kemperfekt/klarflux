@@ -19,7 +19,7 @@ from typing import Any
 
 from klarflux.ats_board import BoardStep
 from klarflux.career_sitemap import SitemapStep
-from klarflux.must_have import MustHaveStep
+from klarflux.must_have_step import MustHaveStep
 from klarflux.posting_texts import Reader
 from klarflux.role_fit import Step
 from klarflux.role_names import RoleNameStep
@@ -75,7 +75,7 @@ def work_model_step(storage: Storage, today: date, texts: Reader) -> WorkModelSt
 def must_have_step(storage: Storage, today: date, texts: Reader) -> MustHaveStep:
     """Must-have check in shadow mode (ADR-0032, #212), with the texts role fit reads."""
     from klarflux.ai import model_from_env
-    from klarflux.must_have import run_step
+    from klarflux.must_have_step import run_step
 
     return run_step(storage, today, os.environ, model_from_env, texts)
 
