@@ -6,7 +6,7 @@ Guidance for Claude Code when working in this repository. Read this file complet
 
 Klarflux is an AI-assisted job search system. It analyses job postings against a structured experience inventory, explains its assessment, and learns from the candidate's feedback — while every decision stays with the human.
 
-Before working on a task, read:
+Read the documents below when the task touches them, not all of them up front. The hard rules in this file always apply.
 
 - [`docs/vision.md`](docs/vision.md) — goals, MVP scope, non-goals
 - [`docs/principles.md`](docs/principles.md) — principles every change is measured against
@@ -31,7 +31,7 @@ If a task seems to require breaking one of these rules, stop and ask.
 
 - **Language:** talk to the owner in German; repository content stays English.
 - **Dictation:** the owner often dictates, so messages may contain phonetic transcription errors (e.g. "Cloud Code" for "Claude Code"). Interpret them in context; if something stays unclear, ask.
-- **Explain before building.** Before each implementation step, explain what will be built, why, and how (tools and commands). Build only after the owner's approval. Afterwards, add a short summary "So kannst du es erklären".
+- **Explain before building.** At the start of a build session, explain the whole plan for the story: what will be built, why, and how (tools and commands). Build after the owner has approved the plan; ask again only if the plan changes. Afterwards, add a short summary "So kannst du es erklären".
 - **One question at a time**, preferably multiple choice with a free-text option.
 - **One step at a time** for tasks the owner does himself; check each step before giving the next.
 - **No document changes without agreement.** Show the proposed wording first.
@@ -41,6 +41,12 @@ If a task seems to require breaking one of these rules, stop and ask.
 - **Verify before recommending.** Establish the cause of a problem with a test before proposing a fix. After a fix, check every affected place: files, commits, issues and pull requests.
 - **State lives in the repository, not in the chat.** After every merge, check that the board, issues, CHANGELOG and docs are current, so that a new session can continue from the repository alone.
 - **Merging** is done by the owner in the GitHub UI; the merge is the approval. Before the owner merges, state the pull request's CI result explicitly; never propose a pull request for merging without green checks.
+
+## Keeping sessions small
+
+- **One session per phase.** Planning (slicing, refinement) and building happen in separate sessions. A planning session ends with a handover prompt: issue number, files to touch, acceptance criteria, open points. A fix gets its own session.
+- **Read selectively.** Find code with grep and read excerpts; never read a file of more than 300 lines in full.
+- **Test in stages.** While working, run only the affected test files (`uv run pytest tests/test_<module>.py`). Run the full checks once, before pushing.
 
 ## How to work
 
@@ -59,7 +65,7 @@ If a task seems to require breaking one of these rules, stop and ask.
 - **Versioning:** Semantic Versioning; user-visible changes are recorded in `CHANGELOG.md`.
 - **Stack:** Python 3.12 with uv, ruff, mypy (strict), pytest and Pydantic (ADR-0015).
 - **Session setup:** at the start of every session, run `uv sync`, `uv run pre-commit install` and `uv run pre-commit run --all-files`, and report the result to the owner in one line, including whether the personal data denylist is present locally. Fix a failing or missing hook before the first commit; never bypass a hook (`--no-verify`, `SKIP`). Secret scanning (gitleaks) runs in CI only.
-- **Before every commit, run the same checks as CI:**
+- **Before pushing, run the same checks as CI:**
 
   ```
   uv sync

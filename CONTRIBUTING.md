@@ -30,7 +30,7 @@ An issue is ready when:
 
 - [ ] Its value or purpose is clear (user story: *so that …*; enabler: constraint or principle served).
 - [ ] Acceptance criteria are written in Given/When/Then form and are testable.
-- [ ] It is small enough to be completed in one pull request.
+- [ ] It is small enough for one pull request: at most one new module and about 300 lines of production code; larger issues are split.
 - [ ] Dependencies on other issues are known.
 - [ ] Open questions that would change the solution are answered.
 - [ ] It requires no real personal data for implementation or testing.
