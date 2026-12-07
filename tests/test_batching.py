@@ -1,14 +1,32 @@
-"""Shared batching and answer parsing for the model steps (#223)."""
+"""Shared batching, answer parsing and model loop for the model steps (#223, #225)."""
 
 from __future__ import annotations
 
 import json
+import re
+from collections.abc import Callable, Mapping
+from decimal import Decimal
 
+import pytest
 from pydantic import BaseModel
 
-from klarflux.batching import MAX_BATCH_TEXT, batches, is_full, parse_answers
-from klarflux.models import Posting
-from tests.factories import posting
+from klarflux.ai import Completion, ModelError, Prices
+from klarflux.batching import (
+    MAX_BATCH_TEXT,
+    Call,
+    Loop,
+    TextFor,
+    batches,
+    invalid_kind,
+    is_full,
+    parse_answers,
+    run_batches,
+    text_reader_for,
+)
+from klarflux.models import Posting, Source
+from klarflux.storage import InMemoryStorage
+from tests.factories import posting, source
+from tests.fake_model import FakeModel
 
 
 class Entry(BaseModel):
@@ -70,3 +88,161 @@ def test_answers_without_a_list_give_nothing() -> None:
     assert parse_answers("no list", 1, Entry.model_validate) == {}
     assert parse_answers("[{broken", 1, Entry.model_validate) == {}
     assert parse_answers('["no object"]', 1, Entry.model_validate) == {}
+
+
+# The shared model loop (#225)
+
+PRICES = Prices(input_eur=Decimal("1.0"), output_eur=Decimal("5.0"))
+
+
+def numbered(prompt: str) -> int:
+    return len(re.findall(r"^\d+\. ", prompt, re.MULTILINE))
+
+
+def answer_every(prompt: str) -> str:
+    return json.dumps([{"id": i, "reason": "ok"} for i in range(1, numbered(prompt) + 1)])
+
+
+CALL: Call[Entry] = Call(
+    "demo",
+    "system",
+    100,
+    lambda batch, texts: "\n".join(f"{i}. {p.title}" for i, p in enumerate(batch, 1)),
+    lambda text, count: parse_answers(text, count, Entry.model_validate),
+)
+
+
+def loop_over(
+    items: list[Posting],
+    model: FakeModel,
+    max_cost_eur: Decimal = Decimal("1.0"),
+    text_for: TextFor | None = None,
+    without_text: Callable[[Posting], None] | None = None,
+) -> tuple[Loop, list[tuple[int, int]]]:
+    handled: list[tuple[int, int]] = []
+
+    def handle(
+        _: object, batch: list[Posting], texts: list[str | None], answers: Mapping[int, Entry]
+    ) -> None:
+        handled.append((len(batch), len(answers)))
+
+    loop = run_batches(
+        CALL,
+        items,
+        text_for,
+        lambda: model,
+        PRICES,
+        max_cost_eur,
+        10,
+        handle,
+        without_text=without_text,
+    )
+    return loop, handled
+
+
+def test_loop_sends_batches_and_hands_every_batch_to_the_step() -> None:
+    loop, handled = loop_over(postings(25), FakeModel(reply=answer_every))
+    assert handled == [(10, 10), (10, 10), (5, 5)]
+    assert (loop.calls, loop.invalid, loop.stopped_by_cap) == (3, 0, False)
+    assert loop.cost_eur > 0
+    assert not loop.failures
+
+
+def test_loop_diagnoses_invalid_answers_once_per_batch() -> None:
+    loop, handled = loop_over(postings(15), FakeModel(reply=lambda prompt: "no list here"))
+    assert handled == [(10, 0), (5, 0)]
+    assert loop.invalid == 15
+    assert loop.failures == {"demo-invalid-no-list": 2}
+
+
+@pytest.mark.parametrize(
+    ("text", "stop_reason", "kind"),
+    [
+        ("[]", "max_tokens", "truncated"),
+        ('[{"id": 1, "reason": "ok"}]', "", "partial"),
+        ("[{broken]", "", "json"),
+        ("nothing", "", "no-list"),
+        ("[]", "", "partial"),
+    ],
+)
+def test_invalid_kind_names_the_cause_without_content(
+    text: str, stop_reason: str, kind: str
+) -> None:
+    completion = Completion(text, 10, 10, stop_reason=stop_reason)
+    answers = parse_answers(text, 2, Entry.model_validate)
+    assert invalid_kind(completion, answers) == kind
+
+
+def test_loop_reads_no_text_once_the_cost_cap_is_reached() -> None:
+    read: list[str] = []
+
+    def text_for(p: Posting) -> str:
+        read.append(p.posting_key)
+        return "Synthetic text."
+
+    loop, handled = loop_over(
+        postings(25), FakeModel(reply=answer_every), Decimal("0.001"), text_for
+    )
+    assert handled == [(10, 10)]
+    assert len(read) == 10
+    assert loop.stopped_by_cap
+
+
+def test_loop_counts_failed_calls_by_kind_and_goes_on() -> None:
+    loop, handled = loop_over(postings(12), FakeModel(fail=True, fail_status=529))
+    assert handled == []
+    assert loop.failed_calls == 2
+    assert sum(loop.failures.values()) == 2
+
+
+def test_loop_creates_the_model_only_for_a_batch() -> None:
+    def no_model() -> FakeModel:
+        raise ModelError("not configured")
+
+    without: list[Posting] = []
+    loop = run_batches(
+        CALL,
+        postings(3),
+        lambda p: " ",
+        no_model,
+        PRICES,
+        Decimal("1.0"),
+        10,
+        lambda *_: None,
+        without_text=without.append,
+    )
+    assert len(without) == 3
+    assert loop.calls == 0
+    with pytest.raises(ModelError):
+        run_batches(CALL, postings(1), None, no_model, PRICES, Decimal("1.0"), 10, lambda *_: None)
+
+
+def test_postings_without_text_skip_the_batch() -> None:
+    without: list[Posting] = []
+    texts = {"https://jobs.example.com/2": "Synthetic text."}
+    loop, handled = loop_over(
+        postings(3),
+        FakeModel(reply=answer_every),
+        text_for=lambda p: texts.get(p.posting_key),
+        without_text=without.append,
+    )
+    assert [p.posting_key for p in without] == [
+        "https://jobs.example.com/1",
+        "https://jobs.example.com/3",
+    ]
+    assert handled == [(1, 1)]
+    assert loop.with_text == 1
+
+
+def test_a_failing_reader_gives_no_text_for_that_posting_only() -> None:
+    store = InMemoryStorage()
+    store.append_sources([source(source_id="example-alert")])
+
+    def reader(s: Source, url: str) -> str:
+        if url.endswith("/1"):
+            raise RuntimeError("page gone")
+        return "Synthetic text."
+
+    text_for = text_reader_for(store, reader)
+    assert text_for is not None
+    assert [text_for(p) for p in postings(2)] == [None, "Synthetic text."]

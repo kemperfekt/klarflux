@@ -685,3 +685,12 @@ def test_failed_board_and_company_search_are_read_again(monkeypatch: pytest.Monk
     assert texts(PORTAL, REMOTE_URL) == "Lead customer rollouts & onboarding."
     assert fetcher.requested.count(API) == 2
     assert fetcher.requested.count(company) == 2
+
+
+def test_invalid_environment_numbers_are_named_once_in_the_notices() -> None:
+    env = {"KLARFLUX_SITEMAP_DELAY_SECONDS": "soon", "KLARFLUX_ROLE_FIT_MAX_COST_EUR": ""}
+    outcome = run_and_log(synthetic.alert_files(), InMemoryStorage(), ticking_clock(), env=env)
+    assert outcome.notices[:1] == [
+        "KLARFLUX_SITEMAP_DELAY_SECONDS is not a valid number; the default 1.0 is used."
+    ]
+    assert sum("KLARFLUX_" in n and "not a valid number" in n for n in outcome.notices) == 1

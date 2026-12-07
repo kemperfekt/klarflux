@@ -36,6 +36,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, date, datetime
 from decimal import Decimal
 
+from klarflux import settings
 from klarflux.alerts import Extraction, extract
 from klarflux.ats_board import BoardStep
 from klarflux.career_sitemap import Fetcher, SitemapStep
@@ -298,10 +299,13 @@ class Outcome:
     names: RoleNameStep = field(default_factory=RoleNameStep)
     status: SourceStatusStep = field(default_factory=SourceStatusStep)
     must: MustHaveStep = field(default_factory=MustHaveStep)
+    settings: list[str] = field(default_factory=list)
+    """Notices on environment numbers that are invalid and replaced by their default."""
 
     @property
     def notices(self) -> list[str]:
         return [
+            *self.settings,
             *self.sources.notices,
             *self.sitemaps.notices,
             *self.boards.notices,
@@ -328,12 +332,15 @@ def run_and_log(
     role_names: Callable[[Storage, date, Reader], RoleNameStep] | None = None,
     must_have: Callable[[Storage, date, Reader], MustHaveStep] | None = None,
     texts: Reader | None = None,
+    env: Mapping[str, str] | None = None,
 ) -> Outcome:
     """Run all steps of a run; append one row to the run log, also on failure.
 
     The steps that read posting texts share one reader (#219), built from the
-    environment unless ``texts`` is given.
+    environment unless ``texts`` is given. ``env`` defaults to the process
+    environment; every invalid number in it is named once in the notices (#225).
     """
+    env = os.environ if env is None else env
     started_at = clock()
     today = started_at.date()
     known_before = storage.known_posting_keys()
@@ -348,7 +355,7 @@ def run_and_log(
         storage.append_run(build_run(None, started_at, clock(), failure))
         raise
     if texts is None and (must_have or role_fit or work_models or role_names):
-        texts = run_texts(os.environ)
+        texts = run_texts(env)
     must = must_have(storage, today, texts) if must_have and texts else MustHaveStep()
     step = role_fit(storage, today, texts) if role_fit and texts else Step()
     taken = verdicts(storage, today) if verdicts else VerdictStep()
@@ -391,6 +398,7 @@ def run_and_log(
         names,
         status,
         must,
+        settings.notices(env),
     )
 
 
@@ -445,14 +453,16 @@ def role_fit_step(storage: Storage, today: date, texts: Reader) -> Step:
 
 
 def run_texts(env: Mapping[str, str]) -> Reader:
-    """The one posting text reader of a run (#219); the delay is read here only."""
-    from klarflux.career_sitemap import DEFAULT_DELAY_SECONDS, UrlFetcher
+    """The one posting text reader of a run (#219).
+
+    Its delay is the setting ``KLARFLUX_SITEMAP_DELAY_SECONDS``, which the
+    collecting steps read for their own fetchers too; the default is defined in
+    ``klarflux.settings`` only.
+    """
+    from klarflux.career_sitemap import UrlFetcher
     from klarflux.remote_board import api_fetcher
 
-    try:
-        delay = float(env.get("KLARFLUX_SITEMAP_DELAY_SECONDS", DEFAULT_DELAY_SECONDS))
-    except ValueError:
-        delay = DEFAULT_DELAY_SECONDS
+    delay = settings.value(env, settings.DELAY_SECONDS)
     return text_reader(UrlFetcher(delay_seconds=delay), api_fetcher(env, delay))
 
 
@@ -577,6 +587,7 @@ def main(
         raise
     foreign_tabs = getattr(storage, "foreign_tabs", 0)
     result, step, taken = outcome.result, outcome.step, outcome.verdicts
+    log_event("postings.settings", invalid=len(outcome.settings))
     log_event(
         "postings.sources",
         taken_over=outcome.sources.taken_over,

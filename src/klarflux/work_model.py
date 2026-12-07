@@ -24,8 +24,9 @@ from decimal import Decimal
 
 from pydantic import BaseModel
 
-from klarflux.ai import Model, ModelError, Prices
-from klarflux.batching import TextFor, batches, text_reader_for
+from klarflux import settings
+from klarflux.ai import Model, Prices
+from klarflux.batching import Call, TextFor, run_batches, text_reader_for
 from klarflux.batching import parse_answers as parse_entries
 from klarflux.google_drive import Document
 from klarflux.models import (
@@ -102,30 +103,14 @@ def assess(
 ) -> Assessment:
     """Assess the work model of the given postings in batches, within the cost cap."""
     outcome = Assessment()
-    todo = list(postings)
-    pending = batches(todo, text_for, BATCH_SIZE)
-    done = 0
-    while done < len(todo):
-        if outcome.cost_eur >= max_cost_eur:
-            outcome.stopped_by_cap = True
-            break
-        formed = next(pending, None)
-        if formed is None:
-            break
-        batch, texts = formed
-        done += len(batch)
-        try:
-            completion = model.complete(SYSTEM, build_prompt(profile, batch, texts), MAX_TOKENS)
-        except ModelError as error:
-            outcome.failures[error.kind] += 1
-            continue
-        outcome.calls += 1
-        outcome.cost_eur += prices.cost(completion)
-        answers = parse_answers(completion.text, len(batch))
+    model_name = model.name.replace("@", "-").replace(".", "-").lower()
+
+    def handle(
+        _: Model, batch: list[Posting], texts: list[str | None], answers: Mapping[int, Answer]
+    ) -> None:
         for number, posting in enumerate(batch, 1):
             answer = answers.get(number)
             if answer is None:
-                outcome.invalid += 1
                 continue
             outcome.results.append(
                 WorkModelAssessment(
@@ -133,10 +118,26 @@ def assess(
                     assessed_on=today,
                     level=answer.level,
                     reason=clean_text(answer.reason),
-                    model=model.name.replace("@", "-").replace(".", "-").lower(),
+                    model=model_name,
                     profile_version=profile_version,
                 )
             )
+
+    call = Call(
+        "work-model",
+        SYSTEM,
+        MAX_TOKENS,
+        lambda batch, texts: build_prompt(profile, batch, texts),
+        parse_answers,
+    )
+    loop = run_batches(
+        call, postings, text_for, lambda: model, prices, max_cost_eur, BATCH_SIZE, handle
+    )
+    outcome.calls = loop.calls
+    outcome.failures = loop.failures
+    outcome.invalid = loop.invalid
+    outcome.cost_eur = loop.cost_eur
+    outcome.stopped_by_cap = loop.stopped_by_cap
     return outcome
 
 
@@ -200,7 +201,7 @@ def run_step(
         model,
         today,
         Prices.from_env(),
-        max_cost_eur=Decimal(env.get("KLARFLUX_WORK_MODEL_MAX_COST_EUR", "0.10")),
+        max_cost_eur=settings.value(env, settings.WORK_MODEL_MAX_COST_EUR),
         text_for=text_for,
     )
     try:

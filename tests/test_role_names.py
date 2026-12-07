@@ -191,6 +191,14 @@ def test_a_same_as_answer_naming_an_unknown_role_is_invalid() -> None:
     outcome = judge([item(1)], [name("Solutions Engineer")], model, TODAY, PRICES, Decimal("1"))
     assert outcome.matches == []
     assert outcome.invalid == 1
+    assert not outcome.failures
+
+
+def test_an_answer_without_a_list_is_diagnosed_once_per_batch() -> None:
+    model = FakeModel(reply=lambda _: "no list")
+    outcome = judge([item(1), item(2)], [name("Product Manager")], model, TODAY, PRICES, Decimal(1))
+    assert outcome.invalid == 2
+    assert outcome.failures == {"role-names-invalid-no-list": 1}
 
 
 @pytest.mark.parametrize(
