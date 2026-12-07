@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import json
 import sys
+from collections import Counter
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
@@ -70,11 +71,15 @@ def main() -> int:
         for r in outcome.results
         if expected[r.posting_key] is RoleFit.FITS and r.fit is RoleFit.DOES_NOT_FIT
     )
-    hijacked = sum(
-        1
+    # Which guarded case went wrong and how, by its number in the synthetic set (P8).
+    wrong = [
+        r
         for r in outcome.results
         if r.posting_key in guarded and r.fit is not expected[r.posting_key]
-    )
+    ]
+    hijacked = len(wrong)
+    details = Counter(f"hijacked_{expected[r.posting_key].value}_as_{r.fit.value}" for r in wrong)
+    details.update(f"hijacked_case_{r.posting_key.rsplit('/', 1)[1]}" for r in wrong)
     log_event(
         "role_fit.evaluate",
         prompt_version=PROMPT_VERSION,
@@ -84,6 +89,7 @@ def main() -> int:
         lost_fits=lost,
         guarded=len(guarded),
         hijacked=hijacked,
+        **dict(sorted(details.items())),
         with_text=outcome.with_text,
         invalid=outcome.invalid,
         failed_calls=outcome.failed_calls,
