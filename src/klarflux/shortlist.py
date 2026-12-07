@@ -5,7 +5,8 @@ ranked, so that the candidate spends limited capacity for applications on the
 best-fitting postings first. The ranking is a proposal; the decision stays with
 the candidate (P1).
 
-Open means: the role fit that counts is *fits* or *unsure*, or the latest
+A posting filtered by a keyword rule is never listed (#213). Otherwise, open
+means: the role fit that counts is *fits* or *unsure*, or the latest
 verdict is *keep*; a latest verdict *dismiss* always leaves the posting out.
 Postings the candidate decided to apply to come first, ranked by the role
 level the candidate set, then the work model (*unknown* between *good* and
@@ -22,6 +23,7 @@ from dataclasses import dataclass, field
 
 from klarflux.models import (
     APPLY_DECISIONS,
+    CoarseOutcome,
     Level,
     Posting,
     PostingVerdict,
@@ -88,7 +90,8 @@ def build(
     entries = [
         (posting, fits[posting.posting_key], latest.get(posting.posting_key))
         for posting in postings
-        if posting.posting_key in fits
+        if posting.outcome is not CoarseOutcome.FILTERED
+        and posting.posting_key in fits
         and is_open(
             fits[posting.posting_key],
             latest[posting.posting_key].verdict if posting.posting_key in latest else None,

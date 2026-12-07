@@ -7,7 +7,14 @@ from typing import Any
 
 import pytest
 
-from klarflux.models import INVALID_REASON, PostingVerdict, RoleFit, RoleFitResult, Verdict
+from klarflux.models import (
+    INVALID_REASON,
+    CoarseOutcome,
+    PostingVerdict,
+    RoleFit,
+    RoleFitResult,
+    Verdict,
+)
 from klarflux.sheets import SheetsStorage, columns
 from klarflux.shortlist import NOTICE_FAILED, build, latest_role_fits, run_step
 from klarflux.storage import InMemoryStorage, StorageError
@@ -41,6 +48,18 @@ def fit(
 
 def verdict(number: int, value: Verdict, on: date = DAY) -> PostingVerdict:
     return PostingVerdict(posting_key=key(number), given_on=on, verdict=value, taken_over_on=DAY)
+
+
+def test_posting_filtered_by_a_rule_is_never_listed() -> None:
+    filtered = item(1).model_copy(
+        update={
+            "outcome": CoarseOutcome.FILTERED,
+            "rule_ids": ("no-entry-level",),
+            "reason": "Synthetic rule statement.",
+        }
+    )
+    items = build([filtered, item(2)], [fit(1, "unsure", None), fit(2, "unsure", None)], [])
+    assert [i.posting_key for i in items] == [key(2)]
 
 
 def test_order_is_fit_then_kept_then_newest() -> None:

@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- Postings filtered by a keyword rule no longer appear on the shortlist, even with a role fit result, and are no longer sent to the role fit model (#213).
 - The workflow *Strip tool attribution* runs on pull requests again: it uses the `pull_request` trigger, since GitHub blocks `pull_request_target` in public repositories by default (#36).
 - Verdicts recorded with the posting's link instead of its key are taken over under the key when exactly one stored posting has that link; the skill `review-shortlist` names the column `posting_key` (#191).
 - Role fit forms smaller batches when postings carry long texts (at most 16,000 characters of text per batch) and counts invalid answers by kind, without content (#176).
