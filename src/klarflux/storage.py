@@ -16,6 +16,8 @@ from klarflux.models import (
     AlertFinding,
     AlertSuggestion,
     CoarseOutcome,
+    MustHaveCheck,
+    NoGo,
     Posting,
     PostingVerdict,
     ReviewItem,
@@ -152,6 +154,18 @@ class Storage(Protocol):
         """Add alert findings; a posting and alert pair is stored at most once (#195)."""
         ...
 
+    def active_no_gos(self) -> list[NoGo]:
+        """No-gos with status ``active`` (ADR-0032)."""
+        ...
+
+    def must_have_checks(self) -> list[MustHaveCheck]:
+        """Every valid must-have check, in the order appended (ADR-0032)."""
+        ...
+
+    def append_must_have_checks(self, checks: Sequence[MustHaveCheck]) -> None:
+        """Append must-have checks; a posting is checked at most once per day."""
+        ...
+
     def append_run(self, run: Run) -> None:
         """Add an entry to the run log."""
         ...
@@ -176,6 +190,8 @@ class InMemoryStorage:
     status_rows: list[SourceActivity] = field(default_factory=list)
     alerts: list[Alert] = field(default_factory=list)
     alert_findings: list[AlertFinding] = field(default_factory=list)
+    no_gos: list[NoGo] = field(default_factory=list)
+    checks: list[MustHaveCheck] = field(default_factory=list)
 
     def active_sources(self) -> list[Source]:
         return [s for s in self.sources if s.status is SourceStatus.ACTIVE]
@@ -287,6 +303,16 @@ class InMemoryStorage:
         check_new_alert_findings(self.alert_finding_pairs(), findings)
         self.alert_findings.extend(findings)
 
+    def active_no_gos(self) -> list[NoGo]:
+        return [n for n in self.no_gos if n.status is RuleStatus.ACTIVE]
+
+    def must_have_checks(self) -> list[MustHaveCheck]:
+        return list(self.checks)
+
+    def append_must_have_checks(self, checks: Sequence[MustHaveCheck]) -> None:
+        check_new_must_have_checks(self.checks, checks)
+        self.checks.extend(checks)
+
     def append_run(self, run: Run) -> None:
         if any(r.run_id == run.run_id for r in self.runs):
             raise StorageError("run id already logged")
@@ -359,3 +385,14 @@ def check_new_alert_findings(stored: set[tuple[str, str]], new: Sequence[AlertFi
     pairs = [f.pair() for f in new]
     if len(set(pairs)) != len(pairs) or stored.intersection(pairs):
         raise StorageError("alert finding already stored")
+
+
+def check_new_must_have_checks(
+    stored: Sequence[MustHaveCheck], new: Sequence[MustHaveCheck]
+) -> None:
+    """A posting is checked at most once per day; earlier checks stay as history."""
+    days = [(c.posting_key, c.checked_on) for c in new]
+    if len(set(days)) != len(days) or {(c.posting_key, c.checked_on) for c in stored}.intersection(
+        days
+    ):
+        raise StorageError("posting already checked on that day")

@@ -61,6 +61,14 @@ def render(
         ("Silent sources", str(run.silent_sources)),
         ("Failed sources", str(run.failed_sources)),
         ("Alert findings recorded", str(run.alert_findings_recorded)),
+        ("Must-have checked", str(run.must_have_checked)),
+        ("Must-have conflicts", str(run.must_have_conflicts)),
+        ("Must-have without posting text", str(run.must_have_without_text)),
+        ("Validation: kept postings with conflict (must be 0)", str(run.validation_kept_conflict)),
+        (
+            "Validation: dismissals taken over",
+            f"{run.validation_dismissed_conflict} of {run.validation_dismissed_checked}",
+        ),
     ]
     if run.verdict_lines_invalid:
         rows.append(("Verdict lines invalid", str(run.verdict_lines_invalid)))

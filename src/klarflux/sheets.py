@@ -22,6 +22,8 @@ from klarflux.models import (
     AlertFinding,
     AlertSuggestion,
     CoarseOutcome,
+    MustHaveCheck,
+    NoGo,
     Posting,
     PostingVerdict,
     ReviewItem,
@@ -41,6 +43,7 @@ from klarflux.storage import (
     StorageError,
     check_new_alert_findings,
     check_new_alerts,
+    check_new_must_have_checks,
     check_new_role_fits,
     check_new_role_name_matches,
     check_new_role_names,
@@ -68,6 +71,8 @@ TABS: dict[str, type[BaseModel]] = {
     "source_status": SourceActivity,
     "alerts": Alert,
     "alert_findings": AlertFinding,
+    "no_gos": NoGo,
+    "must_have_checks": MustHaveCheck,
 }
 SYSTEM_TABS = (
     "sources",
@@ -84,6 +89,7 @@ SYSTEM_TABS = (
     "source_status",
     "alerts",
     "alert_findings",
+    "must_have_checks",
 )
 PROTECTION_NOTE = "Written by Klarflux. Edit only if you know why (sheet contract)."
 
@@ -358,6 +364,17 @@ class SheetsStorage:
             queued.add(item.posting_key)
         if items:
             self.api.append("review_queue", [to_row(i) for i in items])
+
+    def active_no_gos(self) -> list[NoGo]:
+        return [n for n in self._records("no_gos", NoGo) if n.status is RuleStatus.ACTIVE]
+
+    def must_have_checks(self) -> list[MustHaveCheck]:
+        return self._records("must_have_checks", MustHaveCheck)
+
+    def append_must_have_checks(self, checks: Sequence[MustHaveCheck]) -> None:
+        check_new_must_have_checks(self.must_have_checks(), checks)
+        if checks:
+            self.api.append("must_have_checks", [to_row(c) for c in checks])
 
     def append_run(self, run: Run) -> None:
         self.api.append("runs", [to_row(run)])

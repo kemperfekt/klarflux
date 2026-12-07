@@ -61,6 +61,9 @@ Conditions are described on two sides: what a posting offers, and what the candi
 | **Career interview** | Karriere-Interview | The dialogue in which Claude and the candidate elicit the drivers, starting from the experience inventory. |
 | **Role profile** | Rollenprofil | Plain-words description of which roles fit and why, derived from the drivers; example roles illustrate it. |
 | **Role fit** | Rollenpassung | Coarse qualification by a small AI model: *fits*, *does not fit* or *unsure* against the role profile, with a reason; only *does not fit* filters. Uses the posting text where a source provides it, otherwise the title (#105). |
+| **No-go** | No-Go | A requirement or condition the candidate rules out, approved in the tab `no_gos`: one of ten types such as travel, presence, language or salary (ADR-0032). |
+| **Must-have check** | Muss-Abgleich | Stage of coarse qualification between keyword rules and role fit: a small model extracts the facts a posting states, code compares them with the no-gos and gives *conflict* with a reason, *unclear* or *clear*; in shadow mode until validated against past verdicts (ADR-0032, #212). |
+| **Growth area** | Lernfeld | A learnable technology, platform or domain a posting asks for; recorded by the must-have check and never a conflict (ADR-0032). |
 | **Decision** | Entscheidung | What the candidate decided to do next with a kept posting: *apply*, *apply with question*, *read first* or *ask first*; part of the verdict (#128). |
 | **Role level** | Rollenpassung (Stufe) | The candidate's own rating of a posting to apply to: *very good*, *good* or *ok*; set on the card, used to rank (#128). |
 | **Work model assessment** | Einschätzung des Arbeitsmodells | A separate model call judging only the work model of a posting to apply to against the role profile: *very good*, *good*, *ok* or *unknown* (#128). |

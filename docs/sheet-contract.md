@@ -25,6 +25,8 @@ Every tab has exactly one writer.
 | `source_status` | Per active source: new postings, activity over the last seven days, silent warning; rewritten in every run (#9) | `SourceActivity` | System | Candidate, Claude |
 | `alerts` | Job alerts of e-mail alert sources, one row per alert, as named in their messages (#195) | `Alert` | System | Candidate, Claude |
 | `alert_findings` | Which alert delivered which posting, one row per posting and alert (#195) | `AlertFinding` | System | Candidate, Claude |
+| `no_gos` | The candidate's no-gos for the must-have check (ADR-0032) | `NoGo` | Candidate or Claude in the chat, after the candidate's approval | System |
+| `must_have_checks` | Must-have check of postings against the active no-gos, shadow mode (ADR-0032, #212) | `MustHaveCheck` | System | Candidate, Claude |
 
 ## Format rules
 
@@ -158,6 +160,12 @@ Every posting that passed coarse qualification is handed over exactly once. A ru
 | `silent_sources` | no | Number of active sources marked `silent` in `source_status` (#9) |
 | `failed_sources` | no | Number of active sources marked `failed` in `source_status` (#9) |
 | `alert_findings_recorded` | no | Number of rows added to `alert_findings` (#195) |
+| `must_have_checked` | no | Number of postings given a must-have check (#212) |
+| `must_have_conflicts` | no | Number of those checks with the result `conflict` (#212) |
+| `must_have_without_text` | no | Number of those checks left `unclear` because no posting text could be read (#212) |
+| `validation_kept_conflict` | no | Postings whose latest verdict is *keep* and whose latest check is `conflict`; must be 0 before hiding is enabled (#212) |
+| `validation_dismissed_checked` | no | Postings whose latest verdict is *dismiss* and that have a check with posting text (#212) |
+| `validation_dismissed_conflict` | no | Of those, postings whose latest check is `conflict`: the dismissals the check would have taken over (#212) |
 
 Every run that reaches the sheet appends exactly one row, also when it fails after it has started (`status` `failed`, then the workflow fails). `partial` means some messages could not be read. If the sheet cannot be reached at all, no row is written and the failed workflow is the signal. `run_id` is `gh-<run>-<attempt>` for GitHub Actions runs.
 
@@ -299,3 +307,48 @@ Append-only; an alert ID is stored once. Alerts are read from LinkedIn messages 
 | `first_found_on` | yes | Date of the first message in which this alert delivered the posting |
 
 Append-only; one row per posting and alert, so a posting several alerts delivered has several rows and overlap between alerts can be counted. Findings are recorded for every message in the alert buffer, also for postings already in the inventory; since the buffer keeps messages for three days, a run records the findings of those days. Counts and verdicts per alert are derived by joining with `postings` and `verdicts`. The run log and summary show the number of rows added only, never IDs or labels (P8).
+
+### `no_gos`
+
+| Column | Required | Meaning |
+| --- | --- | --- |
+| `no_go_id` | yes | Stable identifier of the no-go |
+| `type` | yes | `technical_depth`, `platform_or_domain`, `travel`, `presence`, `region`, `sales`, `language`, `contract`, `method` or `salary` |
+| `values` | no | Places or terms, depending on the type (below) |
+| `limit` | no | A number, depending on the type (below) |
+| `exception` | no | For `presence` only: one place outside the home region where presence is allowed |
+| `statement` | yes | The no-go in plain words, as approved by the candidate |
+| `status` | yes | `proposed`, `active` or `retired`; only `active` no-gos are applied |
+| `added_on` | yes | Date the no-go was added |
+| `changed_on` | yes | Date of the last change |
+
+Values and limits per type (ADR-0032); the concrete values are the candidate's and never enter the repository or the prompt:
+
+- `technical_depth`: conflict when hands-on development, model training or running infrastructure is the core of the role and multi-year professional experience in it is a must. Otherwise the named technologies are a growth area.
+- `platform_or_domain`: conflict when deep expertise in a platform or domain is the core must (e.g. certified platform consultant, several years in a regulated industry). Otherwise it is a growth area.
+- `travel`: `limit` is the highest acceptable travel share in percent, `values` the places of the home region. A higher share conflicts when it involves overnight stays or nationwide or international travel; day trips within the home region are no conflict.
+- `presence`: `values` are the places of the home region, `exception` a nearby place, `limit` the office days per week allowed there (default 1). On-site or hybrid presence elsewhere conflicts, as does remote work that requires residence abroad.
+- `region`: `values` are excluded places of workplace or employer.
+- `sales`: conflict when revenue or quota responsibility is the core of the role.
+- `language`: `values` are the accepted languages, such as `English; German`; any other language as a must conflicts.
+- `contract`: `values` are the contract forms ruled out: `freelance`, `part_time`, `working_student`, `junior`.
+- `method`: conflict when classic project management (PMP, waterfall) or process reengineering or modelling is the core of the role.
+- `salary`: `limit` is the salary floor in EUR per year; a stated range whose upper end is below it conflicts.
+
+Rows are updated in place but never deleted; a retired no-go keeps its row. Changes apply to postings checked from the next run on.
+
+### `must_have_checks`
+
+| Column | Required | Meaning |
+| --- | --- | --- |
+| `posting_key` | yes | Posting the check belongs to |
+| `checked_on` | yes | Date of the check |
+| `result` | yes | `conflict`, `unclear` or `clear` |
+| `no_go_ids` | no | The no-gos in conflict, or left unclear |
+| `reason` | no | Why, in one line per no-go; required for `conflict` |
+| `growth_area` | no | Learnable technologies, platforms or domains the posting asks for; no conflict |
+| `verdict` | no | The candidate's latest verdict when the posting was checked, for the validation against past verdicts |
+| `model` | no | Model that extracted the facts; empty when no posting text could be read |
+| `prompt_version` | yes | Version of the extraction prompt |
+
+Append-only; a posting is checked once. Checked are postings that passed the keyword rules and were found on or after `KLARFLUX_MUST_HAVE_SINCE`, newest first, then postings with a verdict, so that the check can be validated against past verdicts; both within the limits per run. A posting without readable text, or without a valid answer from the model, is `unclear` (P9). Shadow mode: the result has no effect on role fit or the shortlist yet (#212); hiding postings with `conflict` follows after the validation (#215).
