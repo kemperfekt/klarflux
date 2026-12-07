@@ -1,4 +1,5 @@
 import json
+import os
 from collections import Counter
 from collections.abc import Callable, Iterable, Sequence
 from datetime import UTC, date, datetime, timedelta
@@ -7,7 +8,8 @@ from pathlib import Path
 
 import pytest
 
-from klarflux.career_sitemap import SitemapStep
+from klarflux import remote_board
+from klarflux.career_sitemap import FetchError, SitemapStep, UrlFetcher
 from klarflux.google_drive import Document
 from klarflux.models import (
     CoarseOutcome,
@@ -18,7 +20,9 @@ from klarflux.models import (
     SourceStatus,
     SourceType,
 )
+from klarflux.must_have import MustHaveStep
 from klarflux.retrieve import (
+    Reader,
     Retrieval,
     build_run,
     error_type,
@@ -27,14 +31,18 @@ from klarflux.retrieve import (
     report,
     retrieve,
     run_and_log,
+    run_texts,
     run_trigger,
+    text_reader,
 )
 from klarflux.role_fit import Step, run_step
+from klarflux.role_names import RoleNameStep
 from klarflux.sheets import SheetsStorage
 from klarflux.storage import InMemoryStorage, Storage
 from klarflux.verdicts import VerdictStep
 from klarflux.verdicts import run_step as verdict_run_step
-from tests import synthetic
+from klarflux.work_model import WorkModelStep
+from tests import factories, synthetic
 from tests.factories import rule
 from tests.fake_model import FakeModel
 from tests.fake_sheets import FakeSheetsApi
@@ -260,7 +268,7 @@ def test_role_fit_step_is_recorded_in_run_and_summary(step_summary: Path) -> Non
     def connector(folder_id: str, sheet_id: str) -> tuple[Iterable[bytes], Storage]:
         return synthetic.alert_files(), store
 
-    def role_fit(storage: Storage, today: date) -> Step:
+    def role_fit(storage: Storage, today: date, texts: Reader) -> Step:
         return run_step(
             storage,
             today,
@@ -349,7 +357,7 @@ def test_sitemap_postings_join_the_run(step_summary: Path) -> None:
 def test_role_fit_errors_make_the_run_partial() -> None:
     store = InMemoryStorage()
 
-    def failing(storage: Storage, today: date) -> Step:
+    def failing(storage: Storage, today: date, texts: Reader) -> Step:
         return Step(errors=Counter({"role-fit-model-error": 1}))
 
     logged = run_and_log(
@@ -461,7 +469,7 @@ def test_must_have_step_is_recorded_in_run_and_summary(step_summary: Path) -> No
     def connector(folder_id: str, sheet_id: str) -> tuple[Iterable[bytes], Storage]:
         return synthetic.alert_files(), store
 
-    def must_have(storage: Storage, today: date) -> MustHaveStep:
+    def must_have(storage: Storage, today: date, texts: Reader) -> MustHaveStep:
         env = {"KLARFLUX_MUST_HAVE_SINCE": "2000-01-01"}
         return check_step(storage, today, env, lambda: FakeModel(), lambda s, url: None)
 
@@ -474,3 +482,206 @@ def test_must_have_step_is_recorded_in_run_and_summary(step_summary: Path) -> No
     assert "| Must-have checked | 4 |" in text
     assert "| Validation: dismissals taken over | 0 of 0 |" in text
     assert "No posting text" not in text
+
+
+# One posting text reader per run (#219). Synthetic sites only (ADR-0011).
+
+PAGE = "https://careers.example.com/jobs/1"
+PAGE_ROBOTS = "https://careers.example.com/robots.txt"
+REMOTE_URL = "https://himalayas.app/companies/example-vendor/jobs/role-7"
+ROBOTS_OPEN = b"User-agent: *\nAllow: /"
+
+
+class AnsweringFetcher:
+    """Answers from a list of replies per address; counts every request."""
+
+    def __init__(self, replies: dict[str, list[bytes | FetchError]]) -> None:
+        self.replies = replies
+        self.requested: list[str] = []
+
+    def get(self, url: str) -> bytes:
+        self.requested.append(url)
+        queue = self.replies.get(url, [FetchError("not found", 404)])
+        answer = queue.pop(0) if len(queue) > 1 else queue[0]
+        if isinstance(answer, FetchError):
+            raise answer
+        return answer
+
+
+def sitemap_source() -> Source:
+    return factories.source(
+        source_id="example-careers",
+        type="career_sitemap",
+        address="https://careers.example.com/sitemap.xml",
+        name="Example Careers",
+    )
+
+
+def page(text: str) -> bytes:
+    data = {"@context": "https://schema.org", "@type": "JobPosting", "description": text}
+    return f'<script type="application/ld+json">{json.dumps(data)}</script>'.encode()
+
+
+def test_must_have_and_role_fit_read_a_shared_posting_once() -> None:
+    fetcher = AnsweringFetcher({PAGE_ROBOTS: [ROBOTS_OPEN], PAGE: [page("Own the rollout.")]})
+    careers = sitemap_source()
+    read: dict[str, str | None] = {}
+
+    def must_have(storage: Storage, today: date, texts: Reader) -> MustHaveStep:
+        read["must_have"] = texts(careers, PAGE)
+        return MustHaveStep()
+
+    def role_fit(storage: Storage, today: date, texts: Reader) -> Step:
+        read["role_fit"] = texts(careers, PAGE)
+        return Step()
+
+    run_and_log(
+        synthetic.alert_files(),
+        InMemoryStorage(),
+        clock=ticking_clock(),
+        role_fit=role_fit,
+        must_have=must_have,
+        texts=text_reader(fetcher),
+    )
+    assert read == {"must_have": "Own the rollout.", "role_fit": "Own the rollout."}
+    assert fetcher.requested == [PAGE_ROBOTS, PAGE]
+
+
+def test_steps_share_the_reader_built_for_the_run(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("KLARFLUX_SITEMAP_DELAY_SECONDS", "0")
+    seen: list[Reader] = []
+
+    def work_models(storage: Storage, today: date, texts: Reader) -> WorkModelStep:
+        seen.append(texts)
+        return WorkModelStep()
+
+    def role_names(storage: Storage, today: date, texts: Reader) -> RoleNameStep:
+        seen.append(texts)
+        return RoleNameStep()
+
+    run_and_log(
+        synthetic.alert_files(),
+        InMemoryStorage(),
+        clock=ticking_clock(),
+        work_models=work_models,
+        role_names=role_names,
+    )
+    assert len(seen) == 2
+    assert seen[0] is seen[1]
+
+
+def route(
+    monkeypatch: pytest.MonkeyPatch, replies: dict[str, bytes], key_required: bool = False
+) -> list[tuple[str, bool]]:
+    """Answers ``UrlFetcher`` requests by address prefix; records whether a key went along."""
+    sent: list[tuple[str, bool]] = []
+
+    def get(self: UrlFetcher, url: str) -> bytes:
+        authorised = "Authorization" in self.headers
+        sent.append((url, authorised))
+        if key_required and url.startswith("https://himalayas.app/") and not authorised:
+            raise FetchError("request failed", 401)
+        for prefix, answer in replies.items():
+            if url.startswith(prefix):
+                return answer
+        raise FetchError("not found", 404)
+
+    monkeypatch.setattr(UrlFetcher, "get", get)
+    monkeypatch.setenv("KLARFLUX_HIMALAYAS_API_KEY", "synthetic")
+    monkeypatch.setenv("KLARFLUX_SITEMAP_DELAY_SECONDS", "0")
+    remote_board.TEXTS.clear()
+    return sent
+
+
+def test_work_model_and_role_names_read_portal_texts_with_the_key(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from tests.test_remote_board import PORTAL, job, reply
+
+    route(monkeypatch, {"https://himalayas.app/": reply(job(7))}, key_required=True)
+    read: dict[str, str | None] = {}
+
+    def work_models(storage: Storage, today: date, texts: Reader) -> WorkModelStep:
+        read["work_model"] = texts(PORTAL, REMOTE_URL)
+        return WorkModelStep()
+
+    def role_names(storage: Storage, today: date, texts: Reader) -> RoleNameStep:
+        read["role_names"] = texts(PORTAL, REMOTE_URL)
+        return RoleNameStep()
+
+    run_and_log(
+        synthetic.alert_files(),
+        InMemoryStorage(),
+        clock=ticking_clock(),
+        work_models=work_models,
+        role_names=role_names,
+    )
+    expected = "Lead customer rollouts & onboarding."
+    assert read == {"work_model": expected, "role_names": expected}
+
+
+def test_api_key_goes_to_portal_sources_only(monkeypatch: pytest.MonkeyPatch) -> None:
+    from tests.test_ats_board import BOARD
+    from tests.test_ats_board import job as board_job
+    from tests.test_ats_board import reply as board_reply
+    from tests.test_remote_board import PORTAL, job, reply
+
+    sent = route(
+        monkeypatch,
+        {
+            "https://himalayas.app/": reply(job(7)),
+            "https://api.ashbyhq.com/": board_reply(board_job(1, "Product Owner")),
+            PAGE_ROBOTS: ROBOTS_OPEN,
+            PAGE: page("Own the rollout."),
+        },
+    )
+    texts = run_texts(os.environ)
+    assert texts(sitemap_source(), PAGE) == "Own the rollout."
+    assert texts(BOARD, "https://jobs.ashbyhq.com/example-board/1") is not None
+    assert texts(PORTAL, REMOTE_URL) is not None
+    with_key = {url.split("/")[2] for url, authorised in sent if authorised}
+    without_key = {url.split("/")[2] for url, authorised in sent if not authorised}
+    assert with_key == {"himalayas.app"}
+    assert without_key == {"careers.example.com", "api.ashbyhq.com"}
+
+
+def test_clean_no_text_is_kept_but_a_failure_is_read_again() -> None:
+    blocked = "https://careers.example.com/private/2"
+    fetcher = AnsweringFetcher(
+        {
+            PAGE_ROBOTS: [b"User-agent: *\nDisallow: /private/"],
+            PAGE: [FetchError("request failed", 503), page("Own the rollout.")],
+        }
+    )
+    texts = text_reader(fetcher)
+    careers = sitemap_source()
+    assert texts(careers, blocked) is None
+    assert texts(careers, blocked) is None
+    assert texts(careers, PAGE) is None
+    assert texts(careers, PAGE) == "Own the rollout."
+    assert texts(careers, PAGE) == "Own the rollout."
+    assert fetcher.requested == [PAGE_ROBOTS, PAGE, PAGE]
+
+
+def test_failed_board_and_company_search_are_read_again(monkeypatch: pytest.MonkeyPatch) -> None:
+    from tests.test_ats_board import API, BOARD
+    from tests.test_ats_board import job as board_job
+    from tests.test_ats_board import reply as board_reply
+    from tests.test_remote_board import PORTAL, job, reply
+
+    remote_board.TEXTS.clear()
+    company = remote_board.company_url("DE", "example-vendor", 1)
+    fetcher = AnsweringFetcher(
+        {
+            API: [FetchError("request failed", 503), board_reply(board_job(1, "Product Owner"))],
+            company: [FetchError("request failed", 429), reply(job(7))],
+        }
+    )
+    texts = text_reader(fetcher)
+    board_url = "https://jobs.ashbyhq.com/example-board/1"
+    assert texts(BOARD, board_url) is None
+    assert texts(BOARD, board_url) is not None
+    assert texts(PORTAL, REMOTE_URL) is None
+    assert texts(PORTAL, REMOTE_URL) == "Lead customer rollouts & onboarding."
+    assert fetcher.requested.count(API) == 2
+    assert fetcher.requested.count(company) == 2

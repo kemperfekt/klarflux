@@ -62,6 +62,8 @@ from klarflux.summary import write as write_summary
 from klarflux.verdicts import VerdictStep
 from klarflux.work_model import WorkModelStep
 
+Reader = Callable[[Source, str], str | None]
+
 
 @dataclass
 class Retrieval:
@@ -317,16 +319,21 @@ def run_and_log(
     files: Iterable[bytes],
     storage: Storage,
     clock: Callable[[], datetime] = now,
-    role_fit: Callable[[Storage, date], Step] | None = None,
+    role_fit: Callable[[Storage, date, Reader], Step] | None = None,
     verdicts: Callable[[Storage, date], VerdictStep] | None = None,
     sources: Callable[[Storage, date], SourceStep] | None = None,
     sitemaps: Callable[[Storage, date], SitemapStep] | None = None,
     boards: Callable[[Storage, date], BoardStep] | None = None,
-    work_models: Callable[[Storage, date], WorkModelStep] | None = None,
-    role_names: Callable[[Storage, date], RoleNameStep] | None = None,
-    must_have: Callable[[Storage, date], MustHaveStep] | None = None,
+    work_models: Callable[[Storage, date, Reader], WorkModelStep] | None = None,
+    role_names: Callable[[Storage, date, Reader], RoleNameStep] | None = None,
+    must_have: Callable[[Storage, date, Reader], MustHaveStep] | None = None,
+    texts: Reader | None = None,
 ) -> Outcome:
-    """Run all steps of a run; append one row to the run log, also on failure."""
+    """Run all steps of a run; append one row to the run log, also on failure.
+
+    The steps that read posting texts share one reader (#219), built from the
+    environment unless ``texts`` is given.
+    """
     started_at = clock()
     today = started_at.date()
     known_before = storage.known_posting_keys()
@@ -340,11 +347,13 @@ def run_and_log(
     except Exception as failure:
         storage.append_run(build_run(None, started_at, clock(), failure))
         raise
-    must = must_have(storage, today) if must_have else MustHaveStep()
-    step = role_fit(storage, today) if role_fit else Step()
+    if texts is None and (must_have or role_fit or work_models or role_names):
+        texts = run_texts(os.environ)
+    must = must_have(storage, today, texts) if must_have and texts else MustHaveStep()
+    step = role_fit(storage, today, texts) if role_fit and texts else Step()
     taken = verdicts(storage, today) if verdicts else VerdictStep()
-    work = work_models(storage, today) if work_models else WorkModelStep()
-    names = role_names(storage, today) if role_names else RoleNameStep()
+    work = work_models(storage, today, texts) if work_models and texts else WorkModelStep()
+    names = role_names(storage, today, texts) if role_names and texts else RoleNameStep()
     ranked = shortlist_step(storage)
     status = source_status_step(
         storage,
@@ -385,47 +394,28 @@ def run_and_log(
     )
 
 
-def work_model_step(storage: Storage, today: date) -> WorkModelStep:
+def work_model_step(storage: Storage, today: date, texts: Reader) -> WorkModelStep:
     from klarflux.ai import model_from_env
-    from klarflux.career_sitemap import DEFAULT_DELAY_SECONDS, UrlFetcher
     from klarflux.google_drive import read_document
     from klarflux.work_model import run_step
 
-    try:
-        delay = float(os.environ.get("KLARFLUX_SITEMAP_DELAY_SECONDS", DEFAULT_DELAY_SECONDS))
-    except ValueError:
-        delay = DEFAULT_DELAY_SECONDS
-    reader = text_reader(UrlFetcher(delay_seconds=delay))
-    return run_step(storage, today, os.environ, read_document, model_from_env, reader)
+    return run_step(storage, today, os.environ, read_document, model_from_env, texts)
 
 
-def must_have_step(storage: Storage, today: date) -> MustHaveStep:
+def must_have_step(storage: Storage, today: date, texts: Reader) -> MustHaveStep:
     """Must-have check in shadow mode (ADR-0032, #212), with the texts role fit reads."""
     from klarflux.ai import model_from_env
-    from klarflux.career_sitemap import DEFAULT_DELAY_SECONDS, UrlFetcher
     from klarflux.must_have import run_step
-    from klarflux.remote_board import api_fetcher
 
-    try:
-        delay = float(os.environ.get("KLARFLUX_SITEMAP_DELAY_SECONDS", DEFAULT_DELAY_SECONDS))
-    except ValueError:
-        delay = DEFAULT_DELAY_SECONDS
-    reader = text_reader(UrlFetcher(delay_seconds=delay), api_fetcher(os.environ, delay))
-    return run_step(storage, today, os.environ, model_from_env, reader)
+    return run_step(storage, today, os.environ, model_from_env, texts)
 
 
-def role_name_step(storage: Storage, today: date) -> RoleNameStep:
+def role_name_step(storage: Storage, today: date, texts: Reader) -> RoleNameStep:
     from klarflux.ai import model_from_env
-    from klarflux.career_sitemap import DEFAULT_DELAY_SECONDS, UrlFetcher
     from klarflux.google_drive import read_document
     from klarflux.role_names import run_step
 
-    try:
-        delay = float(os.environ.get("KLARFLUX_SITEMAP_DELAY_SECONDS", DEFAULT_DELAY_SECONDS))
-    except ValueError:
-        delay = DEFAULT_DELAY_SECONDS
-    reader = text_reader(UrlFetcher(delay_seconds=delay))
-    return run_step(storage, today, os.environ, read_document, model_from_env, reader)
+    return run_step(storage, today, os.environ, read_document, model_from_env, texts)
 
 
 def source_status_step(
@@ -446,45 +436,60 @@ def shortlist_step(storage: Storage) -> ShortlistStep:
     return run_step(storage)
 
 
-def role_fit_step(storage: Storage, today: date) -> Step:
+def role_fit_step(storage: Storage, today: date, texts: Reader) -> Step:
     from klarflux.ai import model_from_env
-    from klarflux.career_sitemap import DEFAULT_DELAY_SECONDS, UrlFetcher
     from klarflux.google_drive import read_document
     from klarflux.role_fit import run_step
 
-    try:
-        delay = float(os.environ.get("KLARFLUX_SITEMAP_DELAY_SECONDS", DEFAULT_DELAY_SECONDS))
-    except ValueError:
-        delay = DEFAULT_DELAY_SECONDS
+    return run_step(storage, today, os.environ, read_document, model_from_env, texts)
+
+
+def run_texts(env: Mapping[str, str]) -> Reader:
+    """The one posting text reader of a run (#219); the delay is read here only."""
+    from klarflux.career_sitemap import DEFAULT_DELAY_SECONDS, UrlFetcher
     from klarflux.remote_board import api_fetcher
 
-    reader = text_reader(UrlFetcher(delay_seconds=delay), api_fetcher(os.environ, delay))
-    return run_step(storage, today, os.environ, read_document, model_from_env, reader)
+    try:
+        delay = float(env.get("KLARFLUX_SITEMAP_DELAY_SECONDS", DEFAULT_DELAY_SECONDS))
+    except ValueError:
+        delay = DEFAULT_DELAY_SECONDS
+    return text_reader(UrlFetcher(delay_seconds=delay), api_fetcher(env, delay))
 
 
-def text_reader(
-    fetcher: Fetcher, remote_fetcher: Fetcher | None = None
-) -> Callable[[Source, str], str | None]:
-    """Posting texts for role fit (#105): read per source type, ``None`` where there is none.
+def text_reader(fetcher: Fetcher, remote_fetcher: Fetcher | None = None) -> Reader:
+    """Posting texts for the steps of a run (#105, #219): read per source type.
 
-    ``remote_fetcher`` reads remote job boards; it may carry their API key, which
-    must never reach other sites.
+    Each source and address is read at most once per run. A text or a clean
+    "no text" is kept in memory for the run; a failed read gives ``None`` and
+    is not kept, so a later step tries again. ``remote_fetcher`` reads remote
+    job boards only; it may carry their API key, which must never reach
+    other sites.
     """
     from klarflux.ats_board import BoardTexts
-    from klarflux.career_sitemap import TextReader
+    from klarflux.career_sitemap import FetchError, TextReader
     from klarflux.remote_board import RemoteTexts
 
     pages, boards = TextReader(fetcher), BoardTexts(fetcher)
     remote_text = RemoteTexts(remote_fetcher or fetcher)
+    kept: dict[tuple[str, str], str | None] = {}
+
+    def fetch(source: Source, url: str) -> str | None:
+        if source.type is SourceType.CAREER_SITEMAP:
+            return pages.read(url)
+        if source.type is SourceType.ATS_BOARD:
+            return boards.read(source, url)
+        if source.type is SourceType.PORTAL:
+            return remote_text.read(source, url)
+        return None
 
     def read(source: Source, url: str) -> str | None:
-        if source.type is SourceType.CAREER_SITEMAP:
-            return pages(url)
-        if source.type is SourceType.ATS_BOARD:
-            return boards(source, url)
-        if source.type is SourceType.PORTAL:
-            return remote_text(source, url)
-        return None
+        key = (source.source_id, url)
+        if key not in kept:
+            try:
+                kept[key] = fetch(source, url)
+            except (LookupError, FetchError, ValueError):
+                return None
+        return kept[key]
 
     return read
 
@@ -537,14 +542,14 @@ def connect(folder_id: str, sheet_id: str) -> tuple[Iterable[bytes], Storage]:
 
 def main(
     connector: Callable[[str, str], tuple[Iterable[bytes], Storage]] = connect,
-    role_fit: Callable[[Storage, date], Step] | None = role_fit_step,
+    role_fit: Callable[[Storage, date, Reader], Step] | None = role_fit_step,
     verdicts: Callable[[Storage, date], VerdictStep] | None = verdict_step,
     sources: Callable[[Storage, date], SourceStep] | None = source_step,
     sitemaps: Callable[[Storage, date], SitemapStep] | None = sitemap_step,
     boards: Callable[[Storage, date], BoardStep] | None = board_step,
-    work_models: Callable[[Storage, date], WorkModelStep] | None = work_model_step,
-    role_names: Callable[[Storage, date], RoleNameStep] | None = role_name_step,
-    must_have: Callable[[Storage, date], MustHaveStep] | None = must_have_step,
+    work_models: Callable[[Storage, date, Reader], WorkModelStep] | None = work_model_step,
+    role_names: Callable[[Storage, date, Reader], RoleNameStep] | None = role_name_step,
+    must_have: Callable[[Storage, date, Reader], MustHaveStep] | None = must_have_step,
 ) -> int:
     started_at = now()
     folder_id = os.environ.get("KLARFLUX_BUFFER_FOLDER_ID", "")

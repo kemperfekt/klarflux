@@ -206,6 +206,13 @@ class RemoteTexts:
         self._searched: set[tuple[str, str]] = set()
 
     def __call__(self, source: Source, url: str) -> str | None:
+        return self._text(source, url, strict=False)
+
+    def read(self, source: Source, url: str) -> str | None:
+        """Like calling the reader, but a failed company search raises and is not kept (#219)."""
+        return self._text(source, url, strict=True)
+
+    def _text(self, source: Source, url: str, strict: bool) -> str | None:
         key = canonical(url)
         if key in TEXTS:
             return TEXTS[key]
@@ -215,18 +222,18 @@ class RemoteTexts:
         wanted = (board["country"], company["company"])
         if wanted not in self._searched:
             self._searched.add(wanted)
-            self._read_company(*wanted)
+            try:
+                self._read_company(*wanted)
+            except (FetchError, ValueError):
+                if strict and key not in TEXTS:
+                    self._searched.discard(wanted)
+                    raise
         return TEXTS.get(key)
 
     def _read_company(self, country: str, company: str) -> None:
         today = datetime.now(UTC).date()
         for page in range(1, self.max_pages + 1):
-            try:
-                found = parse_himalayas(
-                    self.fetcher.get(company_url(country, company, page)), today
-                )
-            except (FetchError, ValueError):
-                return
+            found = parse_himalayas(self.fetcher.get(company_url(country, company, page)), today)
             if not found:
                 return
             for posting, text in found:
