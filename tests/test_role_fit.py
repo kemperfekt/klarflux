@@ -342,7 +342,8 @@ def test_unsure_remote_board_results_are_rechecked_once_before_the_date() -> Non
 
 
 def test_long_texts_make_batches_smaller() -> None:
-    from klarflux.role_fit import MAX_BATCH_TEXT, batches
+    from klarflux.batching import MAX_BATCH_TEXT
+    from klarflux.role_fit import batches
 
     items = postings(7)
     long_text = "x" * (MAX_BATCH_TEXT // 3)

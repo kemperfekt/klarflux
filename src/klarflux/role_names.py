@@ -29,7 +29,6 @@ never fails the run.
 from __future__ import annotations
 
 import json
-import re
 from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
@@ -39,6 +38,8 @@ from decimal import Decimal
 from pydantic import BaseModel, ValidationError, model_validator
 
 from klarflux.ai import Model, ModelError, Prices
+from klarflux.batching import TextFor, batches, text_reader_for
+from klarflux.batching import parse_answers as parse_entries
 from klarflux.google_drive import Document
 from klarflux.models import (
     APPLY_DECISIONS,
@@ -53,7 +54,6 @@ from klarflux.models import (
     latest_verdicts,
     role_name_key,
 )
-from klarflux.role_fit import TextFor
 from klarflux.sanitize import clean_text
 from klarflux.storage import Storage
 
@@ -113,28 +113,14 @@ def build_prompt(
     return "Known role names:\n" + "\n".join(known) + "\n\nPostings:\n" + "\n".join(lines)
 
 
+def _valid(answer: Answer) -> bool:
+    name = answer.same_as or answer.new_name or ""
+    return bool(clean_text(name) and clean_text(answer.reason))
+
+
 def parse_answers(text: str, count: int) -> dict[int, Answer]:
     """Valid answers by posting number; anything malformed is left out."""
-    match = re.search(r"\[.*\]", text, re.DOTALL)
-    if not match:
-        return {}
-    try:
-        items = json.loads(match.group(0))
-    except json.JSONDecodeError:
-        return {}
-    answers: dict[int, Answer] = {}
-    if not isinstance(items, list):
-        return answers
-    for item in items:
-        try:
-            answer = Answer.model_validate(item)
-        except ValidationError:
-            continue
-        name = answer.same_as or answer.new_name or ""
-        valid = clean_text(name) and clean_text(answer.reason)
-        if 1 <= answer.id <= count and answer.id not in answers and valid:
-            answers[answer.id] = answer
-    return answers
+    return parse_entries(text, count, Answer.model_validate, _valid)
 
 
 @dataclass
@@ -162,12 +148,17 @@ def judge(
     known = {n.key(): n.name for n in names}
     model_name = model.name.replace("@", "-").replace(".", "-").lower()
     todo = list(postings)
-    for start in range(0, len(todo), BATCH_SIZE):
+    pending = batches(todo, text_for, BATCH_SIZE)
+    done = 0
+    while done < len(todo):
         if outcome.cost_eur >= max_cost_eur:
             outcome.stopped_by_cap = True
             break
-        batch = todo[start : start + BATCH_SIZE]
-        texts = [text_for(p) if text_for else None for p in batch]
+        formed = next(pending, None)
+        if formed is None:
+            break
+        batch, texts = formed
+        done += len(batch)
         try:
             completion = model.complete(SYSTEM, build_prompt(names, batch, texts), MAX_TOKENS)
         except ModelError as error:
@@ -352,7 +343,7 @@ def _judge(
     except Exception:
         step.errors["role-names-model-unavailable"] += 1
         return
-    text_for = _text_for(storage, text_reader) if text_reader else None
+    text_for = text_reader_for(storage, text_reader) if text_reader else None
     outcome = judge(
         todo,
         names,
@@ -378,16 +369,3 @@ def _judge(
         step.notices.append(NOTICE_PROPOSED)
     if outcome.stopped_by_cap:
         step.notices.append(NOTICE_CAP)
-
-
-def _text_for(storage: Storage, reader: Callable[[Source, str], str | None]) -> TextFor | None:
-    try:
-        sources = {s.source_id: s for s in storage.active_sources()}
-    except Exception:
-        return None
-
-    def text_for(posting: Posting) -> str | None:
-        source = sources.get(posting.source_id)
-        return reader(source, posting.url) if source else None
-
-    return text_for

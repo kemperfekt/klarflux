@@ -10,6 +10,7 @@ from typing import Any
 import pytest
 
 from klarflux.ai import Prices
+from klarflux.batching import MAX_BATCH_TEXT
 from klarflux.google_drive import Document
 from klarflux.models import (
     Decision,
@@ -350,3 +351,19 @@ def test_the_shortlist_shows_the_matched_role_name() -> None:
     )
     items = build([item(1)], [fit], [apply(1)], role_name_matches=[match])
     assert items[0].role_name == "Deployment Strategist"
+
+
+def test_long_texts_keep_every_batch_within_the_text_limit() -> None:
+    long_text = "x" * (MAX_BATCH_TEXT // 3)
+    model = replies(*SAME_FOR_TEN[:3])
+    outcome = judge(
+        [item(n) for n in range(1, 8)],
+        [name("Solutions Engineer")],
+        model,
+        TODAY,
+        PRICES,
+        Decimal(100),
+        text_for=lambda p: long_text,
+    )
+    assert [prompt.count(long_text) for prompt in model.prompts] == [3, 3, 1]
+    assert len(outcome.matches) == 7
