@@ -225,6 +225,11 @@ def test_loop_diagnoses_invalid_answers_once_per_batch() -> None:
         ("[{broken]", "", "json"),
         ("nothing", "", "no-list"),
         ("[]", "", "partial"),
+        (
+            '[{"id": 1, "reason": "ok"}, {"id": 2, "reason": "a"}, {"id": 2, "reason": "b"}]',
+            "",
+            "duplicate",
+        ),
     ],
 )
 def test_invalid_kind_names_the_cause_without_content(

@@ -176,15 +176,21 @@ def invalid_kind(completion: Completion, answers: Mapping[int, object]) -> str:
     """Why a batch has postings without a valid answer, without its content (P8)."""
     if completion.stop_reason == "max_tokens":
         return "truncated"
-    if answers:
-        return "partial"
     match = re.search(r"\[.*\]", completion.text, re.DOTALL)
     if not match:
         return "no-list"
     try:
-        json.loads(match.group(0))
+        items = json.loads(match.group(0))
     except json.JSONDecodeError:
         return "json"
+    if isinstance(items, list):
+        numbers = Counter(
+            item.get("id")
+            for item in items
+            if isinstance(item, dict) and type(item.get("id")) is int
+        )
+        if any(n > 1 for n in numbers.values()):
+            return "duplicate"  # a number answered twice is discarded (#201)
     return "partial"
 
 
