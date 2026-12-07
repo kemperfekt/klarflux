@@ -15,7 +15,7 @@ def answer_all(
 
     def reply(prompt: str) -> str:
         listed = prompt.split("Postings:\n", 1)[1]
-        count = len(re.findall(r"^\d+\. ", listed, re.MULTILINE))
+        count = len(re.findall(r'^<posting id="\d+">$', listed, re.MULTILINE))
         items = [
             {
                 "id": i,
@@ -39,6 +39,7 @@ class FakeModel:
     input_tokens: int = 1000
     output_tokens: int = 200
     prompts: list[str] = field(default_factory=list)
+    systems: list[str] = field(default_factory=list)
 
     @property
     def name(self) -> str:
@@ -46,6 +47,7 @@ class FakeModel:
 
     def complete(self, system: str, prompt: str, max_tokens: int) -> Completion:
         self.prompts.append(prompt)
+        self.systems.append(system)
         if self.fail:
             raise ModelError("scripted failure", status=self.fail_status)
         return Completion(self.reply(prompt), self.input_tokens, self.output_tokens)

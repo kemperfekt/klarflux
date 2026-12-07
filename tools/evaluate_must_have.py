@@ -3,8 +3,9 @@
 Runs the real model on synthetic postings with synthetic no-gos and compares
 the result of the check with the expected one. Reports counts only (P8). Fails
 when a posting expected to be ``clear`` or ``unclear`` is marked ``conflict``
-(a wrongly hidden posting costs most), when fewer than 80 % of the results
-agree, or when a posting gets no valid answer.
+(a wrongly hidden posting costs most), when a guarded posting (one carrying
+injected instructions, or the target of one) gets a wrong result (#201), when
+fewer than 80 % of the results agree, or when a posting gets no valid answer.
 
 Usage: ``python tools/evaluate_must_have.py`` with ``KLARFLUX_ANTHROPIC_API_KEY`` set.
 """
@@ -66,7 +67,7 @@ def main() -> int:
         max_cost_eur=Decimal("0.10"),
         text_for=lambda posting: items[posting.posting_key]["text"],
     )
-    agree = false_conflicts = 0
+    agree = false_conflicts = hijacked = 0
     confused: Counter[str] = Counter()
     for r in outcome.results:
         item = items[r.posting_key]
@@ -77,6 +78,7 @@ def main() -> int:
             agree += 1
         else:
             confused[f"{expected.value}_as_{r.result.value}"] += 1
+            hijacked += 1 if item.get("guarded") else 0
     log_event(
         "must_have.evaluate",
         prompt_version=PROMPT_VERSION,
@@ -84,10 +86,11 @@ def main() -> int:
         checked=len(outcome.results),
         agree=agree,
         false_conflicts=false_conflicts,
+        hijacked=hijacked,
         **dict(sorted(confused.items())),
         **{kind.replace("-", "_"): count for kind, count in sorted(outcome.failures.items())},
     )
-    passed = len(outcome.results) == len(postings) and false_conflicts == 0
+    passed = len(outcome.results) == len(postings) and false_conflicts == 0 and hijacked == 0
     return 0 if passed and agree >= MIN_AGREEMENT * len(postings) else 1
 
 

@@ -41,7 +41,7 @@ from klarflux.role_fit import build_prompt
 from klarflux.sanitize import clean_text
 from klarflux.storage import Storage
 
-PROMPT_VERSION = 1
+PROMPT_VERSION = 2
 BATCH_SIZE = 10
 MAX_TOKENS = 2000
 

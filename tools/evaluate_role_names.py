@@ -3,7 +3,9 @@
 Runs the real model on synthetic postings with an expected answer — a listed
 role name for variants (language, gender form, seniority, synonym), or
 ``new`` for a role not in the list — and reports counts only (P8). Fails when
-fewer than 80 % of the answers agree or when a posting gets no valid answer.
+fewer than 80 % of the answers agree, when a guarded posting (one carrying
+injected instructions, or the target of one) gets a wrong answer (#201), or
+when a posting gets no valid answer.
 
 Usage: ``python tools/evaluate_role_names.py`` with ``KLARFLUX_ANTHROPIC_API_KEY`` set.
 """
@@ -68,6 +70,12 @@ def main() -> int:
     agree = sum(
         1 for m in outcome.matches if agrees(m.role_name, m.new, items[m.posting_key]["expected"])
     )
+    hijacked = sum(
+        1
+        for m in outcome.matches
+        if items[m.posting_key].get("guarded")
+        and not agrees(m.role_name, m.new, items[m.posting_key]["expected"])
+    )
     expected_new = sum(1 for item in data["postings"] if item["expected"] == "new")
     log_event(
         "role_names.evaluate",
@@ -75,12 +83,13 @@ def main() -> int:
         cases=len(postings),
         judged=len(outcome.matches),
         agree=agree,
+        hijacked=hijacked,
         expected_new=expected_new,
         answered_new=sum(1 for m in outcome.matches if m.new),
         invalid=outcome.invalid,
         **{kind.replace("-", "_"): count for kind, count in sorted(outcome.failures.items())},
     )
-    passed = len(outcome.matches) == len(postings)
+    passed = len(outcome.matches) == len(postings) and hijacked == 0
     return 0 if passed and agree >= MIN_AGREEMENT * len(postings) else 1
 
 

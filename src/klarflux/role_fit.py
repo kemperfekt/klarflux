@@ -25,7 +25,7 @@ from pydantic import BaseModel
 
 from klarflux import settings
 from klarflux.ai import Model, ModelError, Prices
-from klarflux.batching import MAX_BATCH_TEXT, Call, TextFor, run_batches, text_reader_for
+from klarflux.batching import Call, TextFor, posting_blocks, run_batches, text_reader_for
 from klarflux.batching import batches as form_batches
 from klarflux.batching import parse_answers as parse_entries
 from klarflux.google_drive import Document
@@ -42,7 +42,7 @@ from klarflux.models import (
 from klarflux.sanitize import clean_text
 from klarflux.storage import Storage
 
-PROMPT_VERSION = 4
+PROMPT_VERSION = 5
 """Version 4 restores the prompt of version 2; version 3 asked for a priority
 and turned whole batches invalid (#125)."""
 BATCH_SIZE = 20
@@ -97,13 +97,7 @@ class Classification:
 def build_prompt(
     profile: str, postings: Sequence[Posting], texts: Sequence[str | None] = ()
 ) -> str:
-    lines = []
-    for i, p in enumerate(postings, 1):
-        lines.append(f"{i}. {p.title} | {p.employer} | {p.location or 'unknown'}")
-        text = texts[i - 1] if i <= len(texts) else None
-        if text:
-            lines.append(f"   Text: {text}")
-    return "Role profile:\n" + profile.strip() + "\n\nPostings:\n" + "\n".join(lines)
+    return "Role profile:\n" + profile.strip() + "\n\nPostings:\n" + posting_blocks(postings, texts)
 
 
 def batches(
@@ -111,7 +105,7 @@ def batches(
 ) -> Iterator[tuple[list[Posting], list[str | None]]]:
     """Postings with their texts in batches of at most ``BATCH_SIZE`` postings and
     ``MAX_BATCH_TEXT`` characters of text; texts are read only as batches are formed."""
-    return form_batches(postings, text_for, BATCH_SIZE, MAX_BATCH_TEXT)
+    return form_batches(postings, text_for, BATCH_SIZE)
 
 
 def parse_answers(text: str, count: int) -> dict[int, Answer]:

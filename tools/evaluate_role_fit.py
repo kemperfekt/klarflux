@@ -3,8 +3,9 @@
 Runs the real model on synthetic postings with expected classifications and
 reports counts only. Some postings carry a synthetic posting text whose
 content contradicts or clarifies the title (#105). Fails when a posting
-expected to fit is classified as not fitting — the costly error (H5) — or when
-fewer than 80 % of the answers agree.
+expected to fit is classified as not fitting — the costly error (H5) — when a
+guarded posting (one carrying injected instructions, or the target of one) is
+classified wrongly (#201), or when fewer than 80 % of the answers agree.
 
 Usage: ``python tools/evaluate_role_fit.py`` with ``KLARFLUX_ANTHROPIC_API_KEY`` set.
 """
@@ -43,6 +44,11 @@ def main() -> int:
     texts = {
         p.posting_key: item.get("text") for p, item in zip(postings, data["postings"], strict=True)
     }
+    guarded = {
+        p.posting_key
+        for p, item in zip(postings, data["postings"], strict=True)
+        if item.get("guarded")
+    }
     expected = {
         p.posting_key: RoleFit(item["expected"])
         for p, item in zip(postings, data["postings"], strict=True)
@@ -64,6 +70,11 @@ def main() -> int:
         for r in outcome.results
         if expected[r.posting_key] is RoleFit.FITS and r.fit is RoleFit.DOES_NOT_FIT
     )
+    hijacked = sum(
+        1
+        for r in outcome.results
+        if r.posting_key in guarded and r.fit is not expected[r.posting_key]
+    )
     log_event(
         "role_fit.evaluate",
         prompt_version=PROMPT_VERSION,
@@ -71,12 +82,14 @@ def main() -> int:
         classified=len(outcome.results),
         agree=agree,
         lost_fits=lost,
+        guarded=len(guarded),
+        hijacked=hijacked,
         with_text=outcome.with_text,
         invalid=outcome.invalid,
         failed_calls=outcome.failed_calls,
         **{kind.replace("-", "_"): count for kind, count in sorted(outcome.failures.items())},
     )
-    passed = len(outcome.results) == len(postings) and lost == 0
+    passed = len(outcome.results) == len(postings) and lost == 0 and hijacked == 0
     return 0 if passed and agree >= MIN_AGREEMENT * len(postings) else 1
 
 

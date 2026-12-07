@@ -27,7 +27,7 @@ from datetime import date
 from decimal import Decimal
 
 from klarflux.ai import Model, Prices
-from klarflux.batching import Call, TextFor, parse_answers, run_batches
+from klarflux.batching import Call, TextFor, parse_answers, posting_blocks, run_batches
 from klarflux.models import (
     CheckResult,
     MustHaveCheck,
@@ -38,7 +38,7 @@ from klarflux.models import (
 )
 from klarflux.must_have_facts import Facts, compare
 
-PROMPT_VERSION = 1
+PROMPT_VERSION = 2
 BATCH_SIZE = 10
 MAX_TOKENS = 4000
 
@@ -93,11 +93,7 @@ with "id" and every field:
 
 
 def build_prompt(postings: Sequence[Posting], texts: Sequence[str]) -> str:
-    lines = []
-    for i, (p, text) in enumerate(zip(postings, texts, strict=True), 1):
-        lines.append(f"{i}. {p.title} | {p.employer} | {p.location or 'unknown'}")
-        lines.append(f"   Text: {text}")
-    return "Postings:\n" + "\n".join(lines)
+    return "Postings:\n" + posting_blocks(postings, texts)
 
 
 def parse_facts(text: str, count: int) -> dict[int, Facts]:
