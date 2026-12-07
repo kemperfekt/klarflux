@@ -76,37 +76,50 @@ def build_run(
 ) -> Run:
     """The run log row: technical figures only (P8).
 
+    A run with ``failure`` is ``failed`` and keeps the figures and cost of the
+    steps done before it (#200); without retrieval, its figures stay zero.
     ``sources_queried`` defaults to the sources of the alert postings.
     """
-    if failure is not None or result is None:
-        kind = error_type(failure) if failure is not None else "unknown"
-        return failed_run(started_at, finished_at, kind)
-    e = result.extraction
-    kinds = Counter(e.errors)
+    if failure is None and result is None:
+        return failed_run(started_at, finished_at, "unknown")
+    kinds: Counter[str] = Counter(result.extraction.errors if result else ())
     for report in reports:
         kinds.update(report.errors)
+    if failure is not None:
+        kinds[error_type(failure)] += 1
     errors = sum(kinds.values())
     figures: dict[str, int] = {}
     for report in reports:
         figures.update(report.fields)
-    queried = len({p.source_id for p in e.postings}) if sources_queried is None else sources_queried
+    retrieval: dict[str, object] = {}
+    if result is not None:
+        e = result.extraction
+        retrieval = {
+            "sources_queried": len({p.source_id for p in e.postings}),
+            "postings_found": len(e.postings),
+            "postings_new": result.new,
+            "postings_passed": result.passed,
+            "postings_filtered": result.filtered,
+            "filtered_by_rule": dict(sorted(result.filtered_by_rule.items())),
+            "alert_findings_recorded": result.alert_findings,
+        }
+    if sources_queried is not None:
+        retrieval["sources_queried"] = sources_queried
+    if failure is not None:
+        status = RunStatus.FAILED
+    else:
+        status = RunStatus.PARTIAL if errors else RunStatus.SUCCEEDED
     return Run.model_validate(
         {
             "run_id": run_id(started_at),
             "trigger": run_trigger(),
             "started_at": started_at,
             "finished_at": finished_at,
-            "status": RunStatus.PARTIAL if errors else RunStatus.SUCCEEDED,
-            "sources_queried": queried,
-            "postings_found": len(e.postings),
-            "postings_new": result.new,
-            "postings_passed": result.passed,
-            "postings_filtered": result.filtered,
-            "filtered_by_rule": dict(sorted(result.filtered_by_rule.items())),
+            "status": status,
             "errors": errors,
             "error_types": tuple(identifier(kind) for kind in sorted(kinds)),
             "cost_eur": sum((r.cost_eur for r in reports), Decimal(0)).quantize(Decimal("0.0001")),
-            "alert_findings_recorded": result.alert_findings,
+            **retrieval,
             **figures,
         }
     )

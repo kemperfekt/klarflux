@@ -209,6 +209,8 @@ Look up the error type from the run summary or the run log. The run ID (`gh-<num
 | `role-fit-model-error-400` | partial | Often: the prepaid credit is used up. | Step 12.2: credit and limit |
 | `role-fit-model-error-429`, `role-fit-model-error-529` | partial | Rate limit or temporary overload; the postings are classified in a later run. | Usually nothing to do |
 | `role-fit-model-error`, other statuses | partial | The AI model could not be called; the postings are classified in a later run. | Steps 12.1 to 12.3 |
+| `work-model-model-error-*`, `role-names-model-error-*`, `must-have-model-error-*` | partial | The same causes as for `role-fit-model-error-*`, in the work model, role name or must-have step (#200). | As for `role-fit-model-error-*` |
+| `role-fit-unwritable`, `work-model-unwritable`, `role-names-unwritable`, `must-have-unwritable` | partial | Results could not be written to the sheet; the AI cost is recorded and the postings are assessed again in a later run (#200). | Usually a temporary Google error; if it recurs, check the sheet's tab |
 | `verdict-inbox-unreadable` | partial | The verdict inbox cannot be read. | Step 13: sharing and secret |
 | `source-inbox-unreadable` | partial | The source inbox cannot be read. | Step 14: sharing and secret |
 | `sitemap-blocked` | partial | A career sitemap is disallowed by the site's robots.txt, or the robots.txt could not be read. | Check the address; if the site disallows access, set the source to `paused` |

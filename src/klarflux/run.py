@@ -27,9 +27,11 @@ Factory = Callable[..., Any]
 def reports(
     steps: Mapping[str, Any], phases: Sequence[Phase] = tuple(Phase)
 ) -> list[tuple[str, Report]]:
-    """CI log event and report of each step in the given phases, in running order."""
+    """CI log event and report of each step in the given phases that ran, in running order."""
     return [
-        (entry.event, entry.report(steps[entry.name])) for entry in STEPS if entry.phase in phases
+        (entry.event, entry.report(steps[entry.name]))
+        for entry in STEPS
+        if entry.phase in phases and entry.name in steps
     ]
 
 
@@ -95,6 +97,9 @@ def run_and_log(
 ) -> Outcome:
     """Run all steps of a run; append one row to the run log, also on failure.
 
+    If any step raises, the row is ``failed`` and holds the figures and AI cost
+    of the steps that finished before; then the error is raised again (#200).
+
     ``factories`` holds one factory per step name of the step list; a step
     without a factory does not run. The steps that read posting texts share
     one reader (#219), built from the environment unless ``texts`` is given.
@@ -106,18 +111,57 @@ def run_and_log(
         raise TypeError(f"unknown steps: {', '.join(sorted(unknown))}")
     env = os.environ if env is None else env
     started_at = clock()
-    today = started_at.date()
-    known_before = storage.known_posting_keys()
     steps: dict[str, Any] = {}
+    done: list[Retrieval] = []
+    try:
+        result = _run_steps(files, storage, started_at.date(), texts, env, factories, steps, done)
+    except Exception as failure:
+        reported = [r for _, r in reports(steps)]
+        retrieved = done[0] if done else None
+        queried = _sources_queried(retrieved, steps)
+        run = build_run(retrieved, started_at, clock(), failure, reported, queried)
+        storage.append_run(run)
+        raise
+    run = build_run(
+        result,
+        started_at,
+        clock(),
+        reports=[r for _, r in reports(steps)],
+        sources_queried=_sources_queried(result, steps),
+    )
+    storage.append_run(run)
+    return Outcome(result, run, steps, settings.notices(env))
+
+
+def _collectors(steps: Mapping[str, Any]) -> list[Any]:
+    return [steps[e.name] for e in STEPS if e.phase is Phase.COLLECT and e.name in steps]
+
+
+def _sources_queried(result: Retrieval | None, steps: Mapping[str, Any]) -> int:
+    collectors = _collectors(steps)
+    collected_ids = {p.source_id for c in collectors for p in c.postings}
+    alerts = {p.source_id for p in result.extraction.postings} if result else set()
+    return len(alerts - collected_ids) + sum(int(c.sources) for c in collectors)
+
+
+def _run_steps(
+    files: Iterable[bytes],
+    storage: Storage,
+    today: date,
+    texts: Reader | None,
+    env: Mapping[str, str],
+    factories: Mapping[str, Factory | None],
+    steps: dict[str, Any],
+    done: list[Retrieval],
+) -> Retrieval:
+    """Run every step in order; ``steps`` and ``done`` hold what finished, also on failure."""
+    known_before = storage.known_posting_keys()
     _run_phase(Phase.INTAKE, factories, steps, storage, today)
     _run_phase(Phase.COLLECT, factories, steps, storage, today)
-    collectors = [steps[e.name] for e in STEPS if e.phase is Phase.COLLECT]
+    collectors = _collectors(steps)
     collected = [p for c in collectors for p in c.postings]
-    try:
-        result = retrieve(files, storage, today=today, extra=collected)
-    except Exception as failure:
-        storage.append_run(build_run(None, started_at, clock(), failure))
-        raise
+    result = retrieve(files, storage, today=today, extra=collected)
+    done.append(result)
     reading = {e.name for e in STEPS if e.phase is Phase.TEXTS}
     if texts is None and any(factories.get(name) for name in reading):
         texts = run_texts(env)
@@ -131,14 +175,4 @@ def run_and_log(
             else:
                 steps[entry.name] = factory(storage, today, texts)
     steps.update(_final_steps(storage, today, known_before, result, collectors))
-    collected_ids = {p.source_id for p in collected}
-    alert_sources = {p.source_id for p in result.extraction.postings} - collected_ids
-    run = build_run(
-        result,
-        started_at,
-        clock(),
-        reports=[r for _, r in reports(steps)],
-        sources_queried=len(alert_sources) + sum(c.sources for c in collectors),
-    )
-    storage.append_run(run)
-    return Outcome(result, run, steps, settings.notices(env))
+    return result

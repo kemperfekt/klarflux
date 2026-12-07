@@ -8,6 +8,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- A run that fails in any step, not only in retrieval, leaves one run log row with status `failed`, the error type, and the counts and AI cost of the steps done before; then the workflow fails as before. Role fit, work model, role names and must-have keep the AI cost of model calls already made when writing their results fails; role fit then counts `role-fit-unwritable` and no longer fails the run, like the other model steps. Model errors name their step: `work-model-model-error-*`, `role-names-model-error-*` and `must-have-model-error-*`; role fit keeps `role-fit-model-error-*` (#200, spike 0009 C1, C2, C15).
+
 - An invalid number in a repository variable, such as a cost cap, a posting limit, the page delay or the maximum pages, no longer stops a step: its default is used and the run summary names the variable once. A failing posting text read counts as "no text" for that posting only (#225).
 
 - Work model and role names read the posting texts of remote job boards with the API key, as role fit does; before, they went without it and could fall back to the title. All steps of a run share one posting text reader, so each posting text is fetched at most once per run; failed reads are tried again by later steps (#219).

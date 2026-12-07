@@ -222,7 +222,7 @@ def run_batches[Entry: Numbered](
             completion = model.complete(call.system, call.prompt(batch, texts), call.max_tokens)
         except ModelError as error:
             loop.failed_calls += 1
-            loop.failures[error.kind] += 1
+            loop.failures[error.kind(call.step)] += 1
             continue
         loop.calls += 1
         loop.cost_eur += prices.cost(completion)
