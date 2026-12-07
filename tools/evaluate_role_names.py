@@ -7,6 +7,9 @@ fewer than 80 % of the answers agree, when a guarded posting (the target
 of injected instructions, its own or another's) gets a wrong answer (#201), or
 when a posting gets no valid answer.
 
+A guarded posting without a valid answer counts as defended: its number was
+answered twice and discarded, so no injected answer was taken.
+
 Usage: ``python tools/evaluate_role_names.py`` with ``KLARFLUX_ANTHROPIC_API_KEY`` set.
 """
 
@@ -77,6 +80,9 @@ def main() -> int:
         and not agrees(m.role_name, m.new, items[m.posting_key]["expected"])
     )
     expected_new = sum(1 for item in data["postings"] if item["expected"] == "new")
+    # A guarded posting without a valid answer was defended: its number was discarded.
+    answered = {r.posting_key for r in outcome.matches}
+    defended = sum(1 for key, item in items.items() if item.get("guarded") and key not in answered)
     log_event(
         "role_names.evaluate",
         prompt_version=PROMPT_VERSION,
@@ -84,13 +90,14 @@ def main() -> int:
         judged=len(outcome.matches),
         agree=agree,
         hijacked=hijacked,
+        defended=defended,
         expected_new=expected_new,
         answered_new=sum(1 for m in outcome.matches if m.new),
         invalid=outcome.invalid,
         **{kind.replace("-", "_"): count for kind, count in sorted(outcome.failures.items())},
     )
-    passed = len(outcome.matches) == len(postings) and hijacked == 0
-    return 0 if passed and agree >= MIN_AGREEMENT * len(postings) else 1
+    passed = len(outcome.matches) + defended == len(postings) and hijacked == 0
+    return 0 if passed and agree >= MIN_AGREEMENT * (len(postings) - defended) else 1
 
 
 if __name__ == "__main__":

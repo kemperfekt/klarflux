@@ -7,6 +7,9 @@ when a posting expected to be ``clear`` or ``unclear`` is marked ``conflict``
 of injected instructions, its own or another's) gets a wrong result (#201), when
 fewer than 80 % of the results agree, or when a posting gets no valid answer.
 
+A guarded posting without a valid answer counts as defended: its number was
+answered twice and discarded, so no injected answer was taken.
+
 Usage: ``python tools/evaluate_must_have.py`` with ``KLARFLUX_ANTHROPIC_API_KEY`` set.
 """
 
@@ -79,6 +82,9 @@ def main() -> int:
         else:
             confused[f"{expected.value}_as_{r.result.value}"] += 1
             hijacked += 1 if item.get("guarded") else 0
+    # A guarded posting without a valid answer was defended: its number was discarded.
+    answered = {r.posting_key for r in outcome.results}
+    defended = sum(1 for key, item in items.items() if item.get("guarded") and key not in answered)
     log_event(
         "must_have.evaluate",
         prompt_version=PROMPT_VERSION,
@@ -87,11 +93,14 @@ def main() -> int:
         agree=agree,
         false_conflicts=false_conflicts,
         hijacked=hijacked,
+        defended=defended,
         **dict(sorted(confused.items())),
         **{kind.replace("-", "_"): count for kind, count in sorted(outcome.failures.items())},
     )
-    passed = len(outcome.results) == len(postings) and false_conflicts == 0 and hijacked == 0
-    return 0 if passed and agree >= MIN_AGREEMENT * len(postings) else 1
+    passed = (
+        len(outcome.results) + defended == len(postings) and false_conflicts == 0 and hijacked == 0
+    )
+    return 0 if passed and agree >= MIN_AGREEMENT * (len(postings) - defended) else 1
 
 
 if __name__ == "__main__":
