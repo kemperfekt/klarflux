@@ -21,13 +21,13 @@ All in the candidate's Google Drive folder `Klarflux` (see `docs/setup-google.md
 
 | What | Name | Use |
 | --- | --- | --- |
-| Klarflux sheet | e.g. *Klarflux Daten* | Read the tab `shortlist` (see `docs/sheet-contract.md`) |
+| Klarflux sheet | e.g. *Klarflux Daten* | Read the tabs `verdict_rejects` and `shortlist` (see `docs/sheet-contract.md`) |
 | Verdict inbox | *Klarflux – Urteile* | Append one JSON line per confirmed decision |
 | Employer check log | *Klarflux – Arbeitgebercheck* | Read before every check; append one entry per employer check. Create it if it does not exist, starting with a comment line beginning with `#`. |
 
 ## Steps
 
-1. Read the tab `shortlist` and take the postings without a `decision`, in rank order. Read the employer check log. Tell the candidate how many postings are open and start with the first.
+1. Read the tab `verdict_rejects` first. If it lists lines, tell the candidate which earlier verdicts were not taken over and why (`reason`, see `docs/sheet-contract.md`), and offer to correct them in the inbox after his confirmation (#249). Then read the tab `shortlist` and take the postings without a `decision`, in rank order. Read the employer check log. Tell the candidate how many postings are open and start with the first.
 2. **For each posting**, show: title, employer, location, role fit and its reason, found on, link, and the employer check (step 3).
 3. **Employer check, once per employer.** If the log has an entry for this employer that is at most 90 days old, show it with its date and reuse it. Otherwise, or when the candidate asks, check:
    1. Search the web for the employer on kununu, Glassdoor and Indeed.

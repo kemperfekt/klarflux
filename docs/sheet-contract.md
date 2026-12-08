@@ -27,6 +27,7 @@ Every tab has exactly one writer.
 | `alert_findings` | Which alert delivered which posting, one row per posting and alert (#195) | `AlertFinding` | System | Candidate, Claude |
 | `no_gos` | The candidate's no-gos for the must-have check (ADR-0032) | `NoGo` | Candidate or Claude in the chat, after the candidate's approval | System |
 | `must_have_checks` | Must-have check of postings against the active no-gos, shadow mode (ADR-0032, #212) | `MustHaveCheck` | System | Candidate, Claude |
+| `verdict_rejects` | Lines of the verdict inbox that were not taken over, with the reason; rewritten whenever the inbox is read (#249) | `RejectedVerdictLine` | System | Candidate, Claude |
 
 ## Format rules
 
@@ -166,6 +167,8 @@ Every posting that passed coarse qualification is handed over exactly once. A ru
 | `validation_kept_conflict` | no | Postings whose latest verdict is *keep* and whose latest check is `conflict`; must be 0 before hiding is enabled (#212) |
 | `validation_dismissed_checked` | no | Postings whose latest verdict is *dismiss* and that have a check with posting text (#212) |
 | `validation_dismissed_conflict` | no | Of those, postings whose latest check is `conflict`: the dismissals the check would have taken over (#212) |
+| `copies_dismissed_by_link` | no | Postings without a verdict of their own left out of the shortlist because a posting with the same link was dismissed (#249) |
+| `copies_dismissed_by_title` | no | Postings without a verdict of their own left out of the shortlist because a posting of the same employer with the same normalised title was dismissed (#249) |
 
 Every run that reaches the sheet appends exactly one row, also when it fails after it has started (`status` `failed`, with the counts and AI cost known up to the failure, then the workflow fails; #200). `partial` means some messages could not be read. If the sheet cannot be reached at all, no row is written and the failed workflow is the signal. `run_id` is `gh-<run>-<attempt>` for GitHub Actions runs.
 
@@ -218,7 +221,7 @@ The candidate gives verdicts in the chat; Claude appends them to the verdict inb
 | `work_model` | no | The work model level, if assessed |
 | `role_name` | no | The role name the posting was matched to, for postings to apply to (#143) |
 
-Every run replaces all rows below the header. Open postings are listed: those whose role fit that counts is `fits` or `unsure`, and any posting whose latest verdict is `keep`; a latest verdict `dismiss` always leaves a posting out. The order is strict. Postings whose latest verdict has the decision `apply` or `apply_with_question` come first, ranked by role level (`very_good`, `good`, `ok`, empty last), then work model (`very_good`, `good`, `unknown` or not yet assessed, `ok`), then the newest found first (#128). All other open postings follow, ranked by fit (`fits`, `unsure`, `does_not_fit`), then postings whose latest verdict is `keep` before the others, then the newest found first (#125). The rank is a proposal; the decision stays with the candidate (P1).
+Every run replaces all rows below the header. Open postings are listed: those whose role fit that counts is `fits` or `unsure`, and any posting whose latest verdict is `keep`; a latest verdict `dismiss` always leaves a posting out. A dismissal applies to every copy of the posting: a posting without a verdict of its own is left out when a dismissed posting has the same link, or the same employer and the same normalised title (case, punctuation, gender markers such as `(m/w/d)` and legal forms such as `GmbH` ignored; #249). The order is strict. Postings whose latest verdict has the decision `apply` or `apply_with_question` come first, ranked by role level (`very_good`, `good`, `ok`, empty last), then work model (`very_good`, `good`, `unknown` or not yet assessed, `ok`), then the newest found first (#128). All other open postings follow, ranked by fit (`fits`, `unsure`, `does_not_fit`), then postings whose latest verdict is `keep` before the others, then the newest found first (#125). The rank is a proposal; the decision stays with the candidate (P1).
 
 ### `work_model`
 
@@ -352,3 +355,14 @@ Rows are updated in place but never deleted; a retired no-go keeps its row. Chan
 | `prompt_version` | yes | Version of the extraction prompt |
 
 Append-only; a posting is checked once. Checked are postings that passed the keyword rules and were found on or after `KLARFLUX_MUST_HAVE_SINCE`, newest first, then postings with a verdict, so that the check can be validated against past verdicts; both within the limits per run. A posting without readable text, or without a valid answer from the model, is `unclear` (P9). Shadow mode: the result has no effect on role fit or the shortlist yet (#212); hiding postings with `conflict` follows after the validation (#215).
+
+### `verdict_rejects`
+
+| Column | Required | Meaning |
+| --- | --- | --- |
+| `line` | yes | Line number in the verdict inbox, counted from 1 |
+| `content` | yes | The line as written, cut to 500 characters |
+| `reason` | yes | `not_json`, `unexpected_fields` (a field outside the verdict format), `invalid_value` (verdict, date, decision or role level invalid), `unknown_posting` (no stored posting has this key or link), `ambiguous_link` (several stored postings have this link) or `future_date` |
+| `checked_on` | yes | Date of the run that read the line |
+
+Rewritten whenever the verdict inbox is read; empty when every line was taken over. The candidate corrects a line in the inbox, and the next run takes it over. The content stays in the sheet; logs and the run summary only count the lines (P8).

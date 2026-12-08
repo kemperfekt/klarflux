@@ -30,6 +30,8 @@ class Report:
     notices: Sequence[str] = ()
     errors: Mapping[str, int] = field(default_factory=dict)
     cost_eur: Decimal = Decimal(0)
+    summary: Mapping[str, str] = field(default_factory=dict)
+    """Status rows for the run summary only, by label; technical text, never content (P8)."""
 
 
 def identifier(text: str) -> str:

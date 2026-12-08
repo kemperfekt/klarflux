@@ -8,6 +8,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- A dismissed posting no longer returns to the shortlist as a copy: a posting without a verdict of its own is left out when a dismissed posting has the same link, or the same employer and normalised title (case, punctuation, gender markers and legal forms ignored). Lines of the verdict inbox that are not taken over are listed with line number and reason in the new tab `verdict_rejects`. The run log and summary count the copies left out by link and by employer and title, and the summary states whether the must-have check ran or why not (#249, part of #182).
+
 - A run that fails in any step, not only in retrieval, leaves one run log row with status `failed`, the error type, and the counts and AI cost of the steps done before; then the workflow fails as before. Role fit, work model, role names and must-have keep the AI cost of model calls already made when writing their results fails; role fit then counts `role-fit-unwritable` and no longer fails the run, like the other model steps. Model errors name their step: `work-model-model-error-*`, `role-names-model-error-*` and `must-have-model-error-*`; role fit keeps `role-fit-model-error-*` (#200, spike 0009 C1, C2, C15).
 
 - An invalid number in a repository variable, such as a cost cap, a posting limit, the page delay or the maximum pages, no longer stops a step: its default is used and the run summary names the variable once. A failing posting text read counts as "no text" for that posting only (#225).

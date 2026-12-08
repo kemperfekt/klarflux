@@ -50,6 +50,11 @@ class Outcome:
         return reports(self.steps, phases)
 
     @property
+    def summary_rows(self) -> dict[str, str]:
+        """Status rows of the steps for the run summary (#249)."""
+        return {label: v for _, r in self.reports() for label, v in r.summary.items()}
+
+    @property
     def notices(self) -> list[str]:
         return [*self.settings, *(n for _, r in self.reports() for n in r.notices)]
 

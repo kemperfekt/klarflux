@@ -16,8 +16,10 @@ posting's link (``url``) instead of its key is taken over under the key when
 exactly one stored posting has that link (#191); links of remote job boards
 carry tracking parameters that keys do not. Valid verdicts not yet
 stored are appended to the tab ``verdicts``; reading the inbox again changes
-nothing. Invalid lines are counted, never stored or logged (P8). Empty lines
-and lines starting with ``#`` are ignored. The step never fails the run.
+nothing. Every line not taken over is listed with its reason in the tab
+``verdict_rejects``, rewritten whenever the inbox was read (#249); logs only
+count them (P8). Empty lines and lines starting with ``#`` are ignored. The
+step never fails the run.
 """
 
 from __future__ import annotations
@@ -31,7 +33,7 @@ from datetime import date
 from pydantic import ValidationError
 
 from klarflux.google_drive import Document
-from klarflux.models import Posting, PostingVerdict
+from klarflux.models import Posting, PostingVerdict, RejectedVerdictLine, RejectReason
 from klarflux.storage import Storage
 
 FIELDS = {"posting_key", "verdict", "reason", "given_on", "decision", "role_level"}
@@ -41,48 +43,78 @@ NOTICE_INBOX_UNREADABLE = (
     "Verdict inbox could not be read: check that it is shared with the service account."
 )
 NOTICE_INBOX_EMPTY = "Verdict inbox is empty."
-NOTICE_INVALID_LINES = "Some lines of the verdict inbox are invalid and were not taken over."
+NOTICE_INVALID_LINES = (
+    "Some lines of the verdict inbox were not taken over; see the tab verdict_rejects."
+)
 
 
 @dataclass
 class Parsed:
     verdicts: list[PostingVerdict] = field(default_factory=list)
-    invalid: int = 0
+    rejected: list[RejectedVerdictLine] = field(default_factory=list)
+
+    @property
+    def invalid(self) -> int:
+        return len(self.rejected)
 
 
-def keys_by_link(postings: Sequence[Posting]) -> dict[str, str]:
-    """Posting keys by link, for links that differ from the key and belong to one posting."""
+@dataclass(frozen=True)
+class Links:
+    """Posting keys by link (#191): links of one posting, and links shared by several."""
+
+    unique: Mapping[str, str] = field(default_factory=dict)
+    shared: frozenset[str] = frozenset()
+
+
+def keys_by_link(postings: Sequence[Posting]) -> Links:
+    """Links that differ from the key, by whether they belong to one posting or several."""
     counts = Counter(p.url for p in postings if p.url)
-    return {
-        p.url: p.posting_key
-        for p in postings
-        if p.url and p.url != p.posting_key and counts[p.url] == 1
-    }
+    return Links(
+        unique={
+            p.url: p.posting_key
+            for p in postings
+            if p.url and p.url != p.posting_key and counts[p.url] == 1
+        },
+        shared=frozenset(url for url, n in counts.items() if n > 1),
+    )
 
 
-def parse_inbox(
-    text: str, known_keys: set[str], today: date, links: Mapping[str, str] | None = None
-) -> Parsed:
-    """Validate every line; a line is either taken over whole or counted as invalid."""
-    links = links or {}
+def _reason(raw: str, known_keys: set[str], today: date, links: Links) -> RejectReason | None:
+    try:
+        data = json.loads(raw)
+    except ValueError:
+        return RejectReason.NOT_JSON
+    if not isinstance(data, dict) or not set(data) <= FIELDS:
+        return RejectReason.UNEXPECTED_FIELDS
+    try:
+        verdict = PostingVerdict.model_validate(data | {"taken_over_on": today})
+    except ValidationError:
+        return RejectReason.INVALID_VALUE
+    key = verdict.posting_key
+    if key not in known_keys and key not in links.unique:
+        return RejectReason.AMBIGUOUS_LINK if key in links.shared else RejectReason.UNKNOWN_POSTING
+    if verdict.given_on > today:
+        return RejectReason.FUTURE_DATE
+    return None
+
+
+def parse_inbox(text: str, known_keys: set[str], today: date, links: Links | None = None) -> Parsed:
+    """Validate every line; a line is either taken over whole or rejected with its reason."""
+    links = links or Links()
     parsed = Parsed()
-    for raw in text.lstrip("﻿").splitlines():
+    for number, raw in enumerate(text.lstrip("\ufeff").splitlines(), 1):
         line = raw.strip()
         if not line or line.startswith("#"):
             continue
-        try:
-            data = json.loads(line)
-            if not isinstance(data, dict) or not set(data) <= FIELDS:
-                raise ValueError("unexpected shape")
-            verdict = PostingVerdict.model_validate(data | {"taken_over_on": today})
-        except (ValueError, ValidationError):
-            parsed.invalid += 1
+        reason = _reason(line, known_keys, today, links)
+        if reason is not None:
+            parsed.rejected.append(
+                RejectedVerdictLine(line=number, content=line, reason=reason, checked_on=today)
+            )
             continue
-        if verdict.posting_key not in known_keys and verdict.posting_key in links:
-            verdict = verdict.model_copy(update={"posting_key": links[verdict.posting_key]})
-        if verdict.posting_key not in known_keys or verdict.given_on > today:
-            parsed.invalid += 1
-            continue
+        verdict = PostingVerdict.model_validate(json.loads(line) | {"taken_over_on": today})
+        if verdict.posting_key not in known_keys:
+            verdict = verdict.model_copy(update={"posting_key": links.unique[verdict.posting_key]})
         parsed.verdicts.append(verdict)
     return parsed
 
@@ -117,6 +149,7 @@ def run_step(
         return step
     if not document.text.strip():
         step.notices.append(NOTICE_INBOX_EMPTY)
+        _replace_rejects(storage, [], step)
         return step
     links = keys_by_link(storage.all_postings())
     parsed = parse_inbox(document.text, storage.known_posting_keys(), today, links)
@@ -127,8 +160,18 @@ def run_step(
             stored.add(verdict.identity())
             new.append(verdict)
     storage.append_verdicts(new)
+    _replace_rejects(storage, parsed.rejected, step)
     step.taken_over = len(new)
     step.invalid = parsed.invalid
     if parsed.invalid:
         step.notices.append(NOTICE_INVALID_LINES)
     return step
+
+
+def _replace_rejects(
+    storage: Storage, rejected: Sequence[RejectedVerdictLine], step: VerdictStep
+) -> None:
+    try:
+        storage.replace_verdict_rejects(rejected)
+    except Exception:
+        step.errors["verdict-rejects-unwritable"] += 1

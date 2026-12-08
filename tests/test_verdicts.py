@@ -9,7 +9,7 @@ from typing import Any
 import pytest
 
 from klarflux.google_drive import Document
-from klarflux.models import PostingVerdict, Verdict, latest_verdicts
+from klarflux.models import PostingVerdict, RejectReason, Verdict, latest_verdicts
 from klarflux.storage import InMemoryStorage, StorageError
 from klarflux.verdicts import (
     NOTICE_INBOX_EMPTY,
@@ -169,3 +169,69 @@ def test_link_shared_by_several_postings_is_not_resolved() -> None:
     )
     step = run_step(storage, TODAY, ENV, lambda _: inbox(line(posting_key=BOARD_URL)))
     assert (step.taken_over, step.invalid) == (0, 1)
+
+
+# Lines not taken over are listed with their reason (#249)
+
+
+@pytest.mark.parametrize(
+    ("bad", "reason"),
+    [
+        ("not json", RejectReason.NOT_JSON),
+        ("[1, 2]", RejectReason.UNEXPECTED_FIELDS),
+        (line(extra="field"), RejectReason.UNEXPECTED_FIELDS),
+        (line(verdict="maybe"), RejectReason.INVALID_VALUE),
+        (line(given_on="27.11.2026"), RejectReason.INVALID_VALUE),
+        (line(posting_key="https://jobs.example.com/unknown"), RejectReason.UNKNOWN_POSTING),
+        (line(given_on="2026-11-29"), RejectReason.FUTURE_DATE),
+    ],
+)
+def test_rejected_line_names_its_reason(bad: str, reason: RejectReason) -> None:
+    parsed = parse_inbox(bad, {KEY_A, KEY_B}, TODAY)
+    assert [(r.line, r.reason, r.checked_on) for r in parsed.rejected] == [(1, reason, TODAY)]
+    assert parsed.rejected[0].content == bad
+
+
+def test_step_lists_rejected_lines_with_line_number_and_reason() -> None:
+    storage = store()
+    text = inbox("# header", line(), "broken", line(posting_key="https://jobs.example.com/x"))
+    step = run_step(storage, TODAY, ENV, lambda _: text)
+    assert (step.taken_over, step.invalid) == (1, 2)
+    assert [(r.line, r.reason) for r in storage.verdict_rejects] == [
+        (3, RejectReason.NOT_JSON),
+        (4, RejectReason.UNKNOWN_POSTING),
+    ]
+    assert NOTICE_INVALID_LINES in step.notices
+
+
+def test_corrected_inbox_clears_the_rejected_lines() -> None:
+    storage = store()
+    run_step(storage, TODAY, ENV, lambda _: inbox("broken"))
+    assert len(storage.verdict_rejects) == 1
+    run_step(storage, TODAY, ENV, lambda _: inbox(line()))
+    assert storage.verdict_rejects == []
+    run_step(storage, TODAY, ENV, lambda _: inbox("broken"))
+    run_step(storage, TODAY, ENV, lambda _: inbox(""))
+    assert storage.verdict_rejects == []
+
+
+def test_link_shared_by_several_postings_is_listed_as_ambiguous() -> None:
+    storage = InMemoryStorage(
+        postings=[
+            posting(posting_key=BOARD_KEY, url=BOARD_URL),
+            posting(posting_key=BOARD_KEY + "-2", url=BOARD_URL),
+        ]
+    )
+    run_step(storage, TODAY, ENV, lambda _: inbox(line(posting_key=BOARD_URL)))
+    assert [r.reason for r in storage.verdict_rejects] == [RejectReason.AMBIGUOUS_LINK]
+
+
+def test_unwritable_rejects_tab_does_not_fail_the_step() -> None:
+    class Broken(InMemoryStorage):
+        def replace_verdict_rejects(self, lines: Any) -> None:
+            raise StorageError("unavailable")
+
+    storage = Broken(postings=store().postings)
+    step = run_step(storage, TODAY, ENV, lambda _: inbox(line(), "broken"))
+    assert step.taken_over == 1
+    assert step.errors["verdict-rejects-unwritable"] == 1

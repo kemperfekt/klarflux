@@ -195,6 +195,7 @@ def _must_have(s: MustHaveStep) -> Report:
         notices=s.notices,
         errors=s.errors,
         cost_eur=s.cost_eur,
+        summary={"Must-have check": s.status},
     )
 
 
@@ -256,8 +257,17 @@ def _role_names(s: RoleNameStep) -> Report:
 
 def _shortlist(s: ShortlistStep) -> Report:
     return Report(
-        fields={"shortlist_entries": s.entries},
-        log={"entries": s.entries, "notices": len(s.notices)},
+        fields={
+            "shortlist_entries": s.entries,
+            "copies_dismissed_by_link": s.copies_by_link,
+            "copies_dismissed_by_title": s.copies_by_title,
+        },
+        log={
+            "entries": s.entries,
+            "copies_by_link": s.copies_by_link,
+            "copies_by_title": s.copies_by_title,
+            "notices": len(s.notices),
+        },
         notices=s.notices,
     )
 

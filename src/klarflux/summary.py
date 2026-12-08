@@ -9,7 +9,7 @@ Outside GitHub Actions nothing is written.
 from __future__ import annotations
 
 import os
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 
 from klarflux.models import Run, RunStatus
 
@@ -29,6 +29,7 @@ def render(
     handed_over: int | None = None,
     foreign_tabs: int = 0,
     notices: Sequence[str] = (),
+    status: Mapping[str, str] | None = None,
 ) -> str:
     rows = [
         ("Run ID", f"`{run.run_id}`"),
@@ -58,9 +59,15 @@ def render(
         ("Job board postings skipped early", str(run.board_postings_skipped)),
         ("Work models assessed", str(run.work_models_assessed)),
         ("Shortlist entries", str(run.shortlist_entries)),
+        ("Dismissed copies left out: same link", str(run.copies_dismissed_by_link)),
+        (
+            "Dismissed copies left out: same employer and title",
+            str(run.copies_dismissed_by_title),
+        ),
         ("Silent sources", str(run.silent_sources)),
         ("Failed sources", str(run.failed_sources)),
         ("Alert findings recorded", str(run.alert_findings_recorded)),
+        *((label, value) for label, value in (status or {}).items()),
         ("Must-have checked", str(run.must_have_checked)),
         ("Must-have conflicts", str(run.must_have_conflicts)),
         ("Must-have without posting text", str(run.must_have_without_text)),
@@ -94,9 +101,10 @@ def write(
     handed_over: int | None = None,
     foreign_tabs: int = 0,
     notices: Sequence[str] = (),
+    status: Mapping[str, str] | None = None,
 ) -> None:
     path = os.environ.get("GITHUB_STEP_SUMMARY")
     if not path:
         return
     with open(path, "a", encoding="utf-8") as summary:
-        summary.write(render(run, handed_over, foreign_tabs, notices))
+        summary.write(render(run, handed_over, foreign_tabs, notices, status))

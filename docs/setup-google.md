@@ -135,7 +135,7 @@ The candidate gives verdicts on postings in the chat; Claude appends them to the
 2. **Sharing:** share the document with the service account as *Viewer*; the run never changes it.
 3. **Secret:** store its ID (the part of the document's address between `/d/` and `/edit`) as the GitHub secret `KLARFLUX_VERDICT_INBOX_ID`.
 
-The run summary shows how many verdicts were taken over and how many lines were invalid, never their content. An invalid line is not taken over; correct it in the chat, and the next run takes it over.
+The run summary shows how many verdicts were taken over and how many lines were invalid, never their content. An invalid line is not taken over; the tab `verdict_rejects` lists it with its line number and reason (#249). Correct it in the chat, and the next run takes it over.
 
 ## 14. Source inbox and career sitemaps
 

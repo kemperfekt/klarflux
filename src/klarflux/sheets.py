@@ -26,6 +26,7 @@ from klarflux.models import (
     NoGo,
     Posting,
     PostingVerdict,
+    RejectedVerdictLine,
     ReviewItem,
     RoleFitResult,
     RoleName,
@@ -73,6 +74,7 @@ TABS: dict[str, type[BaseModel]] = {
     "alert_findings": AlertFinding,
     "no_gos": NoGo,
     "must_have_checks": MustHaveCheck,
+    "verdict_rejects": RejectedVerdictLine,
 }
 SYSTEM_TABS = (
     "sources",
@@ -90,6 +92,7 @@ SYSTEM_TABS = (
     "alerts",
     "alert_findings",
     "must_have_checks",
+    "verdict_rejects",
 )
 PROTECTION_NOTE = "Written by Klarflux. Edit only if you know why (sheet contract)."
 
@@ -375,6 +378,11 @@ class SheetsStorage:
         check_new_must_have_checks(self.must_have_checks(), checks)
         if checks:
             self.api.append("must_have_checks", [to_row(c) for c in checks])
+
+    def replace_verdict_rejects(self, lines: Sequence[RejectedVerdictLine]) -> None:
+        self.api.clear_rows("verdict_rejects")
+        if lines:
+            self.api.append("verdict_rejects", [to_row(line) for line in lines])
 
     def append_run(self, run: Run) -> None:
         self.api.append("runs", [to_row(run)])

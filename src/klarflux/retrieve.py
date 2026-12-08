@@ -117,6 +117,7 @@ def main(
         handed_over=outcome.result.handed_over,
         foreign_tabs=foreign_tabs,
         notices=outcome.notices,
+        status=outcome.summary_rows,
     )
     return 0
 
