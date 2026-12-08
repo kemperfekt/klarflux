@@ -22,7 +22,7 @@ Closes #
 - [ ] Hard-to-reverse decisions are recorded as an ADR; other decisions are listed below.
 - [ ] README, glossary and affected docs are updated.
 - [ ] `CHANGELOG.md` is updated for user-visible changes.
-- [ ] Accepted by the candidate (user stories with user-facing behaviour).
+- [ ] Accepted by the owner (user stories with user-facing behaviour).
 
 ## Decisions
 
@@ -30,8 +30,8 @@ Closes #
 
 ## Deviations from acceptance criteria
 
-<!-- "none", or each deviation with the candidate's recorded answer. A deviation is asked before the pull request, never only disclosed here. -->
+<!-- "none", or each deviation with the owner's recorded answer. A deviation is asked before the pull request, never only disclosed here. -->
 
 ## Risks and side effects
 
-<!-- Effects on operational risk, irreversibility, running cost, attack surface, complexity or maintenance effort, or "none" as a deliberate statement. A raised risk means the candidate merges. -->
+<!-- Effects on operational risk, irreversibility, running cost, attack surface, complexity or maintenance effort, or "none" as a deliberate statement. A raised risk means the owner merges. -->

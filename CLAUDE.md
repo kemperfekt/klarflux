@@ -23,7 +23,7 @@ These rules are never broken, regardless of the task.
 3. **No external actions by the system.** Do not implement capabilities that send e-mails, applications or messages, or that change rules without human approval. (P1, ADR-0008)
 4. **No secrets in code.** Configuration comes from environment variables or git-ignored local files.
 5. **Procedures are code, not prompts.** Deterministic steps (fetching, pagination, deduplication, storage) are implemented in code. Prompts are used for judgement only. (P4)
-6. **No tool attribution.** Do not add co-author trailers, session links or "generated with" footers to commits, pull requests, issues or files. Authorship is the candidate's.
+6. **No tool attribution.** Do not add co-author trailers, session links or "generated with" footers to commits, pull requests, issues or files. Authorship is the owner's.
 
 If a task seems to require breaking one of these rules, stop and ask.
 
@@ -31,7 +31,7 @@ If a task seems to require breaking one of these rules, stop and ask.
 
 - **Language.** Repository content stays English (ADR-0010). Everything addressed to the owner is German: start notes, escalation questions, review verdicts and "So kannst du es erklären". Handover comments and pull request texts stay English; when the owner's decision is needed, the session asks in German in the chat.
 - **Dictation:** the owner often dictates, so messages may contain phonetic transcription errors (e.g. "Cloud Code" for "Claude Code"). Interpret them in context; if something stays unclear, ask.
-- **Roles.** The owner sets goal and frame per issue, decides product questions, approves ADRs and accepts results. Within that frame the session decides implementation on its own; CI and the evaluation are the binding controls. The owner does not review code. (Spike 0010)
+- **Roles.** The owner sets goal and frame per issue, decides product questions, approves ADRs and accepts results. Within that frame the session decides implementation on its own; CI and the evaluation are the binding controls. The owner does not review code. Owner is the development role; candidate is the role in the product (see glossary). (Spike 0010)
 - **Start from the issue.** A build session starts from an issue number alone: the issue, linked docs and the last handover comment. No prompt is copied between chats. If the issue does not meet the Definition of Ready, say what is missing instead of building.
 - **Start note, then build.** At the start, one short message in German: what will be built, which modules it touches, its size, and any decision coming up. Then build without waiting for approval.
 - **Escalate only these**, one question at a time, as effect, risk and cost with a recommendation: product decisions (behaviour the candidate sees), deviations from an acceptance criterion, ADR-worthy choices, and raised risks. Everything else (structure, libraries within the stack, test design, refactoring within the issue) the session decides and records in the pull request.
@@ -56,7 +56,7 @@ If a task seems to require breaking one of these rules, stop and ask.
 ## How to work
 
 - **One story per branch and pull request.** Reference the issue in the PR description.
-- **Never push to `main` directly.** Every change reaches `main` through a pull request, and a pull request is merged only when all CI checks are green and, where *Merging* requires it, the candidate has approved it. (The ruleset *protect main* enforces this: squash merges only, the checks *Lint, type check and test*, *Commit hygiene* and *Secret and data scan* required, no bypass.)
+- **Never push to `main` directly.** Every change reaches `main` through a pull request, and a pull request is merged only when all CI checks are green and, where *Merging* requires it, the owner has approved it. (The ruleset *protect main* enforces this: squash merges only, the checks *Lint, type check and test*, *Commit hygiene* and *Secret and data scan* required, no bypass.)
 - **Small increments.** Prefer the simplest solution that relieves the current constraint (D1). Structural work without direct user benefit belongs in an explicit enabler story (D2).
 - **Decisions.** An ADR is written only for a decision that is hard to reverse or shapes several future increments: storage, runtime, external services, data model, security boundaries, or a change to a principle. Everything else is recorded where it happens, as a short comment on the issue or in the pull request ("Decision: … because …"). When in doubt, ask once. Never edit accepted ADRs; supersede them.
 - **Ask before deciding** when a product question is ambiguous or a choice falls under *Escalate only these*; otherwise decide within the frame and record the decision in the pull request.

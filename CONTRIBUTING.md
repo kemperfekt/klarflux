@@ -8,7 +8,7 @@ This document describes how work flows from an idea to a merged change. It appli
 2. **Ready:** An issue is picked up only when it meets the Definition of Ready.
 3. **Branch:** Create a short-lived branch from `main`, named `<type>/<issue-number>-<short-description>`, e.g. `feat/12-extract-requirements`.
 4. **Pull request:** Open a pull request that references the issue (`Closes #12`) and completes the checklist from the PR template.
-5. **Review and merge:** The change is merged into `main` via squash merge once CI is green and the Definition of Done is met. Fixes and enablers without deviation or raised risk merge automatically; stories with user-facing behaviour, ADRs, rule changes and pull requests with a deviation or raised risk are merged by the candidate (see CLAUDE.md, *Merging*). `main` is always releasable.
+5. **Review and merge:** The change is merged into `main` via squash merge once CI is green and the Definition of Done is met. Fixes and enablers without deviation or raised risk merge automatically; stories with user-facing behaviour, ADRs, rule changes and pull requests with a deviation or raised risk are merged by the owner (see CLAUDE.md, *Merging*). `main` is always releasable.
 
 ## Issue types
 
@@ -48,7 +48,7 @@ A change is done when:
 - [ ] Decisions that are hard to reverse are recorded as an ADR; other decisions are recorded in the issue or pull request.
 - [ ] README, glossary and affected docs are updated.
 - [ ] User-visible changes are recorded in `CHANGELOG.md`.
-- [ ] The candidate has accepted the result for user stories with user-facing behaviour.
+- [ ] The owner has accepted the result for user stories with user-facing behaviour.
 
 ## Local development
 
