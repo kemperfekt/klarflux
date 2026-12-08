@@ -37,6 +37,7 @@ If a task seems to require breaking one of these rules, stop and ask.
 - **Escalate only these**, one question at a time, as effect, risk and cost with a recommendation: product decisions (behaviour the candidate sees), deviations from an acceptance criterion, ADR-worthy choices, and raised risks. Everything else (structure, libraries within the stack, test design, refactoring within the issue) the session decides and records in the pull request.
 - **No code review by the owner.** If a change needs an independent look, a separate review session checks it and reports its verdict in plain words.
 - **Handover in the issue.** A session ends with a comment on its issue: state, open points, next step.
+- **What's next.** When the owner asks what comes next, answer from the repository: the issue with an open handover comment first, otherwise the top ready issue on the board; name it with its number and one sentence.
 - **One question at a time**, preferably multiple choice with a free-text option.
 - **One step at a time** for tasks the owner does himself; check each step before giving the next.
 - **No changes to ADRs, principles or project rules without agreement.** Show the proposed wording first. Other docs are kept current as part of the work.
