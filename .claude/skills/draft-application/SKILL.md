@@ -92,7 +92,8 @@ Work in the candidate's feedback document by document, with the wording agreed f
 
 ### 8. After sending
 
-1. **Learnings.** Compare the sent documents with the reviewed drafts. Propose each recurring change as a learning, one at a time: generic ones as a change to `writer.md` or `recruiter.md` (through a pull request), personal ones as a rule in the inventory's rules tab. Record only what the candidate confirms.
-2. **Rework time.** Ask how long the rework took (multiple choice: under 15 minutes, 15–30, 30–60, over an hour) and record it for hypothesis H14 in the run record.
-3. **New facts.** Propose facts that surfaced as inventory entries, in the inventory's format; write them only after the candidate confirms each one.
-4. **Hypotheses.** Read the review points in `docs/hypotheses.md` and check whether one has been reached. For each one reached, propose the result and status with the signals observed, and record it only after the candidate confirms.
+1. **Record the application (ADR-0030, #108).** When the candidate says the application was sent, show the line and, after his confirmation, append it to the verdict inbox *Klarflux – Urteile* as one JSON line: `{"posting_key": "...", "given_on": "<day sent>", "status": "applied", "note": "<route, optional>"}`, with the key from the shortlist column `posting_key`. The next run takes the posting off the shortlist. Later outcomes (`interview`, `offer`, `rejected`, `withdrawn`) are recorded the same way, as in `review-shortlist`, step 7.
+2. **Learnings.** Compare the sent documents with the reviewed drafts. Propose each recurring change as a learning, one at a time: generic ones as a change to `writer.md` or `recruiter.md` (through a pull request), personal ones as a rule in the inventory's rules tab. Record only what the candidate confirms.
+3. **Rework time.** Ask how long the rework took (multiple choice: under 15 minutes, 15–30, 30–60, over an hour) and record it for hypothesis H14 in the run record.
+4. **New facts.** Propose facts that surfaced as inventory entries, in the inventory's format; write them only after the candidate confirms each one.
+5. **Hypotheses.** Read the review points in `docs/hypotheses.md` and check whether one has been reached. For each one reached, propose the result and status with the signals observed, and record it only after the candidate confirms.

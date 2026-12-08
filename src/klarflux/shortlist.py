@@ -15,6 +15,12 @@ level the candidate set, then the work model (*unknown* between *good* and
 *ok*, P9), then the newest found first (#128). All other open postings follow,
 ordered by fit (*fits*, *unsure*, *does not fit*), then postings the candidate
 kept before the others, then the newest found first (#125).
+
+The latest application event is the posting's status (ADR-0030, #108). A
+posting dealt with (*applied*, *interview*, *offer*, *rejected*, *withdrawn*)
+is never listed, nor is a copy of it without a status of its own. A posting
+waiting for an answer (*question_sent*, *answer_received*) stays, shows its
+status, and is ranked after every posting without status.
 Deterministic code, no model call (P4); counts only in logs (P8).
 """
 
@@ -24,9 +30,12 @@ from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 
-from klarflux.copies import CopyMatch, dismissed
+from klarflux.copies import CopyMatch, copies_of, dismissed
 from klarflux.models import (
     APPLY_DECISIONS,
+    PENDING_STATUSES,
+    ApplicationEvent,
+    ApplicationStatus,
     CoarseOutcome,
     Level,
     Posting,
@@ -38,6 +47,7 @@ from klarflux.models import (
     Verdict,
     WorkModelAssessment,
     WorkModelLevel,
+    latest_statuses,
     latest_verdicts,
 )
 from klarflux.storage import Storage
@@ -79,15 +89,29 @@ def is_open(fit: RoleFitResult | None, verdict: Verdict | None) -> bool:
     return fit is not None and fit.fit is not RoleFit.DOES_NOT_FIT
 
 
+@dataclass
+class Selection:
+    """Open postings, and how many were left out because of a copy or a status."""
+
+    listed: list[Posting] = field(default_factory=list)
+    copies: Counter[CopyMatch] = field(default_factory=Counter)
+    dealt_with: int = 0
+
+
+def _dealt_with(status: ApplicationStatus | None) -> bool:
+    return status is not None and status not in PENDING_STATUSES
+
+
 def _open(
     postings: Sequence[Posting],
     fits: Mapping[str, RoleFitResult],
     latest: Mapping[str, PostingVerdict],
-) -> tuple[list[Posting], Counter[CopyMatch]]:
-    """Open postings, and how many were left out only because a copy was dismissed."""
+    statuses: Mapping[str, ApplicationStatus],
+) -> Selection:
+    """Open postings; postings dealt with and their copies are left out (#108)."""
     gone = dismissed(postings, latest)
-    listed: list[Posting] = []
-    copies: Counter[CopyMatch] = Counter()
+    done = copies_of([p for p in postings if _dealt_with(statuses.get(p.posting_key))])
+    selection = Selection()
     for posting in postings:
         key = posting.posting_key
         verdict = latest[key].verdict if key in latest else None
@@ -97,21 +121,28 @@ def _open(
             or not is_open(fits[key], verdict)
         ):
             continue
+        status = statuses.get(key)
+        if _dealt_with(status) or (status is None and done.match(posting) is not None):
+            selection.dealt_with += 1
+            continue
         match = gone.match(posting) if verdict is None else None
         if match is not None:
-            copies[match] += 1
+            selection.copies[match] += 1
             continue
-        listed.append(posting)
-    return listed, copies
+        selection.listed.append(posting)
+    return selection
 
 
-def copies_left_out(
+def select(
     postings: Sequence[Posting],
     role_fits: Iterable[RoleFitResult],
     verdicts: Sequence[PostingVerdict],
-) -> Counter[CopyMatch]:
-    """Postings that would be listed but for a dismissed copy, by how they match (#249)."""
-    return _open(postings, latest_role_fits(role_fits), latest_verdicts(verdicts))[1]
+    events: Sequence[ApplicationEvent] = (),
+) -> Selection:
+    """Which postings the shortlist lists, and what it leaves out (#249, #108)."""
+    return _open(
+        postings, latest_role_fits(role_fits), latest_verdicts(verdicts), latest_statuses(events)
+    )
 
 
 def build(
@@ -120,26 +151,29 @@ def build(
     verdicts: Sequence[PostingVerdict],
     work_models: Iterable[WorkModelAssessment] = (),
     role_name_matches: Iterable[RoleNameMatch] = (),
+    events: Sequence[ApplicationEvent] = (),
 ) -> list[ShortlistItem]:
     """Open postings with a role fit, strictly ranked from 1."""
     fits = latest_role_fits(role_fits)
     latest = latest_verdicts(verdicts)
+    statuses = latest_statuses(events)
     work = {a.posting_key: a.level for a in work_models}
     role_names = {m.posting_key: m.role_name for m in role_name_matches}
     entries = [
         (posting, fits[posting.posting_key], latest.get(posting.posting_key))
-        for posting in _open(postings, fits, latest)[0]
+        for posting in _open(postings, fits, latest, statuses).listed
     ]
 
     def order(entry: tuple[Posting, RoleFitResult, PostingVerdict | None]) -> tuple[object, ...]:
         posting, fit, verdict = entry
         newest = -posting.found_on.toordinal()
+        waiting = posting.posting_key in statuses
         if verdict is not None and verdict.decision in APPLY_DECISIONS:
             role = ROLE_ORDER[verdict.role_level] if verdict.role_level else len(ROLE_ORDER)
             level = work.get(posting.posting_key, WorkModelLevel.UNKNOWN)
-            return (0, role, WORK_ORDER[level], newest, posting.posting_key)
+            return (waiting, 0, role, WORK_ORDER[level], newest, posting.posting_key)
         kept = verdict is not None and verdict.verdict is Verdict.KEEP
-        return (1, FIT_ORDER[fit.fit], not kept, newest, posting.posting_key)
+        return (waiting, 1, FIT_ORDER[fit.fit], not kept, newest, posting.posting_key)
 
     entries.sort(key=order)
     return [
@@ -158,6 +192,7 @@ def build(
             role_level=verdict.role_level if verdict else None,
             work_model=work.get(posting.posting_key),
             role_name=role_names.get(posting.posting_key),
+            status=statuses.get(posting.posting_key),
         )
         for rank, (posting, fit, verdict) in enumerate(entries, 1)
     ]
@@ -170,6 +205,7 @@ class ShortlistStep:
     entries: int = 0
     copies_by_link: int = 0
     copies_by_title: int = 0
+    dealt_with: int = 0
     notices: list[str] = field(default_factory=list)
 
 
@@ -180,19 +216,22 @@ def run_step(storage: Storage) -> ShortlistStep:
         postings = storage.all_postings()
         role_fits = storage.all_role_fits()
         verdicts = storage.verdicts()
+        events = storage.application_events()
         items = build(
             postings,
             role_fits,
             verdicts,
             storage.all_work_models(),
             storage.role_name_matches(),
+            events,
         )
         storage.replace_shortlist(items)
     except Exception:
         step.notices.append(NOTICE_FAILED)
         return step
     step.entries = len(items)
-    copies = copies_left_out(postings, role_fits, verdicts)
-    step.copies_by_link = copies[CopyMatch.LINK]
-    step.copies_by_title = copies[CopyMatch.TITLE]
+    selection = select(postings, role_fits, verdicts, events)
+    step.copies_by_link = selection.copies[CopyMatch.LINK]
+    step.copies_by_title = selection.copies[CopyMatch.TITLE]
+    step.dealt_with = selection.dealt_with
     return step

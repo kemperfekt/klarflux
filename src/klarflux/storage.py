@@ -15,6 +15,7 @@ from klarflux.models import (
     Alert,
     AlertFinding,
     AlertSuggestion,
+    ApplicationEvent,
     CoarseOutcome,
     MustHaveCheck,
     NoGo,
@@ -167,6 +168,14 @@ class Storage(Protocol):
         """Append must-have checks; a posting is checked at most once per day."""
         ...
 
+    def application_events(self) -> list[ApplicationEvent]:
+        """Every valid application event, in the order appended (ADR-0030)."""
+        ...
+
+    def append_application_events(self, events: Sequence[ApplicationEvent]) -> None:
+        """Append application events; the same event is stored at most once."""
+        ...
+
     def replace_verdict_rejects(self, lines: Sequence[RejectedVerdictLine]) -> None:
         """Replace the list of verdict inbox lines not taken over (#249)."""
         ...
@@ -198,6 +207,7 @@ class InMemoryStorage:
     no_gos: list[NoGo] = field(default_factory=list)
     checks: list[MustHaveCheck] = field(default_factory=list)
     verdict_rejects: list[RejectedVerdictLine] = field(default_factory=list)
+    events: list[ApplicationEvent] = field(default_factory=list)
 
     def active_sources(self) -> list[Source]:
         return [s for s in self.sources if s.status is SourceStatus.ACTIVE]
@@ -319,6 +329,13 @@ class InMemoryStorage:
         check_new_must_have_checks(self.checks, checks)
         self.checks.extend(checks)
 
+    def application_events(self) -> list[ApplicationEvent]:
+        return list(self.events)
+
+    def append_application_events(self, events: Sequence[ApplicationEvent]) -> None:
+        check_new_application_events(self.events, events)
+        self.events.extend(events)
+
     def replace_verdict_rejects(self, lines: Sequence[RejectedVerdictLine]) -> None:
         self.verdict_rejects = list(lines)
 
@@ -353,6 +370,17 @@ def check_new_verdicts(stored: Sequence[PostingVerdict], new: Sequence[PostingVe
         raise StorageError("duplicate verdicts in one write")
     if {v.identity() for v in stored}.intersection(identities):
         raise StorageError("verdict already stored")
+
+
+def check_new_application_events(
+    stored: Sequence[ApplicationEvent], new: Sequence[ApplicationEvent]
+) -> None:
+    """Reject a write that would store the same application event twice."""
+    identities = [e.identity() for e in new]
+    if len(set(identities)) != len(identities):
+        raise StorageError("duplicate application events in one write")
+    if {e.identity() for e in stored}.intersection(identities):
+        raise StorageError("application event already stored")
 
 
 def check_new_sources(known: set[str], new: Sequence[Source]) -> None:

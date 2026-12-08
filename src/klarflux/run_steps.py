@@ -217,8 +217,17 @@ def _role_fit(s: Step) -> Report:
 
 def _verdicts(s: VerdictStep) -> Report:
     return Report(
-        fields={"verdicts_taken_over": s.taken_over, "verdict_lines_invalid": s.invalid},
-        log={"taken_over": s.taken_over, "invalid": s.invalid, "notices": len(s.notices)},
+        fields={
+            "verdicts_taken_over": s.taken_over,
+            "application_events_taken_over": s.events_taken_over,
+            "verdict_lines_invalid": s.invalid,
+        },
+        log={
+            "taken_over": s.taken_over,
+            "application_events_taken_over": s.events_taken_over,
+            "invalid": s.invalid,
+            "notices": len(s.notices),
+        },
         notices=s.notices,
         errors=s.errors,
     )
@@ -261,11 +270,13 @@ def _shortlist(s: ShortlistStep) -> Report:
             "shortlist_entries": s.entries,
             "copies_dismissed_by_link": s.copies_by_link,
             "copies_dismissed_by_title": s.copies_by_title,
+            "postings_dealt_with": s.dealt_with,
         },
         log={
             "entries": s.entries,
             "copies_by_link": s.copies_by_link,
             "copies_by_title": s.copies_by_title,
+            "dealt_with": s.dealt_with,
             "notices": len(s.notices),
         },
         notices=s.notices,

@@ -62,7 +62,7 @@ The MVP (stages 1 and 2) runs daily: LinkedIn alerts, employer career sitemaps a
 
 1. **Trial in use:** finish the first application with the skill, then draft a second application from scratch with it, including the mapping of requirements to evidence, to show that the skill works beyond one posting.
 2. **Handover:** an apply decision creates the application folder with the archived posting (#50), so that the skill starts from the posting rather than a link.
-3. **Application status per posting** (#108): in progress, sent, answered, rejected; keeps the folder of sent applications current.
+3. **Application status per posting** (#108): done; postings applied to or closed leave the shortlist. Work model from an employer's answer and time to apply follow in #233.
 4. **Budget cap** (#23) before further AI steps run daily.
 5. **Profile:** inventory interview from CV and references (#144, H13) and discovery of new role names (#143, H12).
 

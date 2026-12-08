@@ -10,13 +10,21 @@ A kept posting may carry a ``decision`` (``apply``, ``apply_with_question``,
 ``read_first``, ``ask_first``) and, for postings to apply to, a
 ``role_level`` (``very_good``, ``good``, ``ok``) set by the candidate (#128).
 
+A line with a ``status`` instead of a ``verdict`` is an application event
+(ADR-0030, #108): ``posting_key``, ``given_on``, ``status`` and an optional
+``note``. It is validated the same way and appended to the tab
+``application_events``::
+
+    {"posting_key": "...", "given_on": "2026-12-08", "status": "applied", "note": "..."}
+
 Each run reads the inbox and validates every line in code (P4): the posting
 must be stored, the verdict and the date must be valid. A line that names the
 posting's link (``url``) instead of its key is taken over under the key when
 exactly one stored posting has that link (#191); links of remote job boards
 carry tracking parameters that keys do not. Valid verdicts not yet
-stored are appended to the tab ``verdicts``; reading the inbox again changes
-nothing. Every line not taken over is listed with its reason in the tab
+stored are appended to the tab ``verdicts``, valid events to the tab
+``application_events``; reading the inbox again changes nothing. Every line not
+taken over is listed with its reason in the tab
 ``verdict_rejects``, rewritten whenever the inbox was read (#249); logs only
 count them (P8). Empty lines and lines starting with ``#`` are ignored. The
 step never fails the run.
@@ -33,10 +41,17 @@ from datetime import date
 from pydantic import ValidationError
 
 from klarflux.google_drive import Document
-from klarflux.models import Posting, PostingVerdict, RejectedVerdictLine, RejectReason
+from klarflux.models import (
+    ApplicationEvent,
+    Posting,
+    PostingVerdict,
+    RejectedVerdictLine,
+    RejectReason,
+)
 from klarflux.storage import Storage
 
 FIELDS = {"posting_key", "verdict", "reason", "given_on", "decision", "role_level"}
+EVENT_FIELDS = {"posting_key", "given_on", "status", "note"}
 
 NOTICE_NO_INBOX = "Verdict inbox not configured: set the secret KLARFLUX_VERDICT_INBOX_ID."
 NOTICE_INBOX_UNREADABLE = (
@@ -51,6 +66,7 @@ NOTICE_INVALID_LINES = (
 @dataclass
 class Parsed:
     verdicts: list[PostingVerdict] = field(default_factory=list)
+    events: list[ApplicationEvent] = field(default_factory=list)
     rejected: list[RejectedVerdictLine] = field(default_factory=list)
 
     @property
@@ -79,23 +95,35 @@ def keys_by_link(postings: Sequence[Posting]) -> Links:
     )
 
 
-def _reason(raw: str, known_keys: set[str], today: date, links: Links) -> RejectReason | None:
+def _record(
+    raw: str, known_keys: set[str], today: date, links: Links
+) -> PostingVerdict | ApplicationEvent | RejectReason:
+    """The verdict or application event a line holds, or why it is not taken over."""
     try:
         data = json.loads(raw)
     except ValueError:
         return RejectReason.NOT_JSON
-    if not isinstance(data, dict) or not set(data) <= FIELDS:
+    if not isinstance(data, dict):
+        return RejectReason.UNEXPECTED_FIELDS
+    model: type[PostingVerdict] | type[ApplicationEvent]
+    if "status" in data and set(data) <= EVENT_FIELDS:
+        model = ApplicationEvent
+    elif set(data) <= FIELDS:
+        model = PostingVerdict
+    else:
         return RejectReason.UNEXPECTED_FIELDS
     try:
-        verdict = PostingVerdict.model_validate(data | {"taken_over_on": today})
+        record = model.model_validate(data | {"taken_over_on": today})
     except ValidationError:
         return RejectReason.INVALID_VALUE
-    key = verdict.posting_key
+    key = record.posting_key
     if key not in known_keys and key not in links.unique:
         return RejectReason.AMBIGUOUS_LINK if key in links.shared else RejectReason.UNKNOWN_POSTING
-    if verdict.given_on > today:
+    if record.given_on > today:
         return RejectReason.FUTURE_DATE
-    return None
+    if key not in known_keys:
+        record = record.model_copy(update={"posting_key": links.unique[key]})
+    return record
 
 
 def parse_inbox(text: str, known_keys: set[str], today: date, links: Links | None = None) -> Parsed:
@@ -106,17 +134,29 @@ def parse_inbox(text: str, known_keys: set[str], today: date, links: Links | Non
         line = raw.strip()
         if not line or line.startswith("#"):
             continue
-        reason = _reason(line, known_keys, today, links)
-        if reason is not None:
+        record = _record(line, known_keys, today, links)
+        if isinstance(record, RejectReason):
             parsed.rejected.append(
-                RejectedVerdictLine(line=number, content=line, reason=reason, checked_on=today)
+                RejectedVerdictLine(line=number, content=line, reason=record, checked_on=today)
             )
-            continue
-        verdict = PostingVerdict.model_validate(json.loads(line) | {"taken_over_on": today})
-        if verdict.posting_key not in known_keys:
-            verdict = verdict.model_copy(update={"posting_key": links.unique[verdict.posting_key]})
-        parsed.verdicts.append(verdict)
+        elif isinstance(record, ApplicationEvent):
+            parsed.events.append(record)
+        else:
+            parsed.verdicts.append(record)
     return parsed
+
+
+def _new[R: (PostingVerdict, ApplicationEvent)](
+    records: Sequence[R], stored: Sequence[R]
+) -> list[R]:
+    """Records not stored yet, each once."""
+    seen = {r.identity() for r in stored}
+    new: list[R] = []
+    for record in records:
+        if record.identity() not in seen:
+            seen.add(record.identity())
+            new.append(record)
+    return new
 
 
 @dataclass
@@ -124,6 +164,7 @@ class VerdictStep:
     """Outcome of the verdict step of a run: technical figures and notices only."""
 
     taken_over: int = 0
+    events_taken_over: int = 0
     invalid: int = 0
     errors: Counter[str] = field(default_factory=Counter)
     notices: list[str] = field(default_factory=list)
@@ -153,15 +194,13 @@ def run_step(
         return step
     links = keys_by_link(storage.all_postings())
     parsed = parse_inbox(document.text, storage.known_posting_keys(), today, links)
-    stored = {v.identity() for v in storage.verdicts()}
-    new: list[PostingVerdict] = []
-    for verdict in parsed.verdicts:
-        if verdict.identity() not in stored:
-            stored.add(verdict.identity())
-            new.append(verdict)
-    storage.append_verdicts(new)
+    verdicts = _new(parsed.verdicts, storage.verdicts())
+    events = _new(parsed.events, storage.application_events())
+    storage.append_verdicts(verdicts)
+    storage.append_application_events(events)
     _replace_rejects(storage, parsed.rejected, step)
-    step.taken_over = len(new)
+    step.taken_over = len(verdicts)
+    step.events_taken_over = len(events)
     step.invalid = parsed.invalid
     if parsed.invalid:
         step.notices.append(NOTICE_INVALID_LINES)

@@ -66,13 +66,15 @@ Conditions are described on two sides: what a posting offers, and what the candi
 | **Must-have check** | Muss-Abgleich | Stage of coarse qualification between keyword rules and role fit: a small model extracts the facts a posting states, code compares them with the no-gos and gives *conflict* with a reason, *unclear* or *clear*; in shadow mode until validated against past verdicts (ADR-0032, #212). |
 | **Growth area** | Lernfeld | A learnable technology, platform or domain a posting asks for; recorded by the must-have check and never a conflict (ADR-0032). |
 | **Decision** | Entscheidung | What the candidate decided to do next with a kept posting: *apply*, *apply with question*, *read first* or *ask first*; part of the verdict (#128). |
+| **Application event** | Bewerbungsereignis | What happened with a posting after the candidate's apply decision: *question sent*, *answer received*, *applied*, *interview*, *offer*, *rejected* or *withdrawn*, with date and optional note; reported in the chat, taken over from the verdict inbox, stored append-only (ADR-0030, #108). |
+| **Application status** | Bewerbungsstatus | The latest application event of a posting. *Applied*, *interview*, *offer*, *rejected* and *withdrawn* take the posting and its copies off the shortlist; *question sent* and *answer received* keep it, ranked last (#108). |
 | **Role level** | Rollenpassung (Stufe) | The candidate's own rating of a posting to apply to: *very good*, *good* or *ok*; set on the card, used to rank (#128). |
 | **Work model assessment** | Einschätzung des Arbeitsmodells | A separate model call judging only the work model of a posting to apply to against the role profile: *very good*, *good*, *ok* or *unknown* (#128). |
 | **Role name** | Rollenname | A name for a role type, e.g. *Solutions Engineer*. The candidate confirms which names he knows (approved or rejected); at an apply decision, a model call matches the posting to a known name or proposes a new one, compared by core task, not by wording (#143, H12). |
 | **Alert** | Jobbenachrichtigung | A saved search that sends postings by e-mail, such as a LinkedIn job alert; known by its own ID from the job links of its messages (#195). |
 | **Alert finding** | Alert-Fund | That one alert delivered one posting, recorded once per posting and alert (#195). |
 | **Alert suggestion** | Alert-Vorschlag | An approved role name at one location, as criteria for a job alert the candidate creates himself (#143). |
-| **Shortlist** | Bewerbungs-Backlog | The open postings, strictly ranked — postings to apply to first, by role level and work model; then the others by role fit, the candidate's verdict and recency — rewritten in every run; a proposal, the decision stays with the candidate (#123). |
+| **Shortlist** | Bewerbungs-Backlog | The open postings, strictly ranked — postings to apply to first, by role level and work model; then the others by role fit, the candidate's verdict and recency — rewritten in every run; a proposal, the decision stays with the candidate (#123). Postings with a closing application status are not on it (#108). |
 | **Posting text** | Anzeigentext | The description of a posting as published by the employer, read at classification time for role fit; never stored or logged (#105). |
 | **New for you** | Neu für dich | Mark for a role type the role profile does not mention but that plausibly fits the drivers; such postings pass. |
 | **Verdict** | Urteil | The candidate's decision on a posting, *keep* or *dismiss*, optionally with a reason; given in the chat, the latest one counts. A dismissal applies to every copy of the posting: same link, or same employer and normalised title (#249). Measures role fit (H1, H5). |
@@ -80,7 +82,7 @@ Conditions are described on two sides: what a posting offers, and what the candi
 | **Career sitemap** | Karriere-Sitemap | Sitemap of an employer's career site listing every open posting; a source type whose postings Klarflux fetches from the employer's own pages (ADR-0023). |
 | **Path pattern** | Adressmuster | Glob on the page path of a career sitemap source, such as `/jobs/*`, that selects the postings among the sitemap's entries (#113). |
 | **Early selection** | Frühe Auswahl | Dropping irrelevant postings as early as a source allows, before their pages are fetched, by query parameters or by exclusion rules applied to the address; dropped postings are counted, not stored (ADR-0024). |
-| **Verdict inbox** | Urteilseingang | Google Doc in the candidate's Klarflux folder into which Claude appends verdicts from the chat, one per line; each run takes new verdicts over and lists lines it could not take over, with the reason, in the tab `verdict_rejects` (#249). |
+| **Verdict inbox** | Urteilseingang | Google Doc in the candidate's Klarflux folder into which Claude appends verdicts and application events from the chat, one per line; each run takes new verdicts over and lists lines it could not take over, with the reason, in the tab `verdict_rejects` (#249). |
 
 ## Experience
 

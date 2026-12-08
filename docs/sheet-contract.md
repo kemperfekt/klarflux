@@ -28,6 +28,7 @@ Every tab has exactly one writer.
 | `no_gos` | The candidate's no-gos for the must-have check (ADR-0032) | `NoGo` | Candidate or Claude in the chat, after the candidate's approval | System |
 | `must_have_checks` | Must-have check of postings against the active no-gos, shadow mode (ADR-0032, #212) | `MustHaveCheck` | System | Candidate, Claude |
 | `verdict_rejects` | Lines of the verdict inbox that were not taken over, with the reason; rewritten whenever the inbox is read (#249) | `RejectedVerdictLine` | System | Candidate, Claude |
+| `application_events` | What happened after the candidate's apply decision, taken over from the verdict inbox (ADR-0030, #108) | `ApplicationEvent` | System | Candidate, Claude |
 
 ## Format rules
 
@@ -169,6 +170,8 @@ Every posting that passed coarse qualification is handed over exactly once. A ru
 | `validation_dismissed_conflict` | no | Of those, postings whose latest check is `conflict`: the dismissals the check would have taken over (#212) |
 | `copies_dismissed_by_link` | no | Postings without a verdict of their own left out of the shortlist because a posting with the same link was dismissed (#249) |
 | `copies_dismissed_by_title` | no | Postings without a verdict of their own left out of the shortlist because a posting of the same employer with the same normalised title was dismissed (#249) |
+| `application_events_taken_over` | no | Application events taken over from the verdict inbox (#108) |
+| `postings_dealt_with` | no | Open postings left out of the shortlist because they, or a copy of them, have an application status that closes them (#108) |
 
 Every run that reaches the sheet appends exactly one row, also when it fails after it has started (`status` `failed`, with the counts and AI cost known up to the failure, then the workflow fails; #200). `partial` means some messages could not be read. If the sheet cannot be reached at all, no row is written and the failed workflow is the signal. `run_id` is `gh-<run>-<attempt>` for GitHub Actions runs.
 
@@ -220,8 +223,9 @@ The candidate gives verdicts in the chat; Claude appends them to the verdict inb
 | `role_level` | no | The role level the candidate set |
 | `work_model` | no | The work model level, if assessed |
 | `role_name` | no | The role name the posting was matched to, for postings to apply to (#143) |
+| `status` | no | The application status, `question_sent` or `answer_received`, while the posting waits for an answer (#108) |
 
-Every run replaces all rows below the header. Open postings are listed: those whose role fit that counts is `fits` or `unsure`, and any posting whose latest verdict is `keep`; a latest verdict `dismiss` always leaves a posting out. A dismissal applies to every copy of the posting: a posting without a verdict of its own is left out when a dismissed posting has the same link, or the same employer and the same normalised title (case, punctuation, gender markers such as `(m/w/d)` and legal forms such as `GmbH` ignored; #249). The order is strict. Postings whose latest verdict has the decision `apply` or `apply_with_question` come first, ranked by role level (`very_good`, `good`, `ok`, empty last), then work model (`very_good`, `good`, `unknown` or not yet assessed, `ok`), then the newest found first (#128). All other open postings follow, ranked by fit (`fits`, `unsure`, `does_not_fit`), then postings whose latest verdict is `keep` before the others, then the newest found first (#125). The rank is a proposal; the decision stays with the candidate (P1).
+Every run replaces all rows below the header. Open postings are listed: those whose role fit that counts is `fits` or `unsure`, and any posting whose latest verdict is `keep`; a latest verdict `dismiss` always leaves a posting out. A dismissal applies to every copy of the posting: a posting without a verdict of its own is left out when a dismissed posting has the same link, or the same employer and the same normalised title (case, punctuation, gender markers such as `(m/w/d)` and legal forms such as `GmbH` ignored; #249). The order is strict. Postings whose latest verdict has the decision `apply` or `apply_with_question` come first, ranked by role level (`very_good`, `good`, `ok`, empty last), then work model (`very_good`, `good`, `unknown` or not yet assessed, `ok`), then the newest found first (#128). All other open postings follow, ranked by fit (`fits`, `unsure`, `does_not_fit`), then postings whose latest verdict is `keep` before the others, then the newest found first (#125). The latest application event is the posting's application status (#108): a posting with the status `applied`, `interview`, `offer`, `rejected` or `withdrawn` is never listed, nor is a copy of it (same link, or same employer and normalised title) without a status of its own. A posting with the status `question_sent` or `answer_received` stays, shows it in `status`, and is ranked after every posting without status, in the same order among themselves. The rank is a proposal; the decision stays with the candidate (P1).
 
 ### `work_model`
 
@@ -362,7 +366,19 @@ Append-only; a posting is checked once. Checked are postings that passed the key
 | --- | --- | --- |
 | `line` | yes | Line number in the verdict inbox, counted from 1 |
 | `content` | yes | The line as written, cut to 500 characters |
-| `reason` | yes | `not_json`, `unexpected_fields` (a field outside the verdict format), `invalid_value` (verdict, date, decision or role level invalid), `unknown_posting` (no stored posting has this key or link), `ambiguous_link` (several stored postings have this link) or `future_date` |
+| `reason` | yes | `not_json`, `unexpected_fields` (a field outside the verdict format), `invalid_value` (verdict, status, date, decision or role level invalid), `unknown_posting` (no stored posting has this key or link), `ambiguous_link` (several stored postings have this link) or `future_date` |
 | `checked_on` | yes | Date of the run that read the line |
 
 Rewritten whenever the verdict inbox is read; empty when every line was taken over. The candidate corrects a line in the inbox, and the next run takes it over. The content stays in the sheet; logs and the run summary only count the lines (P8).
+
+### `application_events`
+
+| Column | Required | Meaning |
+| --- | --- | --- |
+| `posting_key` | yes | Posting the event belongs to |
+| `given_on` | yes | Date the candidate reported the event |
+| `status` | yes | `question_sent`, `answer_received`, `applied`, `interview`, `offer`, `rejected` or `withdrawn` |
+| `note` | no | The candidate's note, if given |
+| `taken_over_on` | yes | Date the run took the event over from the inbox |
+
+Append-only (ADR-0030). The candidate reports an event in the chat; Claude appends it to the verdict inbox as one JSON line with the fields `posting_key`, `given_on`, `status` and optionally `note`. The run validates it like a verdict line (stored posting or unique link, valid status, date not in the future); an invalid line is listed in `verdict_rejects`. The same event is stored once. The latest `given_on` per posting is its application status, and on the same day the event taken over last.

@@ -21,6 +21,7 @@ from klarflux.models import (
     Alert,
     AlertFinding,
     AlertSuggestion,
+    ApplicationEvent,
     CoarseOutcome,
     MustHaveCheck,
     NoGo,
@@ -44,6 +45,7 @@ from klarflux.storage import (
     StorageError,
     check_new_alert_findings,
     check_new_alerts,
+    check_new_application_events,
     check_new_must_have_checks,
     check_new_role_fits,
     check_new_role_name_matches,
@@ -75,6 +77,7 @@ TABS: dict[str, type[BaseModel]] = {
     "no_gos": NoGo,
     "must_have_checks": MustHaveCheck,
     "verdict_rejects": RejectedVerdictLine,
+    "application_events": ApplicationEvent,
 }
 SYSTEM_TABS = (
     "sources",
@@ -93,6 +96,7 @@ SYSTEM_TABS = (
     "alert_findings",
     "must_have_checks",
     "verdict_rejects",
+    "application_events",
 )
 PROTECTION_NOTE = "Written by Klarflux. Edit only if you know why (sheet contract)."
 
@@ -378,6 +382,14 @@ class SheetsStorage:
         check_new_must_have_checks(self.must_have_checks(), checks)
         if checks:
             self.api.append("must_have_checks", [to_row(c) for c in checks])
+
+    def application_events(self) -> list[ApplicationEvent]:
+        return self._records("application_events", ApplicationEvent)
+
+    def append_application_events(self, events: Sequence[ApplicationEvent]) -> None:
+        check_new_application_events(self.application_events(), events)
+        if events:
+            self.api.append("application_events", [to_row(e) for e in events])
 
     def replace_verdict_rejects(self, lines: Sequence[RejectedVerdictLine]) -> None:
         self.api.clear_rows("verdict_rejects")

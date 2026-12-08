@@ -71,6 +71,11 @@ def dismissed(postings: Sequence[Posting], latest: Mapping[str, PostingVerdict])
         for p in postings
         if p.posting_key in latest and latest[p.posting_key].verdict is Verdict.DISMISS
     ]
+    return copies_of(gone)
+
+
+def copies_of(gone: Sequence[Posting]) -> Dismissed:
+    """Links and employer-title pairs of the given postings, to find their copies."""
     return Dismissed(
         links=frozenset(p.url for p in gone if p.url),
         titles=frozenset(k for k in map(title_key, gone) if all(k)),
