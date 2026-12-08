@@ -27,6 +27,13 @@ body:
     validations:
       required: true
   - type: textarea
+    id: out_of_scope
+    attributes:
+      label: Out of scope
+      description: What this story deliberately does not do. A session that needs it asks instead of building it.
+    validations:
+      required: true
+  - type: textarea
     id: constraint
     attributes:
       label: Constraint addressed
