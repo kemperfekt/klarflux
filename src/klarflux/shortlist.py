@@ -21,6 +21,10 @@ posting dealt with (*applied*, *interview*, *offer*, *rejected*, *withdrawn*)
 is never listed, nor is a copy of it without a status of its own. A posting
 waiting for an answer (*question_sent*, *answer_received*) stays, shows its
 status, and is ranked after every posting without status.
+
+Open copies are listed once (#182): the entry is the copy with the latest
+application status or verdict, else the copy from a source with full text,
+else the copy found first; ``copies`` counts the others.
 Deterministic code, no model call (P4); counts only in logs (P8).
 """
 
@@ -30,7 +34,7 @@ from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 
-from klarflux.copies import CopyMatch, copies_of, dismissed
+from klarflux.copies import CopyMatch, copies_of, dismissed, groups
 from klarflux.models import (
     APPLY_DECISIONS,
     PENDING_STATUSES,
@@ -152,16 +156,32 @@ def build(
     work_models: Iterable[WorkModelAssessment] = (),
     role_name_matches: Iterable[RoleNameMatch] = (),
     events: Sequence[ApplicationEvent] = (),
+    full_text_sources: frozenset[str] = frozenset(),
 ) -> list[ShortlistItem]:
-    """Open postings with a role fit, strictly ranked from 1."""
+    """Open postings with a role fit, copies once, strictly ranked from 1."""
     fits = latest_role_fits(role_fits)
     latest = latest_verdicts(verdicts)
     statuses = latest_statuses(events)
+
+    def preferred(posting: Posting) -> tuple[object, ...]:
+        key = posting.posting_key
+        given = -latest[key].given_on.toordinal() if key in latest else 0
+        return (
+            key not in statuses,
+            key not in latest,
+            given,
+            posting.source_id not in full_text_sources,
+            posting.found_on,
+            key,
+        )
+
+    merged = groups(_open(postings, fits, latest, statuses).listed, preferred)
+    copies = {posting.posting_key: n for posting, n in merged}
     work = {a.posting_key: a.level for a in work_models}
     role_names = {m.posting_key: m.role_name for m in role_name_matches}
     entries = [
         (posting, fits[posting.posting_key], latest.get(posting.posting_key))
-        for posting in _open(postings, fits, latest, statuses).listed
+        for posting, _ in merged
     ]
 
     def order(entry: tuple[Posting, RoleFitResult, PostingVerdict | None]) -> tuple[object, ...]:
@@ -193,6 +213,7 @@ def build(
             work_model=work.get(posting.posting_key),
             role_name=role_names.get(posting.posting_key),
             status=statuses.get(posting.posting_key),
+            copies=copies[posting.posting_key] or None,
         )
         for rank, (posting, fit, verdict) in enumerate(entries, 1)
     ]
@@ -206,6 +227,7 @@ class ShortlistStep:
     copies_by_link: int = 0
     copies_by_title: int = 0
     dealt_with: int = 0
+    copies_merged: int = 0
     notices: list[str] = field(default_factory=list)
 
 
@@ -224,6 +246,7 @@ def run_step(storage: Storage) -> ShortlistStep:
             storage.all_work_models(),
             storage.role_name_matches(),
             events,
+            frozenset(s.source_id for s in storage.active_sources() if s.full_text),
         )
         storage.replace_shortlist(items)
     except Exception:
@@ -234,4 +257,5 @@ def run_step(storage: Storage) -> ShortlistStep:
     step.copies_by_link = selection.copies[CopyMatch.LINK]
     step.copies_by_title = selection.copies[CopyMatch.TITLE]
     step.dealt_with = selection.dealt_with
+    step.copies_merged = sum(item.copies or 0 for item in items)
     return step

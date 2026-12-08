@@ -6,13 +6,16 @@ judges the same job twice. A copy is a posting with the same link as a
 dismissed posting, or with the same employer and the same normalised title.
 A posting's own latest verdict always counts before a copy's.
 
+Open copies are listed once (#182): :func:`groups` joins postings that are
+copies of each other, directly or through a third copy.
+
 Deterministic code, no model call (P4).
 """
 
 from __future__ import annotations
 
 import re
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from enum import StrEnum
 
@@ -80,3 +83,36 @@ def copies_of(gone: Sequence[Posting]) -> Dismissed:
         links=frozenset(p.url for p in gone if p.url),
         titles=frozenset(k for k in map(title_key, gone) if all(k)),
     )
+
+
+def groups(
+    postings: Sequence[Posting], preference: Callable[[Posting], tuple[object, ...]]
+) -> list[tuple[Posting, int]]:
+    """Each group of copies once: its preferred posting and how many other copies it has.
+
+    The preferred posting is the one with the smallest ``preference``; groups keep
+    the order of their preferred postings in ``postings``.
+    """
+    parent = list(range(len(postings)))
+
+    def root(i: int) -> int:
+        while parent[i] != i:
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        return i
+
+    first: dict[object, int] = {}
+    for i, posting in enumerate(postings):
+        key = title_key(posting)
+        for mark in (("link", posting.url), ("title", key) if all(key) else None):
+            if mark is None or not mark[1]:
+                continue
+            if mark in first:
+                parent[root(i)] = root(first[mark])
+            else:
+                first[mark] = i
+    members: dict[int, list[Posting]] = {}
+    for i, posting in enumerate(postings):
+        members.setdefault(root(i), []).append(posting)
+    chosen = {id(min(group, key=preference)): len(group) - 1 for group in members.values()}
+    return [(p, chosen[id(p)]) for p in postings if id(p) in chosen]

@@ -463,6 +463,7 @@ class Run(Record):
     copies_dismissed_by_title: Count = 0
     application_events_taken_over: Count = 0
     postings_dealt_with: Count = 0
+    copies_merged: Count = 0
 
     @model_validator(mode="after")
     def _check(self) -> Self:
@@ -524,6 +525,7 @@ class ShortlistItem(Record):
     work_model: WorkModelLevel | None = None
     role_name: Text | None = None
     status: ApplicationStatus | None = None
+    copies: Annotated[int, Field(ge=1)] | None = None
 
 
 # Role names (#143)

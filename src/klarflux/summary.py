@@ -61,6 +61,7 @@ def render(
         ("Work models assessed", str(run.work_models_assessed)),
         ("Shortlist entries", str(run.shortlist_entries)),
         ("Left out: applied or closed", str(run.postings_dealt_with)),
+        ("Open copies merged", str(run.copies_merged)),
         ("Dismissed copies left out: same link", str(run.copies_dismissed_by_link)),
         (
             "Dismissed copies left out: same employer and title",

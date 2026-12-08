@@ -41,7 +41,9 @@ def key(number: int) -> str:
 
 
 def item(number: int, found_on: date = TODAY) -> Any:
-    return posting(posting_key=key(number), url=key(number), found_on=found_on)
+    return posting(
+        posting_key=key(number), url=key(number), found_on=found_on, title=f"Role {number}"
+    )
 
 
 def verdict(
