@@ -23,24 +23,29 @@ These rules are never broken, regardless of the task.
 3. **No external actions by the system.** Do not implement capabilities that send e-mails, applications or messages, or that change rules without human approval. (P1, ADR-0008)
 4. **No secrets in code.** Configuration comes from environment variables or git-ignored local files.
 5. **Procedures are code, not prompts.** Deterministic steps (fetching, pagination, deduplication, storage) are implemented in code. Prompts are used for judgement only. (P4)
-6. **No tool attribution.** Do not add co-author trailers, session links or "generated with" footers to commits, pull requests, issues or files. Authorship is the candidate's.
+6. **No tool attribution.** Do not add co-author trailers, session links or "generated with" footers to commits, pull requests, issues or files. Authorship is the owner's.
 
 If a task seems to require breaking one of these rules, stop and ask.
 
 ## Working agreement
 
-- **Language:** talk to the owner in German; repository content stays English.
+- **Language.** Repository content stays English (ADR-0010). Everything addressed to the owner is German: start notes, escalation questions, review verdicts and "So kannst du es erklären". Handover comments and pull request texts stay English; when the owner's decision is needed, the session asks in German in the chat.
 - **Dictation:** the owner often dictates, so messages may contain phonetic transcription errors (e.g. "Cloud Code" for "Claude Code"). Interpret them in context; if something stays unclear, ask.
-- **Explain before building.** At the start of a build session, explain the whole plan for the story: what will be built, why, and how (tools and commands). Build after the owner has approved the plan; ask again only if the plan changes. Afterwards, add a short summary "So kannst du es erklären".
+- **Roles.** The owner sets goal and frame per issue, decides product questions, approves ADRs and accepts results. Within that frame the session decides implementation on its own; CI and the evaluation are the binding controls. The owner does not review code. Owner is the development role; candidate is the role in the product (see glossary). (Spike 0010)
+- **Start from the issue.** A build session starts from an issue number alone: the issue, linked docs and the last handover comment. No prompt is copied between chats. If the issue does not meet the Definition of Ready, say what is missing instead of building.
+- **Start note, then build.** At the start, one short message in German: what will be built, which modules it touches, its size, and any decision coming up. Then build without waiting for approval.
+- **Escalate only these**, one question at a time, as effect, risk and cost with a recommendation: product decisions (behaviour the candidate sees), deviations from an acceptance criterion, ADR-worthy choices, and raised risks. Everything else (structure, libraries within the stack, test design, refactoring within the issue) the session decides and records in the pull request.
+- **No code review by the owner.** If a change needs an independent look, a separate review session checks it and reports its verdict in plain words.
+- **Handover in the issue.** A session ends with a comment on its issue: state, open points, next step.
 - **One question at a time**, preferably multiple choice with a free-text option.
 - **One step at a time** for tasks the owner does himself; check each step before giving the next.
-- **No document changes without agreement.** Show the proposed wording first.
+- **No changes to ADRs, principles or project rules without agreement.** Show the proposed wording first. Other docs are kept current as part of the work.
 - **Honest assessments**, no flattery.
 - **Mark hypotheses.** Ideas that are plausible but not proven are recorded in [`docs/hypotheses.md`](docs/hypotheses.md) with signals for and against and a review point, referenced by ID where they are used, and tested in the owner's own use.
 - **Guard the scope.** Ideas outside the current increment become coarse backlog items (label `later`), not stories. Stories are refined just in time.
 - **Verify before recommending.** Establish the cause of a problem with a test before proposing a fix. After a fix, check every affected place: files, commits, issues and pull requests.
 - **State lives in the repository, not in the chat.** After every merge, check that the board, issues, CHANGELOG and docs are current, so that a new session can continue from the repository alone.
-- **Merging** is done by the owner in the GitHub UI; the merge is the approval. Before the owner merges, state the pull request's CI result explicitly; never propose a pull request for merging without green checks.
+- **Merging.** Fixes and enablers with green checks, no deviation and no raised risk merge automatically. Stories with user-facing behaviour, ADRs, changes to principles or project rules, and pull requests with a deviation or raised risk wait for the owner's merge; the merge is the acceptance. Before that, state the CI result, the evaluation result and any deviations; never propose a pull request for merging without green checks. After a story is merged, add "So kannst du es erklären" in a few sentences.
 
 ## Keeping sessions small
 
@@ -51,10 +56,10 @@ If a task seems to require breaking one of these rules, stop and ask.
 ## How to work
 
 - **One story per branch and pull request.** Reference the issue in the PR description.
-- **Never push to `main` directly.** Every change reaches `main` through a pull request, and a pull request is merged only when all CI checks are green and the candidate has approved it. (The ruleset *protect main* enforces this: squash merges only, the checks *Lint, type check and test*, *Commit hygiene* and *Secret and data scan* required, no bypass.)
+- **Never push to `main` directly.** Every change reaches `main` through a pull request, and a pull request is merged only when all CI checks are green and, where *Merging* requires it, the owner has approved it. (The ruleset *protect main* enforces this: squash merges only, the checks *Lint, type check and test*, *Commit hygiene* and *Secret and data scan* required, no bypass.)
 - **Small increments.** Prefer the simplest solution that relieves the current constraint (D1). Structural work without direct user benefit belongs in an explicit enabler story (D2).
-- **Decisions:** If a change involves a significant architecture decision, propose an ADR using [`docs/adr/template.md`](docs/adr/template.md) and ask for approval before implementing. Never edit accepted ADRs; supersede them.
-- **Ask before deciding.** When requirements are ambiguous or a choice has lasting consequences, ask one clear question rather than guessing.
+- **Decisions.** An ADR is written only for a decision that is hard to reverse or shapes several future increments: storage, runtime, external services, data model, security boundaries, or a change to a principle. Everything else is recorded where it happens, as a short comment on the issue or in the pull request ("Decision: … because …"). When in doubt, ask once. Never edit accepted ADRs; supersede them.
+- **Ask before deciding** when a product question is ambiguous or a choice falls under *Escalate only these*; otherwise decide within the frame and record the decision in the pull request.
 - **Tests first-class.** Every change includes tests. Changes to prompts must pass the evaluation set.
 - **Docs stay current.** Update README, glossary, CHANGELOG and affected docs in the same pull request.
 

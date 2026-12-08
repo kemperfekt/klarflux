@@ -9,6 +9,7 @@ When a new term is introduced, add it here in the same pull request.
 | Term | German | Definition |
 | --- | --- | --- |
 | **Candidate** | Bewerber | The person searching for a job and the only decision-maker in the system. |
+| **Owner** | Owner | The person who steers development of the repository: sets goal and frame per issue, decides product questions, approves ADRs and accepts results; does not review code (spike 0010). The same person as the candidate, in a different role. |
 | **Posting** | Stellenanzeige | A job advertisement as published by the employer, identified by its origin's job ID or URL. Holds what the posting says, not what the candidate thinks of it (ADR-0018, ADR-0019). |
 | **Listing** | Listing | A posting with only source, posting key, title, employer, location, link and dates, as job alerts deliver it. Enough for coarse qualification. |
 | **Complete posting** | Vollständige Stellenanzeige | A posting whose information groups needed for assessment are filled, or marked as *not stated* after they were looked for; completed from the posting text, the employer's website, an answer from the employer or the candidate. Required for fine qualification and applications. |
