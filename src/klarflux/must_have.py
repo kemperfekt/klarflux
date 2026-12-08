@@ -26,6 +26,8 @@ from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal
 
+from pydantic import ValidationError
+
 from klarflux.ai import Model, Prices
 from klarflux.batching import Call, TextFor, parse_answers, run_batches
 from klarflux.models import (
@@ -40,7 +42,12 @@ from klarflux.must_have_facts import Facts, compare
 
 PROMPT_VERSION = 1
 BATCH_SIZE = 10
-MAX_TOKENS = 4000
+TOKENS_PER_ANSWER = 800
+"""Room for the facts of one posting: about 300 tokens as compact JSON and up to
+about 600 when the model indents every field, with headroom (#212)."""
+MAX_TOKENS = BATCH_SIZE * TOKENS_PER_ANSWER
+"""A cut-off answer cannot be parsed and loses the whole batch, so the limit leaves
+room for every posting; only the tokens written are paid."""
 
 NO_TEXT_REASON = "No posting text could be read; not checked."
 
@@ -100,9 +107,28 @@ def build_prompt(postings: Sequence[Posting], texts: Sequence[str]) -> str:
     return "Postings:\n" + "\n".join(lines)
 
 
+def facts_of(item: object) -> Facts:
+    """Facts of one answer entry; a field with an invalid value counts as not stated.
+
+    One misread field, such as an unknown work mode or a travel share above 100,
+    would otherwise lose every fact of the posting. Unknown never conflicts (P9),
+    so dropping such a field cannot hide a posting. An entry without a valid
+    ``id`` stays invalid.
+    """
+    try:
+        return Facts.model_validate(item)
+    except ValidationError as error:
+        if not isinstance(item, dict):
+            raise
+        invalid = {e["loc"][0] for e in error.errors() if e["loc"]}
+        if "id" in invalid:
+            raise
+        return Facts.model_validate({k: v for k, v in item.items() if k not in invalid})
+
+
 def parse_facts(text: str, count: int) -> dict[int, Facts]:
-    """Valid facts by posting number; anything malformed is left out."""
-    return parse_answers(text, count, Facts.model_validate)
+    """Valid facts by posting number; malformed entries are left out."""
+    return parse_answers(text, count, facts_of)
 
 
 @dataclass
@@ -115,6 +141,7 @@ class Checking:
     without_text: int = 0
     cost_eur: Decimal = Decimal(0)
     stopped_by_cap: bool = False
+    max_output_tokens: int = 0
 
 
 def check(
@@ -201,4 +228,5 @@ def check(
         outcome.failures["must-have-invalid-answer"] += loop.invalid
     outcome.cost_eur = loop.cost_eur
     outcome.stopped_by_cap = loop.stopped_by_cap
+    outcome.max_output_tokens = loop.max_output_tokens
     return outcome

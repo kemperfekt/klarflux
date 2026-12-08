@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal
 from typing import Any
@@ -10,7 +11,7 @@ from typing import Any
 import pytest
 from pydantic import ValidationError
 
-from klarflux.ai import ModelError, Prices
+from klarflux.ai import Completion, Model, ModelError, Prices
 from klarflux.models import (
     CheckResult,
     CoarseOutcome,
@@ -21,7 +22,7 @@ from klarflux.models import (
     Source,
     Verdict,
 )
-from klarflux.must_have import NO_TEXT_REASON, check, parse_facts
+from klarflux.must_have import BATCH_SIZE, MAX_TOKENS, NO_TEXT_REASON, check, parse_facts
 from klarflux.must_have_facts import Facts, compare
 from klarflux.must_have_step import (
     NOTICE_CAP,
@@ -42,6 +43,12 @@ from tests.fake_model import FakeModel
 
 TODAY = date(2026, 12, 7)
 PRICES = Prices(input_eur=Decimal("1.0"), output_eur=Decimal("5.0"))
+
+
+def synthetic_text(p: Posting) -> str:
+    return "Synthetic posting text."
+
+
 HOME = ("Musterstadt", "Musterland")
 NEARBY = "Beispielburg"
 
@@ -181,10 +188,10 @@ def test_parse_facts_drops_malformed_entries() -> None:
     text = json.dumps(
         [
             {"id": 1, "travel_share": 30},
-            {"id": 2, "travel_share": 300},
-            {"id": 3, "unknown_field": True},
             {"id": 1, "sales_core": True},
             {"id": 9},
+            {"id": "first"},
+            "not an entry",
         ]
     )
     parsed = parse_facts("Here you go: " + text, 3)
@@ -192,6 +199,98 @@ def test_parse_facts_drops_malformed_entries() -> None:
     assert parsed[1].travel_share == 30
     assert parse_facts("no list", 1) == {}
     assert parse_facts("[{broken", 1) == {}
+
+
+def test_an_invalid_field_counts_as_not_stated_and_keeps_the_other_facts() -> None:
+    text = json.dumps(
+        [
+            {"id": 1, "travel_share": 300, "sales_core": True},
+            {"id": 2, "work_mode": "on-site", "seniority": "principal", "part_time": True},
+            {"id": 3, "unknown_field": True, "technologies": ["", "Python"], "office_days": 2},
+        ]
+    )
+    parsed = parse_facts(text, 3)
+    assert list(parsed) == [1, 2, 3]
+    assert (parsed[1].travel_share, parsed[1].sales_core) == (None, True)
+    assert (parsed[2].work_mode, parsed[2].seniority, parsed[2].part_time) == (None, None, True)
+    assert (parsed[3].technologies, parsed[3].office_days) == ([], 2)
+
+
+FULL_FACTS: dict[str, Any] = {
+    "technical_core": False,
+    "technical_experience_must": False,
+    "technologies": ["Microsoft Power BI", "Atlassian Jira", "Python", "SQL", "Azure DevOps"],
+    "platform_core_must": False,
+    "platforms": ["SAP S/4HANA", "Salesforce", "ServiceNow", "Microsoft Azure", "Workday"],
+    "languages_required": ["German", "English", "French"],
+    "travel_share": 20,
+    "travel_overnight": True,
+    "travel_scope": "international",
+    "travel_area": "customer sites in Germany, Austria and Switzerland",
+    "work_mode": "hybrid",
+    "office_days": 2,
+    "workplace": "head office or one of the regional offices",
+    "residence_abroad_required": False,
+    "contract": "employment",
+    "part_time": False,
+    "seniority": "senior",
+    "sales_core": False,
+    "method_core": "process_modelling",
+    "salary_max": 95000,
+}
+
+CHARS_PER_TOKEN = 2
+"""Conservative for indented JSON: field names, quotes and spaces cost many tokens."""
+
+
+@dataclass
+class LimitedModel:
+    """Answers every posting with all facts as indented JSON, cut off at ``max_tokens``
+    like a real model; tokens are estimated from characters."""
+
+    name: str = "limited-model"
+    limits: list[int] = field(default_factory=list)
+
+    def complete(self, system: str, prompt: str, max_tokens: int) -> Completion:
+        self.limits.append(max_tokens)
+        count = prompt.count("\n   Text: ")
+        answer = json.dumps([{"id": i} | FULL_FACTS for i in range(1, count + 1)], indent=2)
+        tokens = len(answer) // CHARS_PER_TOKEN
+        if tokens > max_tokens:
+            cut = answer[: max_tokens * CHARS_PER_TOKEN]
+            return Completion(cut, 1000, max_tokens, stop_reason="max_tokens")
+        return Completion(answer, 1000, tokens, stop_reason="end_turn")
+
+
+def test_a_full_batch_of_complete_answers_is_not_cut_off() -> None:
+    model = LimitedModel()
+    outcome = check(
+        postings(BATCH_SIZE), NO_GOS, lambda: model, TODAY, PRICES, Decimal(1), synthetic_text
+    )
+    assert model.limits == [MAX_TOKENS]
+    assert not outcome.failures
+    assert len(outcome.results) == BATCH_SIZE
+    assert 0 < outcome.max_output_tokens <= MAX_TOKENS
+
+
+def test_a_cut_off_answer_loses_the_whole_batch() -> None:
+    model = LimitedModel()
+
+    def small_limit() -> Model:
+        class Small:
+            name = model.name
+
+            def complete(self, system: str, prompt: str, max_tokens: int) -> Completion:
+                return model.complete(system, prompt, max_tokens // 4)
+
+        return Small()
+
+    outcome = check(
+        postings(BATCH_SIZE), NO_GOS, small_limit, TODAY, PRICES, Decimal(1), synthetic_text
+    )
+    assert outcome.results == []
+    assert outcome.failures["must-have-invalid-truncated"] == 1
+    assert outcome.failures["must-have-invalid-answer"] == BATCH_SIZE
 
 
 def postings(count: int, **overrides: Any) -> list[Posting]:
