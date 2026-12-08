@@ -75,6 +75,8 @@ class MustHaveStep:
     validation: Validation = field(default_factory=Validation)
     errors: Counter[str] = field(default_factory=Counter)
     notices: list[str] = field(default_factory=list)
+    status: str = "not run: step not part of this run"
+    """Whether the check ran, or why not, for the run summary (#249)."""
 
 
 NOTICE_NOT_STARTED = (
@@ -83,6 +85,12 @@ NOTICE_NOT_STARTED = (
 NOTICE_NO_GOS = "Must-have check skipped: the tab no_gos has no active no-gos."
 NOTICE_NO_MODEL = "Must-have check: AI model not configured; postings with text follow later."
 NOTICE_CAP = "Must-have check limit reached; remaining postings follow in the next runs."
+STATUS_RAN = "ran"
+STATUS_NOT_STARTED = "skipped: start date KLARFLUX_MUST_HAVE_SINCE not set"
+STATUS_NO_GOS = "skipped: no active no-gos in the tab no_gos"
+STATUS_NO_MODEL = "skipped: AI model not configured"
+STATUS_UNREADABLE = "failed: sheet or posting texts could not be read"
+STATUS_UNWRITABLE = "failed: checks could not be written"
 NOTICE_KEPT_CONFLICT = (
     "Must-have check marks kept postings as conflict; see validation_kept_conflict."
 )
@@ -123,6 +131,7 @@ def run_step(
         since = date.fromisoformat(env.get("KLARFLUX_MUST_HAVE_SINCE", "").strip())
     except ValueError:
         step.notices.append(NOTICE_NOT_STARTED)
+        step.status = STATUS_NOT_STARTED
         return step
     try:
         no_gos = storage.active_no_gos()
@@ -131,14 +140,17 @@ def run_step(
         todo = to_check(storage.all_postings(), checks, latest_verdicts(verdicts), since)
     except Exception:
         step.errors["must-have-unreadable"] += 1
+        step.status = STATUS_UNREADABLE
         return step
     if not no_gos:
         step.notices.append(NOTICE_NO_GOS)
+        step.status = STATUS_NO_GOS
         return step
 
     text_for = text_reader_for(storage, text_reader) if text_reader else None
     if text_reader is not None and text_for is None:
         step.errors["must-have-unreadable"] += 1
+        step.status = STATUS_UNREADABLE
         return step
 
     limit = settings.value(env, settings.MUST_HAVE_MAX_POSTINGS)
@@ -155,6 +167,7 @@ def run_step(
         )
     except ModelError:
         step.notices.append(NOTICE_NO_MODEL)
+        step.status = STATUS_NO_MODEL
         return step
     step.cost_eur = outcome.cost_eur
     step.errors.update(outcome.failures)
@@ -162,7 +175,9 @@ def run_step(
         storage.append_must_have_checks(outcome.results)
     except Exception:
         step.errors["must-have-unwritable"] += 1
+        step.status = STATUS_UNWRITABLE
         return step
+    step.status = STATUS_RAN
     step.checked = len(outcome.results)
     step.conflicts = sum(1 for r in outcome.results if r.result is CheckResult.CONFLICT)
     step.without_text = outcome.without_text

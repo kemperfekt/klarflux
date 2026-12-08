@@ -160,3 +160,66 @@ def test_role_fits_are_kept_as_history_once_per_day() -> None:
         store.append_role_fits([fit(1, "fits", 85)])
     with pytest.raises(StorageError):
         store.append_role_fits([fit(2, "fits", 85), fit(2, "fits", 80)])
+
+
+# A dismissal applies to every copy (#249, #182)
+
+
+def copy_of(number: int, **overrides: Any) -> Any:
+    """A posting of employer ``Example Analytics GmbH`` titled ``Product Manager``."""
+    return posting(posting_key=key(number), url=key(number), **overrides)
+
+
+def test_dismissed_copy_from_another_source_is_left_out() -> None:
+    original = copy_of(1, title="Product Manager (m/w/d)")
+    elsewhere = copy_of(2, title="Product manager", employer="Example Analytics", source_id="b")
+    other = copy_of(3, title="Data Engineer")
+    items = build(
+        [original, elsewhere, other],
+        [fit(1, "fits", None), fit(2, "fits", None), fit(3, "fits", None)],
+        [verdict(1, Verdict.DISMISS)],
+    )
+    assert [i.posting_key for i in items] == [key(3)]
+
+
+def test_dismissed_copy_under_the_same_link_is_left_out() -> None:
+    original = copy_of(1, title="Data Engineer")
+    relinked = posting(posting_key="ats:example:2", url=key(1), title="Platform Engineer")
+    fits = [
+        fit(1, "fits", None),
+        RoleFitResult.model_validate(
+            fit(2, "fits", None).model_dump() | {"posting_key": "ats:example:2"}
+        ),
+    ]
+    assert build([original, relinked], fits, [verdict(1, Verdict.DISMISS)]) == []
+
+
+def test_own_verdict_counts_before_a_dismissed_copy() -> None:
+    items = build(
+        [copy_of(1), copy_of(2)],
+        [fit(1, "fits", None), fit(2, "fits", None)],
+        [verdict(1, Verdict.DISMISS), verdict(2, Verdict.KEEP)],
+    )
+    assert [i.posting_key for i in items] == [key(2)]
+
+
+def test_step_counts_copies_left_out_by_how_they_match() -> None:
+    store = InMemoryStorage(
+        postings=[
+            copy_of(1),
+            copy_of(2),
+            copy_of(3),
+            posting(posting_key="ats:example:4", url=key(4), title="Data Engineer"),
+            copy_of(4, title="Data Engineer", employer="Synthetic Systems AG"),
+        ],
+        role_fits=[fit(n, "fits", None) for n in (1, 2, 3)]
+        + [
+            RoleFitResult.model_validate(
+                fit(4, "unsure", None).model_dump() | {"posting_key": "ats:example:4"}
+            ),
+            fit(4, "fits", None),
+        ],
+        stored_verdicts=[verdict(1, Verdict.DISMISS), verdict(4, Verdict.DISMISS)],
+    )
+    step = run_step(store)
+    assert (step.entries, step.copies_by_link, step.copies_by_title) == (0, 1, 2)

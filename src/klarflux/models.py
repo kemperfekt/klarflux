@@ -412,6 +412,8 @@ class Run(Record):
     validation_kept_conflict: Count = 0
     validation_dismissed_checked: Count = 0
     validation_dismissed_conflict: Count = 0
+    copies_dismissed_by_link: Count = 0
+    copies_dismissed_by_title: Count = 0
 
     @model_validator(mode="after")
     def _check(self) -> Self:
@@ -673,3 +675,28 @@ class MustHaveCheck(Record):
         if self.result is CheckResult.CONFLICT and (not self.no_go_ids or self.reason is None):
             raise ValueError("a conflict needs the no-gos and a reason")
         return self
+
+
+# Verdict inbox lines not taken over (#249)
+
+
+class RejectReason(StrEnum):
+    NOT_JSON = "not_json"
+    UNEXPECTED_FIELDS = "unexpected_fields"
+    INVALID_VALUE = "invalid_value"
+    UNKNOWN_POSTING = "unknown_posting"
+    AMBIGUOUS_LINK = "ambiguous_link"
+    FUTURE_DATE = "future_date"
+
+
+class RejectedVerdictLine(Record):
+    """A line of the verdict inbox that was not taken over, and why (#249).
+
+    ``content`` is the line as written, so the candidate can find and fix it;
+    it lives in the sheet only, never in logs (P8).
+    """
+
+    line: Annotated[int, Field(ge=1)]
+    content: Text
+    reason: RejectReason
+    checked_on: date

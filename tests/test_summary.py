@@ -82,3 +82,13 @@ def test_write_appends_to_step_summary(tmp_path: Path, monkeypatch: pytest.Monke
 def test_write_does_nothing_outside_github(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("GITHUB_STEP_SUMMARY", raising=False)
     write(run())
+
+
+def test_step_status_and_dismissed_copies_are_shown() -> None:
+    text = render(
+        run(copies_dismissed_by_link=1, copies_dismissed_by_title=4),
+        status={"Must-have check": "skipped: no active no-gos in the tab no_gos"},
+    )
+    assert "| Must-have check | skipped: no active no-gos in the tab no_gos |" in text
+    assert "| Dismissed copies left out: same link | 1 |" in text
+    assert "| Dismissed copies left out: same employer and title | 4 |" in text

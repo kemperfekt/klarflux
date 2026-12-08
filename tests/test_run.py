@@ -206,3 +206,11 @@ def test_a_failure_reading_the_known_postings_leaves_a_failed_row() -> None:
         run_and_log(synthetic.alert_files(), store, ticking_clock())
     (logged,) = store.runs
     assert logged.status is RunStatus.FAILED
+
+
+def test_summary_says_whether_the_must_have_check_ran() -> None:
+    outcome = run_and_log(synthetic.alert_files(), InMemoryStorage(), ticking_clock())
+    assert outcome.summary_rows == {"Must-have check": "not run: step not part of this run"}
+    store, factory = must_have_case()
+    outcome = run_and_log([], store, ticking_clock(), texts=no_text, env={}, must_have=factory)
+    assert outcome.summary_rows["Must-have check"] == "ran"

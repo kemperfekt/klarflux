@@ -28,6 +28,10 @@ from klarflux.must_have_step import (
     NOTICE_KEPT_CONFLICT,
     NOTICE_NO_GOS,
     NOTICE_NOT_STARTED,
+    STATUS_NO_GOS,
+    STATUS_NOT_STARTED,
+    STATUS_RAN,
+    MustHaveStep,
     run_step,
     to_check,
     validate,
@@ -366,9 +370,13 @@ def step(store: InMemoryStorage, model: FakeModel, env: dict[str, str] = ENV) ->
 def test_step_needs_a_start_date_and_active_no_gos() -> None:
     model = FakeModel(reply=reply_with())
     store = store_with(postings(1, found_on=TODAY))
-    assert step(store, model, {}).notices == [NOTICE_NOT_STARTED]
+    not_started = step(store, model, {})
+    assert not_started.notices == [NOTICE_NOT_STARTED]
+    assert not_started.status == STATUS_NOT_STARTED
     store.no_gos = [no_go("sales", "sales", status="proposed")]
-    assert step(store, model).notices == [NOTICE_NO_GOS]
+    no_gos = step(store, model)
+    assert no_gos.notices == [NOTICE_NO_GOS]
+    assert no_gos.status == STATUS_NO_GOS
     assert store.checks == [] and model.prompts == []
 
 
@@ -378,6 +386,7 @@ def test_step_checks_once_and_reports_the_validation() -> None:
     store = store_with(items, stored_verdicts=[verdict(kept, Verdict.KEEP)])
     model = FakeModel(reply=reply_with(sales_core=True))
     first = step(store, model)
+    assert first.status == STATUS_RAN
     assert (first.checked, first.conflicts, first.without_text) == (2, 2, 0)
     assert first.validation.kept_conflict == 1
     assert NOTICE_KEPT_CONFLICT in first.notices
@@ -425,3 +434,7 @@ def test_evaluation_set_covers_every_no_go_type() -> None:
     assert expected >= {"conflict", "clear"}
     covered = {i for c in cases.values() for i in c["expected_no_gos"]}
     assert covered == {n.no_go_id for n in no_gos}
+
+
+def test_step_that_does_not_run_says_so() -> None:
+    assert MustHaveStep().status.startswith("not run")

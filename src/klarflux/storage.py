@@ -20,6 +20,7 @@ from klarflux.models import (
     NoGo,
     Posting,
     PostingVerdict,
+    RejectedVerdictLine,
     ReviewItem,
     RoleFitResult,
     RoleName,
@@ -166,6 +167,10 @@ class Storage(Protocol):
         """Append must-have checks; a posting is checked at most once per day."""
         ...
 
+    def replace_verdict_rejects(self, lines: Sequence[RejectedVerdictLine]) -> None:
+        """Replace the list of verdict inbox lines not taken over (#249)."""
+        ...
+
     def append_run(self, run: Run) -> None:
         """Add an entry to the run log."""
         ...
@@ -192,6 +197,7 @@ class InMemoryStorage:
     alert_findings: list[AlertFinding] = field(default_factory=list)
     no_gos: list[NoGo] = field(default_factory=list)
     checks: list[MustHaveCheck] = field(default_factory=list)
+    verdict_rejects: list[RejectedVerdictLine] = field(default_factory=list)
 
     def active_sources(self) -> list[Source]:
         return [s for s in self.sources if s.status is SourceStatus.ACTIVE]
@@ -312,6 +318,9 @@ class InMemoryStorage:
     def append_must_have_checks(self, checks: Sequence[MustHaveCheck]) -> None:
         check_new_must_have_checks(self.checks, checks)
         self.checks.extend(checks)
+
+    def replace_verdict_rejects(self, lines: Sequence[RejectedVerdictLine]) -> None:
+        self.verdict_rejects = list(lines)
 
     def append_run(self, run: Run) -> None:
         if any(r.run_id == run.run_id for r in self.runs):
