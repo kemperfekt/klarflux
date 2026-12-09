@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
+
 
 class FakeSheetsApi:
     def __init__(self) -> None:
-        self.data: dict[str, list[list[str]]] = {}
+        self.data: dict[str, list[list[str | int | float]]] = {}
         self.ids: dict[str, int] = {}
         self.protected: dict[int, str] = {}
         self.appends = 0
@@ -24,9 +26,10 @@ class FakeSheetsApi:
         self.data.pop(title, None)
 
     def read(self, tab: str) -> list[list[str]]:
-        return [list(row) for row in self.data.get(tab, [])]
+        """Like the real API: unformatted numbers, turned into text by the reader."""
+        return [[str(cell) for cell in row] for row in self.data.get(tab, [])]
 
-    def append(self, tab: str, rows: list[list[str]]) -> None:
+    def append(self, tab: str, rows: Sequence[Sequence[str | int | float]]) -> None:
         self.appends += 1
         self.data.setdefault(tab, []).extend(list(row) for row in rows)
 
