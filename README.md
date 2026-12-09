@@ -70,7 +70,7 @@ The mailbox never leaves Google: the daily run can read only the alert buffer, a
 | Role names learned at the apply decision, alert suggestions (#143) | Done |
 | Application skill: cover letter and CV in a dialogue (#135) | Done |
 | Writer agent and recruiter review for application documents (#208) | Done |
-| Must-have check against approved no-gos, shadow mode (#212) | Done; hiding postings with a conflict follows (#215) |
+| Must-have check against approved no-gos (#212) | Done; conflicts and on-site or hybrid work outside the home region are left out of the shortlist and listed in `sorted_out` (#257); the stricter pre-sort follows (#215) |
 
 Retrieval runs every morning between 07:00 and 08:00 German time, started by the alert export (ADR-0026), and can be started by hand; the [setup guide](docs/setup-google.md#11-daily-run) explains how to pause it and how to troubleshoot a failed run.
 

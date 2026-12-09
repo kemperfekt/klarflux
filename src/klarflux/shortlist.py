@@ -5,7 +5,9 @@ ranked, so that the candidate spends limited capacity for applications on the
 best-fitting postings first. The ranking is a proposal; the decision stays with
 the candidate (P1).
 
-A posting filtered by a keyword rule is never listed (#213). Otherwise, open
+A posting filtered by a keyword rule is never listed (#213), nor is a posting
+with a must-have conflict or an on-site or hybrid workplace outside the home
+region in its listing, unless its latest verdict is *keep* (#257). Otherwise, open
 means: the role fit that counts is *fits* or *unsure*, or the latest
 verdict is *keep*; a latest verdict *dismiss* always leaves the posting out.
 A posting without a verdict of its own is left out when a copy of it was
@@ -35,6 +37,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 
 from klarflux.copies import CopyMatch, copies_of, dismissed, groups
+from klarflux.exclusions import Excluded, Exclusion, excluded, sorted_out
 from klarflux.models import (
     APPLY_DECISIONS,
     PENDING_STATUSES,
@@ -42,6 +45,8 @@ from klarflux.models import (
     ApplicationStatus,
     CoarseOutcome,
     Level,
+    MustHaveCheck,
+    NoGo,
     Posting,
     PostingVerdict,
     RoleFit,
@@ -65,6 +70,7 @@ WORK_ORDER = {
     WorkModelLevel.OK: 3,
 }
 NOTICE_FAILED = "The shortlist could not be written; the next run tries again."
+NOTICE_SORTED_OUT_FAILED = "The tab sorted_out could not be written; the next run tries again."
 
 
 def latest_role_fits(results: Iterable[RoleFitResult]) -> dict[str, RoleFitResult]:
@@ -100,6 +106,8 @@ class Selection:
     listed: list[Posting] = field(default_factory=list)
     copies: Counter[CopyMatch] = field(default_factory=Counter)
     dealt_with: int = 0
+    excluded: Counter[Exclusion] = field(default_factory=Counter)
+    sorted_out: list[tuple[Posting, Excluded]] = field(default_factory=list)
 
 
 def _dealt_with(status: ApplicationStatus | None) -> bool:
@@ -111,8 +119,13 @@ def _open(
     fits: Mapping[str, RoleFitResult],
     latest: Mapping[str, PostingVerdict],
     statuses: Mapping[str, ApplicationStatus],
+    exclusions: Mapping[str, Excluded],
 ) -> Selection:
-    """Open postings; postings dealt with and their copies are left out (#108)."""
+    """Open postings; postings dealt with and their copies are left out (#108).
+
+    A posting with a no-go exclusion is left out unless its latest verdict is
+    *keep* (#257).
+    """
     gone = dismissed(postings, latest)
     done = copies_of([p for p in postings if _dealt_with(statuses.get(p.posting_key))])
     selection = Selection()
@@ -124,6 +137,10 @@ def _open(
             or key not in fits
             or not is_open(fits[key], verdict)
         ):
+            continue
+        if key in exclusions and verdict is not Verdict.KEEP:
+            selection.excluded[exclusions[key].kind] += 1
+            selection.sorted_out.append((posting, exclusions[key]))
             continue
         status = statuses.get(key)
         if _dealt_with(status) or (status is None and done.match(posting) is not None):
@@ -142,10 +159,16 @@ def select(
     role_fits: Iterable[RoleFitResult],
     verdicts: Sequence[PostingVerdict],
     events: Sequence[ApplicationEvent] = (),
+    checks: Sequence[MustHaveCheck] = (),
+    no_gos: Sequence[NoGo] = (),
 ) -> Selection:
-    """Which postings the shortlist lists, and what it leaves out (#249, #108)."""
+    """Which postings the shortlist lists, and what it leaves out (#249, #108, #257)."""
     return _open(
-        postings, latest_role_fits(role_fits), latest_verdicts(verdicts), latest_statuses(events)
+        postings,
+        latest_role_fits(role_fits),
+        latest_verdicts(verdicts),
+        latest_statuses(events),
+        excluded(postings, checks, no_gos),
     )
 
 
@@ -157,6 +180,8 @@ def build(
     role_name_matches: Iterable[RoleNameMatch] = (),
     events: Sequence[ApplicationEvent] = (),
     full_text_sources: frozenset[str] = frozenset(),
+    checks: Sequence[MustHaveCheck] = (),
+    no_gos: Sequence[NoGo] = (),
 ) -> list[ShortlistItem]:
     """Open postings with a role fit, copies once, strictly ranked from 1."""
     fits = latest_role_fits(role_fits)
@@ -175,7 +200,8 @@ def build(
             key,
         )
 
-    merged = groups(_open(postings, fits, latest, statuses).listed, preferred)
+    exclusions = excluded(postings, checks, no_gos)
+    merged = groups(_open(postings, fits, latest, statuses, exclusions).listed, preferred)
     copies = {posting.posting_key: n for posting, n in merged}
     work = {a.posting_key: a.level for a in work_models}
     role_names = {m.posting_key: m.role_name for m in role_name_matches}
@@ -228,6 +254,8 @@ class ShortlistStep:
     copies_by_title: int = 0
     dealt_with: int = 0
     copies_merged: int = 0
+    must_have_excluded: int = 0
+    location_excluded: int = 0
     notices: list[str] = field(default_factory=list)
 
 
@@ -239,6 +267,8 @@ def run_step(storage: Storage) -> ShortlistStep:
         role_fits = storage.all_role_fits()
         verdicts = storage.verdicts()
         events = storage.application_events()
+        checks = storage.must_have_checks()
+        no_gos = storage.active_no_gos()
         items = build(
             postings,
             role_fits,
@@ -247,15 +277,23 @@ def run_step(storage: Storage) -> ShortlistStep:
             storage.role_name_matches(),
             events,
             frozenset(s.source_id for s in storage.active_sources() if s.full_text),
+            checks,
+            no_gos,
         )
         storage.replace_shortlist(items)
     except Exception:
         step.notices.append(NOTICE_FAILED)
         return step
     step.entries = len(items)
-    selection = select(postings, role_fits, verdicts, events)
+    selection = select(postings, role_fits, verdicts, events, checks, no_gos)
     step.copies_by_link = selection.copies[CopyMatch.LINK]
     step.copies_by_title = selection.copies[CopyMatch.TITLE]
     step.dealt_with = selection.dealt_with
     step.copies_merged = sum(item.copies or 0 for item in items)
+    try:
+        storage.replace_sorted_out(sorted_out(selection.sorted_out))
+    except Exception:
+        step.notices.append(NOTICE_SORTED_OUT_FAILED)
+    step.must_have_excluded = selection.excluded[Exclusion.MUST_HAVE]
+    step.location_excluded = selection.excluded[Exclusion.LOCATION]
     return step

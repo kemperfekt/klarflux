@@ -36,6 +36,7 @@ from klarflux.models import (
     RuleStatus,
     Run,
     ShortlistItem,
+    SortedOutItem,
     Source,
     SourceActivity,
     SourceStatus,
@@ -67,6 +68,7 @@ TABS: dict[str, type[BaseModel]] = {
     "role_fit": RoleFitResult,
     "verdicts": PostingVerdict,
     "shortlist": ShortlistItem,
+    "sorted_out": SortedOutItem,
     "work_model": WorkModelAssessment,
     "role_names": RoleName,
     "role_name_matches": RoleNameMatch,
@@ -87,6 +89,7 @@ SYSTEM_TABS = (
     "role_fit",
     "verdicts",
     "shortlist",
+    "sorted_out",
     "work_model",
     "role_names",
     "role_name_matches",
@@ -286,6 +289,11 @@ class SheetsStorage:
         self.api.clear_rows("shortlist")
         if items:
             self.api.append("shortlist", [to_row(item) for item in items])
+
+    def replace_sorted_out(self, items: Sequence[SortedOutItem]) -> None:
+        self.api.clear_rows("sorted_out")
+        if items:
+            self.api.append("sorted_out", [to_row(item) for item in items])
 
     def all_work_models(self) -> list[WorkModelAssessment]:
         return self._records("work_model", WorkModelAssessment)

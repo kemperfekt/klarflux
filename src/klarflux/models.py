@@ -464,6 +464,8 @@ class Run(Record):
     application_events_taken_over: Count = 0
     postings_dealt_with: Count = 0
     copies_merged: Count = 0
+    must_have_excluded: Count = 0
+    location_excluded: Count = 0
 
     @model_validator(mode="after")
     def _check(self) -> Self:
@@ -500,6 +502,23 @@ class WorkModelAssessment(Record):
     reason: Text
     model: Identifier
     profile_version: Text
+
+
+class SortedOutItem(Record):
+    """An open posting the shortlist leaves out because of a no-go (#257).
+
+    Rewritten in every run, so the candidate can see what was sorted out and
+    mark a posting *keep* to bring it back (P1).
+    """
+
+    title: Text
+    employer: Text
+    location: Text | None = None
+    reason: Text
+    url: Url
+    found_on: date
+    posting_key: Text
+    exclusion: Text
 
 
 class ShortlistItem(Record):

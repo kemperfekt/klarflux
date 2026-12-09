@@ -1,4 +1,4 @@
-"""Must-have check against the candidate's no-gos, in shadow mode (ADR-0032, #212).
+"""Must-have check against the candidate's no-gos (ADR-0032, #212).
 
 Two parts with a clear split (P4): a small model reads the posting text and
 extracts the stated facts only — technical depth, mandatory platform or domain,
@@ -10,8 +10,8 @@ learnable requirements are recorded as a growth area.
 Unknown never conflicts (P9): a fact the posting does not state never leads to
 a conflict, and a posting without readable text is ``unclear``. The prompt is
 code and holds no personal values; the no-gos are applied in code only. Posting
-texts are passed to the model only, never stored or logged (P8). In shadow mode
-the result has no effect on role fit or the shortlist.
+texts are passed to the model only, never stored or logged (P8). A conflict
+leaves the posting out of the shortlist (#257, ``klarflux.exclusions``).
 
 This module holds the extraction by the model; the comparison is in
 ``klarflux.must_have_facts`` and the step of the run in

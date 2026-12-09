@@ -73,7 +73,7 @@ def work_model_step(storage: Storage, today: date, texts: Reader) -> WorkModelSt
 
 
 def must_have_step(storage: Storage, today: date, texts: Reader) -> MustHaveStep:
-    """Must-have check in shadow mode (ADR-0032, #212), with the texts role fit reads."""
+    """Must-have check (ADR-0032, #212), with the texts role fit reads."""
     from klarflux.ai import model_from_env
     from klarflux.must_have_step import run_step
 
@@ -273,6 +273,8 @@ def _shortlist(s: ShortlistStep) -> Report:
             "copies_dismissed_by_title": s.copies_by_title,
             "postings_dealt_with": s.dealt_with,
             "copies_merged": s.copies_merged,
+            "must_have_excluded": s.must_have_excluded,
+            "location_excluded": s.location_excluded,
         },
         log={
             "entries": s.entries,
@@ -280,6 +282,8 @@ def _shortlist(s: ShortlistStep) -> Report:
             "copies_by_title": s.copies_by_title,
             "dealt_with": s.dealt_with,
             "copies_merged": s.copies_merged,
+            "must_have_excluded": s.must_have_excluded,
+            "location_excluded": s.location_excluded,
             "notices": len(s.notices),
         },
         notices=s.notices,
