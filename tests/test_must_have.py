@@ -524,7 +524,7 @@ def test_empty_limits_fall_back_to_defaults() -> None:
 
 def test_evaluation_set_covers_every_no_go_type() -> None:
     from klarflux.models import NoGoType
-    from tools.evaluate_must_have import load
+    from tools.eval_steps import load_must_have as load
 
     no_gos, postings_, cases = load()
     assert len(postings_) == len(cases)

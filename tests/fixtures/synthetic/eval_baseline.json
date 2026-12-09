@@ -1,0 +1,9 @@
+{
+  "measured": "provisional, replaced by the measurement in #244",
+  "steps": {
+    "role_fit": {"prompt_version": 4, "cases": 15, "runs": 3, "min_agree": 12},
+    "work_model": {"prompt_version": 1, "cases": 6, "runs": 3, "min_agree": 6},
+    "role_names": {"prompt_version": 1, "cases": 10, "runs": 3, "min_agree": 9},
+    "must_have": {"prompt_version": 1, "cases": 17, "runs": 3, "min_agree": 17}
+  }
+}
