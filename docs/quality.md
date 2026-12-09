@@ -7,10 +7,10 @@ A pull request states which goals it affects (`Quality goals: none | <IDs> check
 | ID | Goal | Measure | Threshold | Check |
 |----|------|---------|-----------|-------|
 | Q1 | Completeness and precision of the qualification | Agreement of role fit, work model, role names and must-have with the synthetic evaluation sets | median agreement over three runs at least the floor measured on `main`; no lost fit, no false conflict, no missing answer | `tools/evaluate.py`, baseline `tests/fixtures/synthetic/eval_baseline.json` (CONTRIBUTING.md, *Evaluation*). **Gap:** started by hand. |
-| Q2 | Privacy | Real personal data in the repository; content in CI logs | none | *Secret and data scan* (gitleaks, denylist) on every pull request; `print()` banned by ruff, logging only through `log_event` (P8). **Gap:** content in logs is checked by review, not automatically. |
+| Q2 | Privacy | Real personal data in the repository; content in CI logs | none | *Secret and data scan* (gitleaks, denylist) on every pull request; `print()` banned by ruff, logging only through `log_event` (P8); unhandled errors reach the log by type and location only (`klarflux.logging.guarded`, #231). **Gap:** content in logs is checked by review, not automatically. |
 | Q3 | A daily run that can be repeated safely | A second run over the same input stores nothing twice and takes over no verdict twice | zero duplicates | Tests for storage, verdicts and sheet structure (`tests/test_storage.py`, `tests/test_verdicts.py`, `tests/test_sheets.py`); daily run status in the run log. |
 | Q4 | Budget cap | AI cost per run and per month | per step: role fit 0.50 €, must-have 0.20 €, work model 0.10 €, role names 0.10 € per run | Cost caps in `src/klarflux/settings.py`, cost in the run log. **Gap:** no monthly cap (#23). |
-| Q5 | Secure supply chain | Known high or critical vulnerabilities in locked dependencies; unpinned actions | none | Trivy in *Secret and data scan*; `tests/test_workflows.py` (SHA pins, permissions, credentials). |
+| Q5 | Secure supply chain | Known high or critical vulnerabilities in locked dependencies; unpinned actions | none | Trivy in *Secret and data scan*; `tests/test_workflows.py` (SHA pins, fixed `uv` version, permissions, credentials, `timeout-minutes`). |
 
 ## Development cost (D1)
 
