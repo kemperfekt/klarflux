@@ -24,6 +24,12 @@ Closes #
 - [ ] `CHANGELOG.md` is updated for user-visible changes.
 - [ ] Accepted by the owner (user stories with user-facing behaviour).
 
+## Quality goals
+
+<!-- "Quality goals: none" or "Quality goals: Q1, Q3 checked", see docs/quality.md. -->
+
+Quality goals: none
+
 ## Decisions
 
 <!-- Decisions taken within the frame: "Decision: … because …", or "none". -->

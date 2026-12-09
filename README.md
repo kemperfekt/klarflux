@@ -113,6 +113,7 @@ docs/           Vision, principles, ADRs, glossary, contracts, setup guide
 | --- | --- |
 | [Vision](docs/vision.md) | Problem, goals, MVP scope and non-goals |
 | [Principles](docs/principles.md) | Architecture and product principles every change is measured against |
+| [Quality goals](docs/quality.md) | Prioritised quality goals with measure, threshold and check |
 | [Architecture Decision Records](docs/adr/README.md) | Why the system is built the way it is |
 | [Hypotheses](docs/hypotheses.md) | Unproven ideas behind features and how they are tested in use |
 | [Glossary](docs/glossary.md) | Domain terms used throughout the project |
