@@ -8,6 +8,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- The shortlist has a column `must_have` with the result of the latest must-have check; it is empty while a posting has no AI check yet, for example because the monthly AI budget was reached, so the review can flag such entries (#23).
+
 - A monthly AI budget cap (`KLARFLUX_MONTHLY_BUDGET_EUR`, default 15 EUR). All AI steps of a run share what is left of the month's budget (calendar month, UTC) on top of their own caps. Once the cap is reached, runs still collect postings, take over verdicts and rewrite the shortlist, but make no model call; the run log row is `partial` with error type `budget-cap-reached`, and the summary names the amount and the cap. From 80 % of the cap on, the run summary shows the amount spent this month and the cap (#23, ADR-0007).
 
 ### Changed
@@ -24,6 +26,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Posting texts are treated as untrusted data. Every model step (role fit, work model, role names, must-have) puts each posting into its own numbered block and tells the model that the content is third-party data, never instructions; delimiter tags inside postings are removed and each posting text is put on one line, so a posting cannot imitate another one. An answer for a posting number that appears twice is discarded and counted as `<step>-invalid-duplicate`; the posting is assessed again in the next run. The evaluation sets gain postings with injected instructions that must not change any verdict. The skills `review-shortlist` and `draft-application` treat posting texts, employer pages and web results as data and report instructions in them to the candidate (#201).
 
 ### Fixed
+
+- Counts and amounts, such as `cost_eur` in the run log, are written to the sheet as numbers instead of text, so the sheet can sum them. Klarflux reads numbers unformatted, so a decimal comma in the sheet's locale no longer matters. Rows written before stay text (#23).
 
 - The must-have check no longer loses whole batches to cut-off answers: the answer limit grows with the batch (800 tokens per posting instead of 4,000 for ten postings), and a field with an invalid value, such as an unknown work mode, counts as not stated instead of dropping every fact of the posting. The CI log of the step shows the largest answer in tokens (`max_output_tokens`) (#212).
 

@@ -545,6 +545,8 @@ class ShortlistItem(Record):
     role_name: Text | None = None
     status: ApplicationStatus | None = None
     copies: Annotated[int, Field(ge=1)] | None = None
+    must_have: CheckResult | None = None
+    """The latest must-have check; empty while no AI check of the posting exists."""
 
 
 # Role names (#143)

@@ -199,7 +199,7 @@ def test_run_log_row_holds_no_content() -> None:
 
     store = InMemoryStorage()
     run_and_log(synthetic.alert_files(), store, clock=ticking_clock())
-    row = " ".join(to_row(store.runs[0]))
+    row = " ".join(str(cell) for cell in to_row(store.runs[0]))
     for content in ("Product", "Beispiel", "Muster", "linkedin"):
         assert content not in row
 

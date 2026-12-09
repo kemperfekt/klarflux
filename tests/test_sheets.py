@@ -95,7 +95,7 @@ def test_columns_appended_by_the_contract_extend_a_tab_with_data() -> None:
     api.add_tab("runs")
     old_header = columns(Run)[: columns(Run).index("verdicts_taken_over")]
     old_row = to_row(run())[: len(old_header)]
-    api.data["runs"] = [old_header, old_row]
+    api.data["runs"] = [list[str | int | float](old_header), old_row]
     store = SheetsStorage(api)
     store.ensure_structure()
     assert api.data["runs"][0] == columns(Run)
@@ -140,7 +140,7 @@ def test_header_of_an_empty_tab_is_updated_to_the_contract() -> None:
     api = FakeSheetsApi()
     api.add_tab("review_queue")
     old_header = [c for c in columns(ReviewItem) if c != "location"]
-    api.data["review_queue"] = [old_header]
+    api.data["review_queue"] = [list[str | int | float](old_header)]
     SheetsStorage(api).ensure_structure()
     assert api.data["review_queue"] == [columns(ReviewItem)]
 
@@ -174,7 +174,7 @@ def test_header_of_an_empty_tab_is_updated_to_the_contract() -> None:
 )
 def test_records_round_trip_through_rows(record: Any) -> None:
     model = type(record)
-    assert from_row(model, columns(model), to_row(record)) == record
+    assert from_row(model, columns(model), [str(c) for c in to_row(record)]) == record
 
 
 def test_cells_follow_the_contract_format() -> None:
@@ -312,3 +312,27 @@ def test_role_names_matches_and_alert_suggestions_round_trip() -> None:
     assert api.data["alert_suggestions"][1:] == [["Solutions Engineer", "Musterstadt"]]
     with pytest.raises(StorageError):
         store.append_role_name_matches([match])
+
+
+def test_counts_and_amounts_are_written_as_numbers() -> None:
+    from klarflux.sheets import to_cell
+
+    assert to_cell(12) == 12
+    assert to_cell(Decimal("0.1234")) == 0.1234
+    assert to_cell(True) == "True"
+    assert to_cell("12") == "12"
+    store, api = storage()
+    store.append_run(run(cost_eur=Decimal("0.0123")))
+    row = api.data["runs"][1]
+    assert row[columns(Run).index("cost_eur")] == 0.0123
+    assert store.run_costs()[0][1] == Decimal("0.0123")
+
+
+def test_google_api_reads_numbers_unformatted_and_dates_as_shown() -> None:
+    service = MagicMock()
+    service.spreadsheets().values().get().execute.return_value = {"values": [["a", 0.5, 3]]}
+    rows = GoogleSheetsApi("sheet-id", service=service).read("runs")
+    kwargs = service.spreadsheets().values().get.call_args.kwargs
+    assert kwargs["valueRenderOption"] == "UNFORMATTED_VALUE"
+    assert kwargs["dateTimeRenderOption"] == "FORMATTED_STRING"
+    assert rows == [["a", "0.5", "3"]]

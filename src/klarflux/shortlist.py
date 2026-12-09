@@ -26,8 +26,8 @@ status, and is ranked after every posting without status.
 
 Open copies are listed once (#182): the entry is the copy with the latest
 application status or verdict, else the copy from a source with full text,
-else the copy found first; ``copies`` counts the others.
-Deterministic code, no model call (P4); counts only in logs (P8).
+else the copy found first; ``copies`` counts the others, ``must_have`` shows
+the latest must-have check. No model call (P4); counts only in logs (P8).
 """
 
 from __future__ import annotations
@@ -37,7 +37,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 
 from klarflux.copies import CopyMatch, copies_of, dismissed, groups
-from klarflux.exclusions import Excluded, Exclusion, excluded, sorted_out
+from klarflux.exclusions import Excluded, Exclusion, excluded, latest_checks, sorted_out
 from klarflux.models import (
     APPLY_DECISIONS,
     PENDING_STATUSES,
@@ -200,7 +200,7 @@ def build(
             key,
         )
 
-    exclusions = excluded(postings, checks, no_gos)
+    exclusions, checked = excluded(postings, checks, no_gos), latest_checks(checks)
     merged = groups(_open(postings, fits, latest, statuses, exclusions).listed, preferred)
     copies = {posting.posting_key: n for posting, n in merged}
     work = {a.posting_key: a.level for a in work_models}
@@ -240,6 +240,7 @@ def build(
             role_name=role_names.get(posting.posting_key),
             status=statuses.get(posting.posting_key),
             copies=copies[posting.posting_key] or None,
+            must_have=getattr(checked.get(posting.posting_key), "result", None),
         )
         for rank, (posting, fit, verdict) in enumerate(entries, 1)
     ]

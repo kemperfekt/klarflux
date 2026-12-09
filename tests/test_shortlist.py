@@ -150,7 +150,7 @@ def test_sheet_shortlist_is_rewritten_below_the_header() -> None:
     rows = api.data["shortlist"]
     assert rows[0] == columns(type(build([item(1)], [fit(1, "fits", 70)], [])[0]))
     assert len(rows) == 2
-    assert rows[1][0] == "1"
+    assert rows[1][0] == 1
 
 
 def test_role_fits_are_kept_as_history_once_per_day() -> None:
@@ -276,3 +276,17 @@ def test_step_counts_copies_merged() -> None:
     )
     step = run_step(store)
     assert (step.entries, step.copies_merged) == (2, 2)
+
+
+def test_entries_show_their_latest_must_have_check_or_none() -> None:
+    from klarflux.models import CheckResult
+    from tests.test_exclusions import check
+
+    ranked = build(
+        [item(1), item(2)],
+        [fit(1, "fits", None), fit(2, "fits", None)],
+        [],
+        checks=[check(1, CheckResult.UNCLEAR)],
+    )
+    shown = {e.posting_key: e.must_have for e in ranked}
+    assert shown == {key(1): CheckResult.UNCLEAR, key(2): None}

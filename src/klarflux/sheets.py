@@ -123,7 +123,7 @@ class SheetsApi(Protocol):
         """All rows of a tab, including the header, as text."""
         ...
 
-    def append(self, tab: str, rows: list[list[str]]) -> None:
+    def append(self, tab: str, rows: Sequence[Sequence[Cell]]) -> None:
         """Append rows as plain text."""
         ...
 
@@ -146,8 +146,25 @@ def columns(model: type[BaseModel]) -> list[str]:
     return list(model.model_fields)
 
 
-def to_cell(value: Any) -> str:
-    """Serialise one value as the sheet contract prescribes."""
+Cell = str | int | float
+"""A cell as written: numbers as numbers, so the sheet can sum them; all else as text."""
+
+
+def to_cell(value: Any) -> Cell:
+    """Serialise one value as the sheet contract prescribes.
+
+    Whole numbers and amounts are written as numbers (with ``RAW`` input, so
+    nothing is ever read as a formula); every other value is written as text.
+    """
+    if isinstance(value, int) and not isinstance(value, bool | Enum):
+        return value
+    if isinstance(value, Decimal):
+        return float(value)
+    return to_text(value)
+
+
+def to_text(value: Any) -> str:
+    """One value as text, as the sheet contract prescribes."""
     if value is None:
         return ""
     if isinstance(value, Enum):
@@ -157,13 +174,13 @@ def to_cell(value: Any) -> str:
     if isinstance(value, Decimal):
         return format(value, "f")
     if isinstance(value, tuple | list):
-        return LIST_SEPARATOR.join(to_cell(v) for v in value)
+        return LIST_SEPARATOR.join(to_text(v) for v in value)
     if isinstance(value, dict):
         return LIST_SEPARATOR.join(f"{k}={v}" for k, v in value.items())
     return str(value)
 
 
-def to_row(record: BaseModel) -> list[str]:
+def to_row(record: BaseModel) -> list[Cell]:
     return [to_cell(getattr(record, name)) for name in columns(type(record))]
 
 
@@ -457,10 +474,19 @@ class GoogleSheetsApi:
         self._sheets.batchUpdate(spreadsheetId=self._id, body=request).execute()
 
     def read(self, tab: str) -> list[list[str]]:
-        reply = self._sheets.values().get(spreadsheetId=self._id, range=f"'{tab}'").execute()
+        reply = (
+            self._sheets.values()
+            .get(
+                spreadsheetId=self._id,
+                range=f"'{tab}'",
+                valueRenderOption="UNFORMATTED_VALUE",
+                dateTimeRenderOption="FORMATTED_STRING",
+            )
+            .execute()
+        )
         return [[str(cell) for cell in row] for row in reply.get("values", [])]
 
-    def append(self, tab: str, rows: list[list[str]]) -> None:
+    def append(self, tab: str, rows: Sequence[Sequence[Cell]]) -> None:
         self._sheets.values().append(
             spreadsheetId=self._id,
             range=f"'{tab}'!A1",
