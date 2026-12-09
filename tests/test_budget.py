@@ -9,11 +9,11 @@ from typing import Any
 
 import pytest
 
-from klarflux.budget import BUDGET, BudgetCapReached, month_to_date, warning
+from klarflux.budget import BUDGET, month_to_date, warning
 from klarflux.models import Run, RunStatus, RunTrigger
 from klarflux.run import run_and_log
 from klarflux.sheets import SheetsStorage
-from klarflux.storage import InMemoryStorage, Storage
+from klarflux.storage import InMemoryStorage
 from tests import synthetic
 from tests.fake_model import FakeModel
 from tests.fake_sheets import FakeSheetsApi
@@ -73,29 +73,30 @@ def test_month_to_date_counts_the_calendar_month_in_utc() -> None:
     assert month_to_date(costs, START) == Decimal("1.25")
 
 
-def test_a_run_at_the_cap_runs_no_step_and_leaves_a_failed_row() -> None:
-    store = store_spent("10.00", "5.00")
-    called: list[str] = []
+def test_a_run_at_the_cap_collects_without_any_model_call() -> None:
+    from tests.test_run import role_fit_case
 
-    def sources(storage: Storage, today: Any) -> Any:
-        called.append("sources")
-        raise AssertionError("no step may run")
-
-    with pytest.raises(BudgetCapReached) as blocked:
-        run_and_log(synthetic.alert_files(), store, ticking_clock(), env={}, sources=sources)
-    assert called == []
-    assert store.postings == []
+    store, role_fit = role_fit_case()
+    store.runs.extend(store_spent("10.00", "5.00").runs)
+    outcome = run_and_log(
+        synthetic.alert_files(), store, ticking_clock(), texts=None, env={}, role_fit=role_fit
+    )
     logged = store.runs[-1]
     assert len(store.runs) == 3
-    assert logged.status is RunStatus.FAILED
-    assert logged.error_types == ("budget-cap-reached",)
-    assert blocked.value.spent == Decimal("15.00")
+    assert logged.status is RunStatus.PARTIAL
+    assert "budget-cap-reached" in logged.error_types
+    assert logged.cost_eur == 0
+    assert logged.postings_found > 0
+    assert store.role_fits == []
+    (notice,) = [n for n in outcome.notices if "budget is used up" in n]
+    assert "15.00 EUR of 15.00 EUR" in notice
 
 
 def test_the_cap_is_a_setting() -> None:
-    store = store_spent("2.00")
-    with pytest.raises(BudgetCapReached):
-        run_and_log([], store, ticking_clock(), env={"KLARFLUX_MONTHLY_BUDGET_EUR": "2"})
+    outcome = run_and_log(
+        [], store_spent("2.00"), ticking_clock(), env={"KLARFLUX_MONTHLY_BUDGET_EUR": "2"}
+    )
+    assert "budget-cap-reached" in outcome.run.error_types
 
 
 def test_an_invalid_cap_uses_the_default_and_names_the_setting() -> None:
@@ -154,17 +155,14 @@ def test_warning_without_a_positive_cap_stays_silent() -> None:
     assert warning(Decimal(5), Decimal(0)) == []
 
 
-def test_main_fails_the_workflow_with_a_summary(
-    step_summary: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_main_ends_normally_with_a_summary_at_the_cap(step_summary: Path) -> None:
     from klarflux.retrieve import main
 
     store = store_spent("15.00")
-    assert main(lambda folder, sheet: ([], store)) == 1
+    assert main(lambda folder, sheet: ([], store)) == 0
     text = step_summary.read_text(encoding="utf-8")
     assert "`budget-cap-reached`" in text
     assert "monthly AI budget is used up" in text
-    assert store.runs[-1].error_types == ("budget-cap-reached",)
 
 
 def test_sheet_run_costs_read_start_and_cost_and_skip_broken_rows() -> None:

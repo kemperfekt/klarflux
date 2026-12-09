@@ -11,15 +11,16 @@ import os
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date, datetime
+from decimal import Decimal
 from typing import Any
 
 from klarflux import settings
-from klarflux.budget import BUDGET, BudgetCapReached, month_to_date, warning
+from klarflux.budget import BUDGET, CAP_REACHED, cap_reached_notice, month_to_date, warning
 from klarflux.fetching import DEADLINE, NOTICE_TIME_LIMIT
 from klarflux.models import Run
 from klarflux.posting_texts import Reader, run_texts
 from klarflux.retrieval import Retrieval, retrieve
-from klarflux.run_log import Report, build_run, failed_run, now
+from klarflux.run_log import Report, build_run, now
 from klarflux.run_steps import STEPS, Phase
 from klarflux.storage import Storage
 
@@ -50,7 +51,7 @@ class Outcome:
     fetch_time_limit_reached: bool = False
     """True where the run's time limit for fetching skipped remaining fetches (#231)."""
     budget: list[str] = field(default_factory=list)
-    """The notice on the month's AI cost once it reaches 80 % of the cap (#23)."""
+    """The notice on the month's AI cost from 80 % of the cap on, or that it is used up (#23)."""
 
     def reports(self, phases: Sequence[Phase] = tuple(Phase)) -> list[tuple[str, Report]]:
         return reports(self.steps, phases)
@@ -118,10 +119,10 @@ def run_and_log(
     one reader (#219), built from the environment unless ``texts`` is given.
     ``env`` defaults to the process environment; every invalid number in it is
     named once in the notices (#225). All fetches of the run share the time
-    limit ``KLARFLUX_FETCH_MAX_MINUTES`` (#231). A run whose month has used up
-    the AI budget ``KLARFLUX_MONTHLY_BUDGET_EUR`` runs no step, leaves a
-    ``failed`` row and raises ``BudgetCapReached``; otherwise its AI steps
-    share what is left of it (#23).
+    limit ``KLARFLUX_FETCH_MAX_MINUTES`` (#231). The AI steps of the run share
+    what is left of the month's AI budget ``KLARFLUX_MONTHLY_BUDGET_EUR``; when
+    nothing is left at the start, they make no model call, every other step
+    runs, and the row counts ``budget-cap-reached`` (#23).
     """
     unknown = set(factories) - {e.name for e in STEPS if e.phase is not Phase.FINAL}
     if unknown:
@@ -136,16 +137,13 @@ def run_and_log(
     except Exception as failure:
         storage.append_run(build_run(None, started_at, clock(), failure))
         raise
-    if spent >= cap:
-        blocked = failed_run(started_at, clock(), "budget-cap-reached")
-        storage.append_run(blocked)
-        raise BudgetCapReached(blocked, spent, cap)
-    BUDGET.start(cap - spent)
+    capped = [Report(errors={CAP_REACHED: 1})] if spent >= cap else []
+    BUDGET.start(max(cap - spent, Decimal(0)))
     DEADLINE.start(settings.value(env, settings.FETCH_MAX_MINUTES))
     try:
         result = _run_steps(files, storage, started_at.date(), texts, env, factories, steps, done)
     except Exception as failure:
-        reported = [r for _, r in reports(steps)]
+        reported = [*capped, *(r for _, r in reports(steps))]
         retrieved = done[0] if done else None
         queried = _sources_queried(retrieved, steps)
         run = build_run(retrieved, started_at, clock(), failure, reported, queried)
@@ -155,11 +153,11 @@ def run_and_log(
         result,
         started_at,
         clock(),
-        reports=[r for _, r in reports(steps)],
+        reports=[*capped, *(r for _, r in reports(steps))],
         sources_queried=_sources_queried(result, steps),
     )
     storage.append_run(run)
-    budget = warning(spent + run.cost_eur, cap)
+    budget = [cap_reached_notice(spent, cap)] if capped else warning(spent + run.cost_eur, cap)
     return Outcome(result, run, steps, settings.notices(env), DEADLINE.reached, budget)
 
 

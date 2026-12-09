@@ -38,7 +38,6 @@ from collections.abc import Callable, Iterable
 from datetime import date
 
 from klarflux.ats_board import BoardStep
-from klarflux.budget import BudgetCapReached, cap_reached_notice
 from klarflux.career_sitemap import SitemapStep
 from klarflux.logging import guarded, log_event
 from klarflux.must_have_step import MustHaveStep
@@ -102,10 +101,6 @@ def main(
     try:
         files, storage = connector(folder_id, sheet_id)
         outcome = run_and_log(files, storage, now, None, None, **factories)
-    except BudgetCapReached as blocked:
-        log_event("postings.retrieve.budget_cap_reached")
-        write_summary(blocked.run, notices=[cap_reached_notice(blocked.spent, blocked.cap)])
-        return 1
     except Exception as failure:
         write_summary(build_run(None, started_at, now(), failure))
         raise

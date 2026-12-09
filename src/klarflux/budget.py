@@ -1,11 +1,12 @@
 """The monthly AI budget cap (#23, ADR-0007, P7).
 
 Before a run does anything, it sums the AI cost of all run log rows of the
-current calendar month (UTC). At or above the cap, the run runs no step,
-leaves one ``failed`` row with error type ``budget-cap-reached`` and the
-workflow fails. Below the cap, the AI steps of the run share the remaining
+current calendar month (UTC). The AI steps of the run share the remaining
 budget on top of their own per-step caps: before every batch the shared
-budget is checked, so a run crosses the cap by at most one batch.
+budget is checked, so a run crosses the cap by at most one batch. At or above
+the cap, the AI steps make no model call while every other step runs, so no
+alert posting or verdict is lost (owner's decision 2026-12-09); the run log
+row counts ``budget-cap-reached`` and the run is ``partial``.
 
 Amounts in notices are technical figures, never content (P8).
 """
@@ -17,20 +18,8 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from decimal import Decimal
 
-from klarflux.models import Run
-
 WARN_SHARE = Decimal("0.8")
 CAP_REACHED = "budget-cap-reached"
-
-
-class BudgetCapReached(Exception):
-    """The month's AI cost has reached the cap; ``run`` is the run log row left."""
-
-    def __init__(self, run: Run, spent: Decimal, cap: Decimal) -> None:
-        super().__init__(CAP_REACHED)
-        self.run = run
-        self.spent = spent
-        self.cap = cap
 
 
 @dataclass
@@ -74,8 +63,10 @@ def month_to_date(costs: Iterable[tuple[datetime, Decimal]], now: datetime) -> D
 
 def cap_reached_notice(spent: Decimal, cap: Decimal) -> str:
     return (
-        f"The monthly AI budget is used up: {spent:.2f} EUR of {cap:.2f} EUR spent this month; "
-        "no step ran. Raise KLARFLUX_MONTHLY_BUDGET_EUR or wait for the next month."
+        f"The monthly AI budget is used up: {spent:.2f} EUR of {cap:.2f} EUR spent this month. "
+        "Postings were collected and verdicts taken over, but no AI step ran; new postings are "
+        "assessed once budget is available. Raise KLARFLUX_MONTHLY_BUDGET_EUR or wait for the "
+        "next month."
     )
 
 

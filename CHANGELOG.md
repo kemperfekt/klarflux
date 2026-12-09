@@ -8,7 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
-- A monthly AI budget cap (`KLARFLUX_MONTHLY_BUDGET_EUR`, default 15 EUR). A run whose calendar month (UTC) has reached the cap runs no step, leaves a run log row with status `failed` and error type `budget-cap-reached`, and the workflow fails. Below the cap, all AI steps of a run share the remaining budget on top of their own caps. From 80 % of the cap on, the run summary shows the amount spent this month and the cap (#23, ADR-0007).
+- A monthly AI budget cap (`KLARFLUX_MONTHLY_BUDGET_EUR`, default 15 EUR). All AI steps of a run share what is left of the month's budget (calendar month, UTC) on top of their own caps. Once the cap is reached, runs still collect postings, take over verdicts and rewrite the shortlist, but make no model call; the run log row is `partial` with error type `budget-cap-reached`, and the summary names the amount and the cap. From 80 % of the cap on, the run summary shows the amount spent this month and the cap (#23, ADR-0007).
 
 ### Changed
 
