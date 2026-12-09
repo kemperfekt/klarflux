@@ -19,7 +19,7 @@ from klarflux.ats_board import (
     parse_ashby,
     run_step,
 )
-from klarflux.career_sitemap import FetchError
+from klarflux.fetching import FetchError
 from klarflux.models import Source
 from klarflux.posting_texts import text_reader
 from klarflux.retrieve import main

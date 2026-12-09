@@ -9,7 +9,8 @@ from pathlib import Path
 import pytest
 
 from klarflux import remote_board
-from klarflux.career_sitemap import FetchError, SitemapStep, UrlFetcher
+from klarflux.career_sitemap import SitemapStep
+from klarflux.fetching import FetchError, UrlFetcher
 from klarflux.google_drive import Document
 from klarflux.models import (
     CoarseOutcome,
@@ -685,3 +686,20 @@ def test_invalid_environment_numbers_are_named_once_in_the_notices() -> None:
         "KLARFLUX_SITEMAP_DELAY_SECONDS is not a valid number; the default 1.0 is used."
     ]
     assert sum("KLARFLUX_" in n and "not a valid number" in n for n in outcome.notices) == 1
+
+
+def test_an_unhandled_error_reaches_the_log_without_its_message(
+    step_summary: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from klarflux.logging import guarded
+
+    secret = "Synthetic posting text in an error message"
+
+    def connector(folder_id: str, sheet_id: str) -> tuple[Iterable[bytes], Storage]:
+        raise ValueError(secret)
+
+    assert guarded(lambda: main(connector), "postings.retrieve.failed") == 1
+    captured = capsys.readouterr()
+    assert "postings.retrieve.failed error_type=ValueError" in captured.out
+    assert secret not in captured.out + captured.err
+    assert secret not in step_summary.read_text(encoding="utf-8")

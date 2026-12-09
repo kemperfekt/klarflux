@@ -92,6 +92,10 @@ How the result is read:
 
 When a pull request changes a prompt or an evaluation set on purpose, measure the new baseline on its branch with `measure` set and ten runs, take the JSON from the job summary into `eval_baseline.json` and state the old and new floor in the pull request. A floor never drops without that statement.
 
+## Workflows
+
+Every `uses:` in `.github/workflows/` references a full commit SHA with the version as a comment, such as `actions/checkout@<sha> # v7.0.1`, because tags can be moved. Dependabot updates SHA and comment together. `setup-uv` installs a fixed `uv` version (`version:`); Dependabot does not update it, so raise it by hand in every workflow when a newer `uv` is needed. Every job has `timeout-minutes`. `tests/test_workflows.py` checks all three rules.
+
 ## Commit identity and hygiene
 
 All commits use the anonymous GitHub identity of the repository owner:

@@ -31,7 +31,7 @@ from klarflux.evaluation import (
     render,
     run_once,
 )
-from klarflux.logging import log_event
+from klarflux.logging import guarded, log_event
 from tools import eval_steps
 
 BASELINE = Path(__file__).parent.parent / "tests/fixtures/synthetic/eval_baseline.json"
@@ -112,4 +112,4 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(guarded(main, "evaluate.failed"))

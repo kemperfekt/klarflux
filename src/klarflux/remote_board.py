@@ -30,12 +30,10 @@ from klarflux import settings
 from klarflux.ats_board import BoardStep, _excluded, _plain
 from klarflux.career_sitemap import (
     DEFAULT_DELAY_SECONDS,
-    Fetcher,
-    FetchError,
-    UrlFetcher,
     canonical,
     exclusion_rules,
 )
+from klarflux.fetching import DEADLINE, Fetcher, FetchError, TimeLimitReached, UrlFetcher
 from klarflux.models import (
     Posting,
     RoleNameStatus,
@@ -144,7 +142,7 @@ def collect(
     exclusions = exclusion_rules(rules)
     queries = list(names)
     for source in sources:
-        if source.type is not SourceType.PORTAL:
+        if source.type is not SourceType.PORTAL or DEADLINE.expired():
             continue
         step.attempted.add(source.source_id)
         match = ADDRESS.match(source.address.strip())
@@ -178,6 +176,8 @@ def collect(
                         )
                         if text:
                             TEXTS[key] = text
+        except TimeLimitReached:
+            step.attempted.discard(source.source_id)
         except (FetchError, ValueError):
             step.errors["portal-unreadable"] += 1
             step.failed[source.source_id] = "portal-unreadable"

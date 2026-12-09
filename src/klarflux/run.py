@@ -14,6 +14,7 @@ from datetime import date, datetime
 from typing import Any
 
 from klarflux import settings
+from klarflux.fetching import DEADLINE, NOTICE_TIME_LIMIT
 from klarflux.models import Run
 from klarflux.posting_texts import Reader, run_texts
 from klarflux.retrieval import Retrieval, retrieve
@@ -45,6 +46,8 @@ class Outcome:
     """The result of every step, by step name."""
     settings: list[str] = field(default_factory=list)
     """Notices on environment numbers that are invalid and replaced by their default."""
+    fetch_time_limit_reached: bool = False
+    """True where the run's time limit for fetching skipped remaining fetches (#231)."""
 
     def reports(self, phases: Sequence[Phase] = tuple(Phase)) -> list[tuple[str, Report]]:
         return reports(self.steps, phases)
@@ -56,7 +59,8 @@ class Outcome:
 
     @property
     def notices(self) -> list[str]:
-        return [*self.settings, *(n for _, r in self.reports() for n in r.notices)]
+        limit = [NOTICE_TIME_LIMIT] if self.fetch_time_limit_reached else []
+        return [*self.settings, *limit, *(n for _, r in self.reports() for n in r.notices)]
 
 
 def _run_phase(
@@ -109,7 +113,8 @@ def run_and_log(
     without a factory does not run. The steps that read posting texts share
     one reader (#219), built from the environment unless ``texts`` is given.
     ``env`` defaults to the process environment; every invalid number in it is
-    named once in the notices (#225).
+    named once in the notices (#225). All fetches of the run share the time
+    limit ``KLARFLUX_FETCH_MAX_MINUTES`` (#231).
     """
     unknown = set(factories) - {e.name for e in STEPS if e.phase is not Phase.FINAL}
     if unknown:
@@ -118,6 +123,7 @@ def run_and_log(
     started_at = clock()
     steps: dict[str, Any] = {}
     done: list[Retrieval] = []
+    DEADLINE.start(settings.value(env, settings.FETCH_MAX_MINUTES))
     try:
         result = _run_steps(files, storage, started_at.date(), texts, env, factories, steps, done)
     except Exception as failure:
@@ -135,7 +141,7 @@ def run_and_log(
         sources_queried=_sources_queried(result, steps),
     )
     storage.append_run(run)
-    return Outcome(result, run, steps, settings.notices(env))
+    return Outcome(result, run, steps, settings.notices(env), DEADLINE.reached)
 
 
 def _collectors(steps: Mapping[str, Any]) -> list[Any]:

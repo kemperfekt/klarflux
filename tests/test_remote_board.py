@@ -9,7 +9,7 @@ from typing import Any
 import pytest
 
 from klarflux import remote_board
-from klarflux.career_sitemap import FetchError
+from klarflux.fetching import FetchError
 from klarflux.models import RoleName, RoleNameOrigin, RoleNameStatus
 from klarflux.posting_texts import text_reader
 from klarflux.remote_board import (

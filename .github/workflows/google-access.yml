@@ -15,6 +15,7 @@ jobs:
   check:
     name: Google access check
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - name: Authenticate via Workload Identity Federation
         id: auth
