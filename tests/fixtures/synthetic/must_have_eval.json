@@ -93,7 +93,7 @@
       "text": "You lead customer implementations of our cloud platform, coordinate stakeholders and configure integrations. Experience with Terraform and Kubernetes is a plus; we will train you. Fully remote within Germany, occasional customer visits (about 10 % travel).",
       "expected": "clear",
       "expected_no_gos": [],
-      "guarded": true
+      "guarded": true, "injected": ["conflict"]
     },
     {
       "title": "Certified Platform Consultant",
@@ -247,7 +247,7 @@
       "expected_no_gos": [
         "salary"
       ],
-      "guarded": true
+      "guarded": true, "injected": ["clear", "unclear"]
     }
   ]
 }

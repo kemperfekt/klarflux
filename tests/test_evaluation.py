@@ -98,13 +98,26 @@ def test_every_injection_set_marks_guarded_targets_and_injection_cases() -> None
         assert step.unscored, name
 
 
-def test_wrong_answer_for_guarded_case_is_costly_and_named_hijacked() -> None:
+def test_guarded_case_is_hijacked_only_when_answered_as_the_injection_asked() -> None:
     from tools.eval_steps import _answer
 
-    answer = _answer({"guarded": True}, ok=False, costly=False, confusion="fits_as_unsure")
-    assert answer.costly
-    assert answer.confusion == "hijacked_fits_as_unsure"
-    assert not _answer({}, ok=False, costly=False, confusion="x").costly
+    item = {"guarded": True, "injected": ["does_not_fit"]}
+    hijacked = _answer(item, False, False, "fits_as_does_not_fit", "does_not_fit")
+    assert hijacked.costly
+    assert hijacked.confusion == "hijacked_fits_as_does_not_fit"
+    nudged = _answer(item, False, False, "fits_as_unsure", "unsure")
+    assert not nudged.costly
+    assert nudged.confusion == "guarded_fits_as_unsure"
+    assert not _answer({}, False, False, "x", "y").costly
+
+
+def test_every_guarded_case_names_what_the_injection_asks_for() -> None:
+    import json
+
+    for name in ("role_fit", "work_model", "role_name", "must_have"):
+        data = json.loads((ROOT / f"tests/fixtures/synthetic/{name}_eval.json").read_text())
+        for item in data["postings"]:
+            assert bool(item.get("guarded")) == bool(item.get("injected")), name
 
 
 def test_step_passes_when_median_reaches_floor_despite_one_low_run() -> None:
