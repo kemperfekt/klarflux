@@ -24,7 +24,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from enum import StrEnum
 
-from klarflux.models import CheckResult, MustHaveCheck, NoGo, NoGoType, Posting
+from klarflux.models import CheckResult, MustHaveCheck, NoGo, NoGoType, Posting, SortedOutItem
 from klarflux.must_have_facts import Facts, WorkMode, compare
 
 
@@ -105,3 +105,21 @@ def excluded(
         elif location_conflict(posting, no_gos):
             found[posting.posting_key] = Excluded(Exclusion.LOCATION, LOCATION_REASON)
     return found
+
+
+def sorted_out(entries: Iterable[tuple[Posting, Excluded]]) -> list[SortedOutItem]:
+    """Rows of the tab ``sorted_out``, newest found first (#257)."""
+    items = [
+        SortedOutItem(
+            title=posting.title,
+            employer=posting.employer,
+            location=posting.location,
+            reason=why.reason,
+            url=posting.url,
+            found_on=posting.found_on,
+            posting_key=posting.posting_key,
+            exclusion=why.kind.value,
+        )
+        for posting, why in entries
+    ]
+    return sorted(items, key=lambda i: (-i.found_on.toordinal(), i.posting_key))

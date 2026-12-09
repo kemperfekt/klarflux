@@ -37,7 +37,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 
 from klarflux.copies import CopyMatch, copies_of, dismissed, groups
-from klarflux.exclusions import Excluded, Exclusion, excluded
+from klarflux.exclusions import Excluded, Exclusion, excluded, sorted_out
 from klarflux.models import (
     APPLY_DECISIONS,
     PENDING_STATUSES,
@@ -53,7 +53,6 @@ from klarflux.models import (
     RoleFitResult,
     RoleNameMatch,
     ShortlistItem,
-    SortedOutItem,
     Verdict,
     WorkModelAssessment,
     WorkModelLevel,
@@ -246,24 +245,6 @@ def build(
     ]
 
 
-def sorted_out(selection: Selection) -> list[SortedOutItem]:
-    """Postings left out because of a no-go, newest found first (#257)."""
-    items = [
-        SortedOutItem(
-            title=posting.title,
-            employer=posting.employer,
-            location=posting.location,
-            reason=why.reason,
-            url=posting.url,
-            found_on=posting.found_on,
-            posting_key=posting.posting_key,
-            exclusion=why.kind.value,
-        )
-        for posting, why in selection.sorted_out
-    ]
-    return sorted(items, key=lambda i: (-i.found_on.toordinal(), i.posting_key))
-
-
 @dataclass
 class ShortlistStep:
     """Outcome of the shortlist step: the number of entries written, copies left out."""
@@ -310,7 +291,7 @@ def run_step(storage: Storage) -> ShortlistStep:
     step.dealt_with = selection.dealt_with
     step.copies_merged = sum(item.copies or 0 for item in items)
     try:
-        storage.replace_sorted_out(sorted_out(selection))
+        storage.replace_sorted_out(sorted_out(selection.sorted_out))
     except Exception:
         step.notices.append(NOTICE_SORTED_OUT_FAILED)
     step.must_have_excluded = selection.excluded[Exclusion.MUST_HAVE]
