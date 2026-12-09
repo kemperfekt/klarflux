@@ -407,6 +407,20 @@ class SheetsStorage:
     def append_run(self, run: Run) -> None:
         self.api.append("runs", [to_row(run)])
 
+    def run_costs(self) -> list[tuple[datetime, Decimal]]:
+        """Read only start time and cost, so older rows count even if other cells changed."""
+        rows = self.api.read("runs")
+        if not rows or "started_at" not in rows[0] or "cost_eur" not in rows[0]:
+            return []
+        started, cost = rows[0].index("started_at"), rows[0].index("cost_eur")
+        found = []
+        for row in rows[1:]:
+            try:
+                found.append((datetime.fromisoformat(row[started]), Decimal(row[cost] or "0")))
+            except (IndexError, ValueError, ArithmeticError):
+                continue
+        return found
+
 
 class GoogleSheetsApi:
     """SheetsApi backed by the Google Sheets API (Application Default Credentials)."""

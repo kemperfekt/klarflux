@@ -14,7 +14,7 @@ Every tab has exactly one writer.
 | `rules` | Keyword rules for hard exclusions (ADR-0020) | `Rule` | Claude in the chat, after the candidate's approval | System |
 | `postings` | Posting inventory, with the result of coarse qualification | `Posting` | System | Candidate, Claude |
 | `review_queue` | Postings handed over to fine qualification | `ReviewItem` | System | Predecessor solution |
-| `runs` | Run log | `Run` | System | Candidate, Claude |
+| `runs` | Run log | `Run` | System | Candidate, Claude, system (monthly AI cost, #23) |
 | `role_fit` | Role fit of postings against the role profile, shadow mode (ADR-0020) | `RoleFitResult` | System | Candidate, Claude |
 | `verdicts` | The candidate's verdicts on postings, taken over from the verdict inbox (#94) | `PostingVerdict` | System | Candidate, Claude |
 | `shortlist` | Open postings, strictly ranked for applications; rewritten in every run (#123) | `ShortlistItem` | System | Candidate, Claude |

@@ -67,5 +67,6 @@ jobs:
           KLARFLUX_MUST_HAVE_MAX_POSTINGS: ${{ vars.KLARFLUX_MUST_HAVE_MAX_POSTINGS }}
           KLARFLUX_MUST_HAVE_MAX_COST_EUR: ${{ vars.KLARFLUX_MUST_HAVE_MAX_COST_EUR }}
           KLARFLUX_FETCH_MAX_MINUTES: ${{ vars.KLARFLUX_FETCH_MAX_MINUTES }}
+          KLARFLUX_MONTHLY_BUDGET_EUR: ${{ vars.KLARFLUX_MONTHLY_BUDGET_EUR }}
           KLARFLUX_RUN_TRIGGER: ${{ inputs.trigger }}
         run: uv run --no-dev python -m klarflux.retrieve

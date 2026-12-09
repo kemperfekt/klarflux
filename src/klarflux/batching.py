@@ -21,6 +21,7 @@ from typing import Protocol
 from pydantic import ValidationError
 
 from klarflux.ai import Completion, Model, ModelError, Prices
+from klarflux.budget import BUDGET
 from klarflux.models import Posting, Source
 from klarflux.storage import Storage
 
@@ -244,7 +245,8 @@ def run_batches[Entry: Numbered](
 
     The model is created at the first batch, so a run without a batch needs
     none; an error creating it is raised to the step. Before every batch the
-    cost cap is checked, so no posting text is read once it is reached. Failed
+    cost cap and the run's share of the monthly budget (#23) are checked, so
+    no posting text is read once either is reached. Failed
     calls are counted by kind; every batch with postings missing from the
     answer is counted once as ``<step>-invalid-<kind>``.
     """
@@ -260,7 +262,7 @@ def run_batches[Entry: Numbered](
     pending = batches(postings, text_for, max_count, without_text=skip if without_text else None)
     model: Model | None = None
     while done < len(postings):
-        if loop.cost_eur >= max_cost_eur:
+        if loop.cost_eur >= max_cost_eur or BUDGET.used_up():
             loop.stopped_by_cap = True
             break
         formed = next(pending, None)
@@ -278,7 +280,9 @@ def run_batches[Entry: Numbered](
             loop.failures[error.kind(call.step)] += 1
             continue
         loop.calls += 1
-        loop.cost_eur += prices.cost(completion)
+        cost = prices.cost(completion)
+        loop.cost_eur += cost
+        BUDGET.add(cost)
         loop.max_output_tokens = max(loop.max_output_tokens, completion.output_tokens)
         loop.with_text += sum(1 for text in texts if text)
         answers = call.parse(completion.text, len(batch))
