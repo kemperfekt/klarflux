@@ -292,6 +292,53 @@ def latest_verdicts(verdicts: Sequence[PostingVerdict]) -> dict[str, PostingVerd
     return latest
 
 
+# Application status (ADR-0030, #108)
+
+
+class ApplicationStatus(StrEnum):
+    """What happened after the candidate's apply decision (ADR-0030)."""
+
+    QUESTION_SENT = "question_sent"
+    ANSWER_RECEIVED = "answer_received"
+    APPLIED = "applied"
+    INTERVIEW = "interview"
+    OFFER = "offer"
+    REJECTED = "rejected"
+    WITHDRAWN = "withdrawn"
+
+
+PENDING_STATUSES = (ApplicationStatus.QUESTION_SENT, ApplicationStatus.ANSWER_RECEIVED)
+"""Statuses that keep a posting on the shortlist; every other status takes it off."""
+
+
+class ApplicationEvent(Record):
+    """One application event of a posting, given in the chat (ADR-0030, #108).
+
+    Taken over from the verdict inbox by a run and only appended; the latest
+    event per posting is its application status.
+    """
+
+    posting_key: Text
+    given_on: date
+    status: ApplicationStatus
+    note: Text | None = None
+    taken_over_on: date
+
+    def identity(self) -> tuple[str, date, ApplicationStatus, str | None]:
+        """What makes an event the same event, independent of when it was taken over."""
+        return (self.posting_key, self.given_on, self.status, self.note)
+
+
+def latest_statuses(events: Sequence[ApplicationEvent]) -> dict[str, ApplicationStatus]:
+    """The application status per posting: the latest event, later entries win ties."""
+    latest: dict[str, ApplicationEvent] = {}
+    for event in events:
+        current = latest.get(event.posting_key)
+        if current is None or event.given_on >= current.given_on:
+            latest[event.posting_key] = event
+    return {key: event.status for key, event in latest.items()}
+
+
 class ReviewItem(Record):
     """A posting handed over to fine qualification."""
 
@@ -414,6 +461,9 @@ class Run(Record):
     validation_dismissed_conflict: Count = 0
     copies_dismissed_by_link: Count = 0
     copies_dismissed_by_title: Count = 0
+    application_events_taken_over: Count = 0
+    postings_dealt_with: Count = 0
+    copies_merged: Count = 0
 
     @model_validator(mode="after")
     def _check(self) -> Self:
@@ -474,6 +524,8 @@ class ShortlistItem(Record):
     role_level: Level | None = None
     work_model: WorkModelLevel | None = None
     role_name: Text | None = None
+    status: ApplicationStatus | None = None
+    copies: Annotated[int, Field(ge=1)] | None = None
 
 
 # Role names (#143)

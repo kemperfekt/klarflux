@@ -52,6 +52,7 @@ def render(
         ("Role fit from title only", str(run.postings_classified - run.postings_with_text)),
         ("AI cost (EUR, estimate)", f"{run.cost_eur:.4f}"),
         ("Verdicts taken over", str(run.verdicts_taken_over)),
+        ("Application events taken over", str(run.application_events_taken_over)),
         ("Sources taken over", str(run.sources_taken_over)),
         ("Pages fetched", str(run.pages_fetched)),
         ("Pages skipped early", str(run.pages_skipped)),
@@ -59,6 +60,8 @@ def render(
         ("Job board postings skipped early", str(run.board_postings_skipped)),
         ("Work models assessed", str(run.work_models_assessed)),
         ("Shortlist entries", str(run.shortlist_entries)),
+        ("Left out: applied or closed", str(run.postings_dealt_with)),
+        ("Open copies merged", str(run.copies_merged)),
         ("Dismissed copies left out: same link", str(run.copies_dismissed_by_link)),
         (
             "Dismissed copies left out: same employer and title",

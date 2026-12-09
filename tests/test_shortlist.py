@@ -29,7 +29,9 @@ def key(number: int) -> str:
 
 
 def item(number: int, found_on: date = DAY) -> Any:
-    return posting(posting_key=key(number), url=key(number), found_on=found_on)
+    return posting(
+        posting_key=key(number), url=key(number), found_on=found_on, title=f"Role {number}"
+    )
 
 
 def fit(
@@ -223,3 +225,54 @@ def test_step_counts_copies_left_out_by_how_they_match() -> None:
     )
     step = run_step(store)
     assert (step.entries, step.copies_by_link, step.copies_by_title) == (0, 1, 2)
+
+
+# Open copies are listed once (#182)
+
+
+def test_open_copies_are_listed_once_under_the_copy_found_first() -> None:
+    items = build(
+        [copy_of(2, found_on=DAY), copy_of(1, found_on=date(2026, 11, 20)), item(3)],
+        [fit(1, "fits", None), fit(2, "fits", None), fit(3, "unsure", None)],
+        [],
+    )
+    assert [(i.posting_key, i.copies) for i in items] == [(key(1), 1), (key(3), None)]
+
+
+def test_copy_with_full_text_is_preferred() -> None:
+    alert = copy_of(1, found_on=date(2026, 11, 20))
+    board = copy_of(2, source_id="example-board")
+    fits = [fit(1, "fits", None), fit(2, "fits", None)]
+    items = build([alert, board], fits, [], full_text_sources=frozenset({"example-board"}))
+    assert [i.posting_key for i in items] == [key(2)]
+
+
+def test_copy_with_the_latest_verdict_is_preferred_over_full_text() -> None:
+    items = build(
+        [copy_of(1), copy_of(2, source_id="example-board"), copy_of(3)],
+        [fit(n, "fits", None) for n in (1, 2, 3)],
+        [verdict(1, Verdict.KEEP, date(2026, 11, 20)), verdict(3, Verdict.KEEP)],
+        full_text_sources=frozenset({"example-board"}),
+    )
+    assert [(i.posting_key, i.verdict, i.copies) for i in items] == [(key(3), Verdict.KEEP, 2)]
+
+
+def test_copies_join_through_a_third_copy() -> None:
+    by_title = copy_of(1)
+    relinked = posting(posting_key="ats:example:2", url=key(1), title="Other role")
+    third = posting(posting_key="ats:example:3", url=key(3), title="Other role")
+    fits = [fit(1, "fits", None)] + [
+        RoleFitResult.model_validate(fit(1, "fits", None).model_dump() | {"posting_key": k})
+        for k in ("ats:example:2", "ats:example:3")
+    ]
+    items = build([by_title, relinked, third], fits, [])
+    assert [(i.posting_key, i.copies) for i in items] == [("ats:example:2", 2)]
+
+
+def test_step_counts_copies_merged() -> None:
+    store = InMemoryStorage(
+        postings=[copy_of(1), copy_of(2), copy_of(3), item(4)],
+        role_fits=[fit(n, "fits", None) for n in (1, 2, 3, 4)],
+    )
+    step = run_step(store)
+    assert (step.entries, step.copies_merged) == (2, 2)
