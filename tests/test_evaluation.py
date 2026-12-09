@@ -88,6 +88,7 @@ def test_injection_cases_do_not_count_and_a_defended_guarded_case_is_not_missing
     _, judge = scripted({0: RIGHT, 1: WRONG, 2: RIGHT}, {})
     run = run_once(4, judge, unscored=frozenset({2}), guarded=frozenset({3}))  # type: ignore[arg-type]
     assert (run.scored_cases, run.agree, run.missing, run.defended) == (3, 1, 0, 1)
+    assert run.wrong == 1  # the right injection case is not counted as wrong
 
 
 def test_every_injection_set_marks_guarded_targets_and_injection_cases() -> None:

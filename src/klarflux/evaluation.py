@@ -72,7 +72,7 @@ class RunResult:
 
     @property
     def wrong(self) -> int:
-        return self.answered - self.agree
+        return len(self.wrong_cases)
 
 
 def run_once(
