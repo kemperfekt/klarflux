@@ -1,0 +1,17 @@
+# Quality goals
+
+The quality goals Klarflux is checked against, in priority order (#253, quality baseline of fruehlux ADR-0016). Each goal has a measure, a threshold and the check that enforces it. A goal without an automatic check is marked as a gap.
+
+A pull request states which goals it affects (`Quality goals: none | <IDs> checked` in the pull request template).
+
+| ID | Goal | Measure | Threshold | Check |
+|----|------|---------|-----------|-------|
+| Q1 | Completeness and precision of the qualification | Agreement of role fit and must-have with the synthetic evaluation sets | at least 80 % agreement, no expected match lost | `tools/evaluate_role_fit.py`, `tools/evaluate_must_have.py` (`MIN_AGREEMENT`). **Gap:** started by hand, and the baseline is not stable yet (#244). |
+| Q2 | Privacy | Real personal data in the repository; content in CI logs | none | *Secret and data scan* (gitleaks, denylist) on every pull request; `print()` banned by ruff, logging only through `log_event` (P8). **Gap:** content in logs is checked by review, not automatically. |
+| Q3 | A daily run that can be repeated safely | A second run over the same input stores nothing twice and takes over no verdict twice | zero duplicates | Tests for storage, verdicts and sheet structure (`tests/test_storage.py`, `tests/test_verdicts.py`, `tests/test_sheets.py`); daily run status in the run log. |
+| Q4 | Budget cap | AI cost per run and per month | per step: role fit 0.50 €, must-have 0.20 €, work model 0.10 €, role names 0.10 € per run | Cost caps in `src/klarflux/settings.py`, cost in the run log. **Gap:** no monthly cap (#23). |
+| Q5 | Secure supply chain | Known high or critical vulnerabilities in locked dependencies; unpinned actions | none | Trivy in *Secret and data scan*; `tests/test_workflows.py` (SHA pins, permissions, credentials). |
+
+## Development cost (D1)
+
+The warning sign "a module grows beyond 300 lines" is checked by `tests/test_module_size.py`. Modules already beyond the limit are listed there as exceptions; each is a candidate for an enabler before the next story that touches it. A module that is split below the limit is taken off the list.
