@@ -32,13 +32,13 @@ from klarflux.evaluation import (
     run_once,
 )
 from klarflux.logging import log_event
-from tools.eval_steps import STEPS
+from tools import eval_steps
 
 BASELINE = Path(__file__).parent.parent / "tests/fixtures/synthetic/eval_baseline.json"
 
 
 def evaluate(name: str, runs: int) -> tuple[int, list[RunResult]]:
-    step = STEPS[name]()
+    step = eval_steps.STEPS[name]()
     judge = step.judge(model_from_env)
     results = []
     for number in range(1, runs + 1):
@@ -63,11 +63,11 @@ def evaluate(name: str, runs: int) -> tuple[int, list[RunResult]]:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--runs", type=int, default=3)
-    parser.add_argument("--steps", default=",".join(STEPS))
+    parser.add_argument("--steps", default=",".join(eval_steps.STEPS))
     parser.add_argument("--measure", action="store_true")
     args = parser.parse_args(argv)
     names = [n for n in args.steps.split(",") if n]
-    unknown = [n for n in names if n not in STEPS]
+    unknown = [n for n in names if n not in eval_steps.STEPS]
     if unknown or args.runs < 1:
         parser.error(f"unknown steps {unknown} or runs below 1")
 
@@ -90,8 +90,7 @@ def main(argv: list[str] | None = None) -> int:
             "min_agree": min(r.agree for r in results),
         }
         log_event(
-            "evaluate.step",
-            step=name,
+            f"{name}.evaluate_result",
             passed=verdict.passed,
             runs=len(results),
             median_agree=verdict.median_agree,

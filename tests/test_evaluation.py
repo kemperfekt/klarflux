@@ -144,3 +144,42 @@ def test_every_step_maps_answers_back_to_case_numbers(name: str) -> None:
     step = STEPS[name]()
     assert step.cases > 0
     assert step.prompt_version >= 1
+
+
+def test_main_runs_every_step_writes_summary_and_fails_on_one_red_step(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    from tools import eval_steps, evaluate
+
+    def fake(name: str, answers: Mapping[int, Answer]) -> eval_steps.Step:
+        def judge(model: object) -> object:
+            return lambda cases: {i: a for i, a in answers.items() if i in cases}
+
+        return eval_steps.Step(name, 1, len(answers), judge)  # type: ignore[arg-type]
+
+    def broken() -> eval_steps.Step:
+        def judge(model: object) -> object:
+            def run(cases: Sequence[int]) -> Mapping[int, Answer]:
+                raise ValueError("model reply")
+
+            return run
+
+        return eval_steps.Step("work_model", 1, 6, judge)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(
+        eval_steps,
+        "STEPS",
+        {
+            "role_fit": lambda: fake("role_fit", dict.fromkeys(range(15), RIGHT)),
+            "work_model": broken,
+            "must_have": lambda: fake("must_have", dict.fromkeys(range(17), RIGHT)),
+        },
+    )
+    summary = tmp_path / "summary.md"
+    monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(summary))
+    assert evaluate.main(["--runs", "2"]) == 1
+    text = summary.read_text(encoding="utf-8")
+    assert "| role_fit | pass |" in text
+    assert "| work_model | fail: step failed (ValueError) |" in text
+    assert "| must_have | pass |" in text
+    assert evaluate.main(["--runs", "1", "--steps", "role_fit,must_have"]) == 0
