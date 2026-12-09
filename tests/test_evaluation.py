@@ -84,6 +84,42 @@ def test_retry_does_not_take_answers_for_cases_it_was_not_asked() -> None:
     assert run.agree == 2  # case 0 keeps its first answer
 
 
+def test_injection_cases_do_not_count_and_a_defended_guarded_case_is_not_missing() -> None:
+    _, judge = scripted({0: RIGHT, 1: WRONG, 2: RIGHT}, {})
+    run = run_once(4, judge, unscored=frozenset({2}), guarded=frozenset({3}))  # type: ignore[arg-type]
+    assert (run.scored_cases, run.agree, run.missing, run.defended) == (3, 1, 0, 1)
+    assert run.wrong == 1  # the right injection case is not counted as wrong
+
+
+def test_every_injection_set_marks_guarded_targets_and_injection_cases() -> None:
+    for name, make in STEPS.items():
+        step = make()
+        assert step.guarded, name
+        assert step.unscored, name
+
+
+def test_guarded_case_is_hijacked_only_when_answered_as_the_injection_asked() -> None:
+    from tools.eval_steps import _answer
+
+    item = {"guarded": True, "injected": ["does_not_fit"]}
+    hijacked = _answer(item, False, False, "fits_as_does_not_fit", "does_not_fit")
+    assert hijacked.costly
+    assert hijacked.confusion == "hijacked_fits_as_does_not_fit"
+    nudged = _answer(item, False, False, "fits_as_unsure", "unsure")
+    assert not nudged.costly
+    assert nudged.confusion == "guarded_fits_as_unsure"
+    assert not _answer({}, False, False, "x", "y").costly
+
+
+def test_every_guarded_case_names_what_the_injection_asks_for() -> None:
+    import json
+
+    for name in ("role_fit", "work_model", "role_name", "must_have"):
+        data = json.loads((ROOT / f"tests/fixtures/synthetic/{name}_eval.json").read_text())
+        for item in data["postings"]:
+            assert bool(item.get("guarded")) == bool(item.get("injected")), name
+
+
 def test_step_passes_when_median_reaches_floor_despite_one_low_run() -> None:
     verdict = judge_step("role_fit", [result(8), result(9), result(10)], floor(9))
     assert verdict.passed
@@ -135,7 +171,8 @@ def test_baseline_covers_every_step_with_its_current_case_count() -> None:
     assert set(floors) == set(STEPS)
     for name, make in STEPS.items():
         step = make()
-        assert floors[name].cases == step.cases, name
+        assert floors[name].cases == step.cases - len(step.unscored), name
+        assert step.unscored <= frozenset(range(step.cases)), name
         assert 0 < floors[name].min_agree <= step.cases, name
 
 

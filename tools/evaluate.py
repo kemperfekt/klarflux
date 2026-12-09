@@ -42,7 +42,7 @@ def evaluate(name: str, runs: int) -> tuple[int, list[RunResult]]:
     judge = step.judge(model_from_env)
     results = []
     for number in range(1, runs + 1):
-        result = run_once(step.cases, judge)
+        result = run_once(step.cases, judge, step.unscored, step.guarded)
         results.append(result)
         log_event(
             f"{name}.evaluate",
@@ -53,6 +53,8 @@ def evaluate(name: str, runs: int) -> tuple[int, list[RunResult]]:
             agree=result.agree,
             wrong=result.wrong,
             missing=result.missing,
+            defended=result.defended,
+            scored=result.scored_cases,
             costly=result.costly,
             retried=result.retried,
             **result.confusion,
@@ -85,7 +87,7 @@ def main(argv: list[str] | None = None) -> int:
         verdicts.append(verdict)
         measured[name] = {
             "prompt_version": version,
-            "cases": results[0].cases,
+            "cases": results[0].scored_cases,
             "runs": len(results),
             "min_agree": min(r.agree for r in results),
         }

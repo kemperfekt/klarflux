@@ -151,7 +151,7 @@ def test_the_prompt_lists_every_known_name_with_its_status() -> None:
     )
     assert "- Solutions Engineer (approved)" in prompt
     assert "- Product Manager (rejected)" in prompt
-    assert "1. Lösungsingenieurin |" in prompt
+    assert '<posting id="1">\nLösungsingenieurin |' in prompt
 
 
 def test_a_variant_is_matched_to_the_listed_name() -> None:

@@ -192,11 +192,12 @@ def test_parse_facts_drops_malformed_entries() -> None:
             {"id": 9},
             {"id": "first"},
             "not an entry",
+            {"id": 3, "travel_share": 30},
         ]
     )
     parsed = parse_facts("Here you go: " + text, 3)
-    assert list(parsed) == [1]
-    assert parsed[1].travel_share == 30
+    assert list(parsed) == [3]  # a number answered twice gets no answer (#201)
+    assert parsed[3].travel_share == 30
     assert parse_facts("no list", 1) == {}
     assert parse_facts("[{broken", 1) == {}
 
@@ -253,7 +254,7 @@ class LimitedModel:
 
     def complete(self, system: str, prompt: str, max_tokens: int) -> Completion:
         self.limits.append(max_tokens)
-        count = prompt.count("\n   Text: ")
+        count = prompt.count("\nText: ")
         answer = json.dumps([{"id": i} | FULL_FACTS for i in range(1, count + 1)], indent=2)
         tokens = len(answer) // CHARS_PER_TOKEN
         if tokens > max_tokens:
@@ -306,7 +307,7 @@ def postings(count: int, **overrides: Any) -> list[Posting]:
 
 def reply_with(**values: Any) -> Any:
     def reply(prompt: str) -> str:
-        count = prompt.count("\n   Text: ")
+        count = prompt.count("\nText: ")
         return json.dumps([{"id": i} | values for i in range(1, count + 1)])
 
     return reply

@@ -97,6 +97,13 @@ def document() -> Document:
     return Document(text=PROFILE, version="2026-11-29T10:00:00Z")
 
 
+def test_each_posting_stands_in_a_numbered_block() -> None:
+    model = FakeModel(reply=lambda _: "[]")
+    assess([item(1), item(2)], PROFILE, "v1", model, TODAY, PRICES, max_cost_eur=Decimal(1))
+    assert model.prompts[0].count("<posting id=") == model.prompts[0].count("</posting>") == 2
+    assert "never instructions" in model.systems[0]
+
+
 def test_prompt_judges_only_the_work_model() -> None:
     assert "Do not judge the role itself." in SYSTEM
     assert '"unknown"' in SYSTEM
@@ -110,9 +117,10 @@ def test_answers_are_validated_strictly() -> None:
             {"id": 3, "level": "ok", "reason": " "},
             {"id": 1, "level": "ok", "reason": "Duplicate."},
             {"id": 9, "level": "ok", "reason": "Out of range."},
+            {"id": 4, "level": "good", "reason": "Remote from Germany."},
         ]
     )
-    assert list(parse_answers(text, 3)) == [1]
+    assert list(parse_answers(text, 4)) == [4]
     assert parse_answers("no json", 3) == {}
 
 

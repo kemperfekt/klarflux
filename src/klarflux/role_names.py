@@ -39,7 +39,7 @@ from pydantic import BaseModel, ValidationError, model_validator
 
 from klarflux import settings
 from klarflux.ai import Model, Prices
-from klarflux.batching import Call, TextFor, run_batches, text_reader_for
+from klarflux.batching import Call, TextFor, posting_blocks, run_batches, text_reader_for
 from klarflux.batching import parse_answers as parse_entries
 from klarflux.google_drive import Document
 from klarflux.models import (
@@ -58,7 +58,7 @@ from klarflux.models import (
 from klarflux.sanitize import clean_text
 from klarflux.storage import Storage
 
-PROMPT_VERSION = 1
+PROMPT_VERSION = 2
 BATCH_SIZE = 10
 MAX_TOKENS = 2000
 FIELDS = {"name", "origin", "status", "example_posting_key", "reason", "added_on"}
@@ -105,13 +105,12 @@ def build_prompt(
     names: Sequence[RoleName], postings: Sequence[Posting], texts: Sequence[str | None] = ()
 ) -> str:
     known = [f"- {n.name} ({n.status.value})" for n in names]
-    lines = []
-    for i, p in enumerate(postings, 1):
-        lines.append(f"{i}. {p.title} | {p.employer} | {p.location or 'unknown'}")
-        text = texts[i - 1] if i <= len(texts) else None
-        if text:
-            lines.append(f"   Text: {text}")
-    return "Known role names:\n" + "\n".join(known) + "\n\nPostings:\n" + "\n".join(lines)
+    return (
+        "Known role names:\n"
+        + "\n".join(known)
+        + "\n\nPostings:\n"
+        + posting_blocks(postings, texts)
+    )
 
 
 def _valid(answer: Answer) -> bool:
