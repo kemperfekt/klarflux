@@ -40,6 +40,7 @@ ROLE_NAME_MAX_COST_EUR = Setting("KLARFLUX_ROLE_NAME_MAX_COST_EUR", Decimal("0.1
 MUST_HAVE_MAX_POSTINGS = Setting("KLARFLUX_MUST_HAVE_MAX_POSTINGS", 100)
 MUST_HAVE_MAX_COST_EUR = Setting("KLARFLUX_MUST_HAVE_MAX_COST_EUR", Decimal("0.20"))
 FETCH_MAX_MINUTES = Setting("KLARFLUX_FETCH_MAX_MINUTES", 15.0)
+MONTHLY_BUDGET_EUR = Setting("KLARFLUX_MONTHLY_BUDGET_EUR", Decimal("15"))
 
 SETTINGS: tuple[Setting[int] | Setting[float] | Setting[Decimal], ...] = (
     DELAY_SECONDS,
@@ -52,6 +53,7 @@ SETTINGS: tuple[Setting[int] | Setting[float] | Setting[Decimal], ...] = (
     MUST_HAVE_MAX_POSTINGS,
     MUST_HAVE_MAX_COST_EUR,
     FETCH_MAX_MINUTES,
+    MONTHLY_BUDGET_EUR,
 )
 
 

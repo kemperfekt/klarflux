@@ -9,6 +9,8 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass, field
+from datetime import datetime
+from decimal import Decimal
 from typing import Protocol
 
 from klarflux.models import (
@@ -189,6 +191,10 @@ class Storage(Protocol):
         """Add an entry to the run log."""
         ...
 
+    def run_costs(self) -> list[tuple[datetime, Decimal]]:
+        """Start time and AI cost of every run log row that has both (#23)."""
+        ...
+
 
 @dataclass
 class InMemoryStorage:
@@ -347,6 +353,9 @@ class InMemoryStorage:
 
     def replace_verdict_rejects(self, lines: Sequence[RejectedVerdictLine]) -> None:
         self.verdict_rejects = list(lines)
+
+    def run_costs(self) -> list[tuple[datetime, Decimal]]:
+        return [(r.started_at, r.cost_eur) for r in self.runs]
 
     def append_run(self, run: Run) -> None:
         if any(r.run_id == run.run_id for r in self.runs):

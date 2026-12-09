@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- A monthly AI budget cap (`KLARFLUX_MONTHLY_BUDGET_EUR`, default 15 EUR). A run whose calendar month (UTC) has reached the cap runs no step, leaves a run log row with status `failed` and error type `budget-cap-reached`, and the workflow fails. Below the cap, all AI steps of a run share the remaining budget on top of their own caps. From 80 % of the cap on, the run summary shows the amount spent this month and the cap (#23, ADR-0007).
+
 ### Changed
 
 - The workflow *Evaluate role fit* is a gate whose result can be trusted: it runs each AI step several times (three by default), asks unanswered cases once more, counts missing answers apart from wrong ones, and judges the median agreement against the floor measured on `main` instead of a fixed 80 % from a single run. Every step runs, even when an earlier one fails, and the job summary shows one row per step with the unstable cases (#244).
