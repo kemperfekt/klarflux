@@ -175,6 +175,8 @@ class Loop:
     cost_eur: Decimal = Decimal(0)
     stopped_by_cap: bool = False
     with_text: int = 0
+    max_output_tokens: int = 0
+    """Largest answer of a batch in tokens, to see how close answers come to the limit."""
 
 
 def run_batches[Entry: Numbered](
@@ -226,6 +228,7 @@ def run_batches[Entry: Numbered](
             continue
         loop.calls += 1
         loop.cost_eur += prices.cost(completion)
+        loop.max_output_tokens = max(loop.max_output_tokens, completion.output_tokens)
         loop.with_text += sum(1 for text in texts if text)
         answers = call.parse(completion.text, len(batch))
         if len(answers) < len(batch):

@@ -72,6 +72,8 @@ class MustHaveStep:
     conflicts: int = 0
     without_text: int = 0
     cost_eur: Decimal = Decimal(0)
+    max_output_tokens: int = 0
+    """Largest answer of a batch in tokens; shows how close answers come to the limit."""
     validation: Validation = field(default_factory=Validation)
     errors: Counter[str] = field(default_factory=Counter)
     notices: list[str] = field(default_factory=list)
@@ -170,6 +172,7 @@ def run_step(
         step.status = STATUS_NO_MODEL
         return step
     step.cost_eur = outcome.cost_eur
+    step.max_output_tokens = outcome.max_output_tokens
     step.errors.update(outcome.failures)
     try:
         storage.append_must_have_checks(outcome.results)

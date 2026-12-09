@@ -190,6 +190,7 @@ def _must_have(s: MustHaveStep) -> Report:
             "conflicts": s.conflicts,
             "without_text": s.without_text,
             **validation,
+            "max_output_tokens": s.max_output_tokens,
             "notices": len(s.notices),
         },
         notices=s.notices,
