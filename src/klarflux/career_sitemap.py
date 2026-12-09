@@ -29,23 +29,27 @@ from __future__ import annotations
 import html as html_lib
 import json
 import re
-import time
-import urllib.error
-import urllib.request
 import xml.etree.ElementTree as ElementTree
 from collections import Counter
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from datetime import date
 from fnmatch import fnmatchcase
 from html.parser import HTMLParser
-from typing import Protocol
 from urllib.parse import parse_qsl, unquote, urlencode, urljoin, urlsplit, urlunsplit
 from urllib.robotparser import RobotFileParser
 
 from pydantic import ValidationError
 
 from klarflux import settings
+from klarflux.fetching import (
+    DEADLINE,
+    USER_AGENT,
+    Fetcher,
+    FetchError,
+    TimeLimitReached,
+    UrlFetcher,
+)
 from klarflux.models import (
     Posting,
     Rule,
@@ -60,8 +64,6 @@ from klarflux.rules import contains
 from klarflux.sanitize import clean_text
 from klarflux.storage import Storage
 
-USER_AGENT = "Klarflux/1.0 (personal job search; respects robots.txt)"
-MAX_BYTES = 5_000_000
 MAX_CHILD_SITEMAPS = 10
 DEFAULT_MAX_PAGES = settings.SITEMAP_MAX_PAGES.default
 DEFAULT_DELAY_SECONDS = settings.DELAY_SECONDS.default
@@ -71,51 +73,6 @@ NOTICE_CAP = "Not every new posting of the career sitemaps was fetched; the next
 NOTICE_BLOCKED = "A career sitemap is blocked by robots.txt and was skipped."
 NOTICE_FAILED = "A career sitemap could not be read; the next run tries again."
 NOTICE_PAGES_FAILED = "Some posting pages could not be read; the next run tries again."
-
-
-class FetchError(Exception):
-    """A request failed; ``status`` is the HTTP status where there was one."""
-
-    def __init__(self, message: str, status: int | None = None) -> None:
-        super().__init__(message)
-        self.status = status
-
-
-class Fetcher(Protocol):
-    def get(self, url: str) -> bytes: ...
-
-
-class UrlFetcher:
-    """Plain HTTPS client: identifies Klarflux, limits size and spaces requests."""
-
-    def __init__(
-        self,
-        delay_seconds: float = DEFAULT_DELAY_SECONDS,
-        sleep: Callable[[float], None] = time.sleep,
-        headers: Mapping[str, str] | None = None,
-    ) -> None:
-        self.delay_seconds = delay_seconds
-        self.sleep = sleep
-        self.headers = {"User-Agent": USER_AGENT, **(headers or {})}
-        self._used = False
-
-    def get(self, url: str) -> bytes:
-        if urlsplit(url).scheme != "https":
-            raise FetchError("only https is fetched")
-        if self._used:
-            self.sleep(self.delay_seconds)
-        self._used = True
-        request = urllib.request.Request(url, headers=self.headers)
-        try:
-            with urllib.request.urlopen(request, timeout=20) as response:
-                body: bytes = response.read(MAX_BYTES + 1)
-        except urllib.error.HTTPError as error:
-            raise FetchError("request failed", error.code) from None
-        except (urllib.error.URLError, TimeoutError, OSError):
-            raise FetchError("request failed") from None
-        if len(body) > MAX_BYTES:
-            raise FetchError("response too large")
-        return body
 
 
 TRACKING = re.compile(
@@ -332,6 +289,8 @@ def _robots(fetcher: Fetcher, url: str) -> RobotFileParser:
     robots = RobotFileParser()
     try:
         text = fetcher.get(urlunsplit((parts.scheme, parts.netloc, "/robots.txt", "", "")))
+    except TimeLimitReached:
+        raise
     except FetchError as error:
         missing = error.status is not None and 400 <= error.status < 500
         robots.parse(["User-agent: *", "Allow: /" if missing else "Disallow: /"])
@@ -405,9 +364,14 @@ def collect(
     for source in sources:
         if source.type is not SourceType.CAREER_SITEMAP or source.name is None:
             continue
+        if DEADLINE.expired():
+            continue
+        try:
+            robots = _robots(fetcher, source.address)
+        except TimeLimitReached:
+            continue
         step.sources += 1
         step.attempted.add(source.source_id)
-        robots = _robots(fetcher, source.address)
         if not robots.can_fetch(USER_AGENT, source.address):
             step.errors["sitemap-blocked"] += 1
             step.failed[source.source_id] = "sitemap-blocked"
@@ -415,6 +379,10 @@ def collect(
             continue
         try:
             addresses = _page_addresses(fetcher, source.address, robots, source.path_pattern)
+        except TimeLimitReached:
+            step.sources -= 1
+            step.attempted.discard(source.source_id)
+            continue
         except (FetchError, ValueError, ElementTree.ParseError):
             step.errors["sitemap-unreadable"] += 1
             step.failed[source.source_id] = "sitemap-unreadable"
@@ -441,6 +409,9 @@ def collect(
                     location=location,
                     found_on=today,
                 )
+            except TimeLimitReached:
+                step.pending += 1
+                continue
             except (FetchError, ValueError, ValidationError):
                 step.errors["posting-page-unreadable"] += 1
                 continue

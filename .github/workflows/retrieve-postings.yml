@@ -28,6 +28,7 @@ jobs:
   extract:
     name: Retrieve postings
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -42,6 +43,8 @@ jobs:
 
       - name: Set up uv
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.11.32"
 
       - name: Install dependencies from lock file
         run: uv sync --locked --no-dev
@@ -63,5 +66,6 @@ jobs:
           KLARFLUX_MUST_HAVE_SINCE: ${{ vars.KLARFLUX_MUST_HAVE_SINCE }}
           KLARFLUX_MUST_HAVE_MAX_POSTINGS: ${{ vars.KLARFLUX_MUST_HAVE_MAX_POSTINGS }}
           KLARFLUX_MUST_HAVE_MAX_COST_EUR: ${{ vars.KLARFLUX_MUST_HAVE_MAX_COST_EUR }}
+          KLARFLUX_FETCH_MAX_MINUTES: ${{ vars.KLARFLUX_FETCH_MAX_MINUTES }}
           KLARFLUX_RUN_TRIGGER: ${{ inputs.trigger }}
         run: uv run --no-dev python -m klarflux.retrieve

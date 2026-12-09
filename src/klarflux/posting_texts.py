@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping
 
 from klarflux import settings
-from klarflux.career_sitemap import Fetcher
+from klarflux.fetching import Fetcher
 from klarflux.models import Source, SourceType
 
 Reader = Callable[[Source, str], str | None]
@@ -18,7 +18,7 @@ def run_texts(env: Mapping[str, str]) -> Reader:
     collecting steps read for their own fetchers too; the default is defined in
     ``klarflux.settings`` only.
     """
-    from klarflux.career_sitemap import UrlFetcher
+    from klarflux.fetching import UrlFetcher
     from klarflux.remote_board import api_fetcher
 
     delay = settings.value(env, settings.DELAY_SECONDS)
@@ -35,7 +35,8 @@ def text_reader(fetcher: Fetcher, remote_fetcher: Fetcher | None = None) -> Read
     other sites.
     """
     from klarflux.ats_board import BoardTexts
-    from klarflux.career_sitemap import FetchError, TextReader
+    from klarflux.career_sitemap import TextReader
+    from klarflux.fetching import FetchError
     from klarflux.remote_board import RemoteTexts
 
     pages, boards = TextReader(fetcher), BoardTexts(fetcher)

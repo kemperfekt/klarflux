@@ -39,7 +39,7 @@ from datetime import date
 
 from klarflux.ats_board import BoardStep
 from klarflux.career_sitemap import SitemapStep
-from klarflux.logging import log_event
+from klarflux.logging import guarded, log_event
 from klarflux.must_have_step import MustHaveStep
 from klarflux.posting_texts import Reader
 from klarflux.retrieval import report
@@ -123,4 +123,4 @@ def main(
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(guarded(main, "postings.retrieve.failed"))

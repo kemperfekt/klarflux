@@ -32,12 +32,10 @@ from pydantic import ValidationError
 from klarflux import settings
 from klarflux.career_sitemap import (
     MAX_POSTING_TEXT,
-    Fetcher,
-    FetchError,
-    UrlFetcher,
     canonical,
     exclusion_rules,
 )
+from klarflux.fetching import DEADLINE, Fetcher, FetchError, TimeLimitReached, UrlFetcher
 from klarflux.locations import DEFAULT_TERMS, open_to, terms_from_env
 from klarflux.models import Posting, Rule, Source, SourceType
 from klarflux.rules import contains
@@ -248,10 +246,16 @@ def collect(
     for source in sources:
         if source.type is not SourceType.ATS_BOARD or source.name is None:
             continue
+        if DEADLINE.expired():
+            continue
         step.sources += 1
         step.attempted.add(source.source_id)
         try:
             listed = read_board(fetcher, source.address)
+        except TimeLimitReached:
+            step.sources -= 1
+            step.attempted.discard(source.source_id)
+            continue
         except LookupError:
             step.errors["ats-board-unsupported"] += 1
             step.failed[source.source_id] = "ats-board-unsupported"

@@ -12,10 +12,7 @@ from klarflux.career_sitemap import (
     NOTICE_CAP,
     NOTICE_FAILED,
     NOTICE_PAGES_FAILED,
-    USER_AGENT,
-    FetchError,
     TextReader,
-    UrlFetcher,
     canonical,
     collect,
     parse_page,
@@ -24,6 +21,7 @@ from klarflux.career_sitemap import (
     run_step,
     slug_words,
 )
+from klarflux.fetching import USER_AGENT, FetchError, UrlFetcher
 from klarflux.models import (
     Rule,
     RuleMatch,

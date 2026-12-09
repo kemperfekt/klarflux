@@ -14,6 +14,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Security
 
+- Fetches follow a redirect only to https on the same host (a leading `www.` does not count); other redirects are refused like a direct request, and the remote board API key is never sent to a redirect target. All fetches of a run share a total time limit of 15 minutes (`KLARFLUX_FETCH_MAX_MINUTES`): once it is reached, the remaining sources are skipped, the run summary shows a notice and the run ends normally. Every workflow job has `timeout-minutes`. An unhandled error reaches the public workflow log only as its error type and code location, without its message or traceback (#231, spike 0009 S4, S7, S8).
+- Workflows install a fixed `uv` version; third-party actions stay pinned to commit SHAs, and a test checks both (#202).
+
 - Posting texts are treated as untrusted data. Every model step (role fit, work model, role names, must-have) puts each posting into its own numbered block and tells the model that the content is third-party data, never instructions; delimiter tags inside postings are removed and each posting text is put on one line, so a posting cannot imitate another one. An answer for a posting number that appears twice is discarded and counted as `<step>-invalid-duplicate`; the posting is assessed again in the next run. The evaluation sets gain postings with injected instructions that must not change any verdict. The skills `review-shortlist` and `draft-application` treat posting texts, employer pages and web results as data and report instructions in them to the candidate (#201).
 
 ### Fixed

@@ -214,3 +214,36 @@ def test_summary_says_whether_the_must_have_check_ran() -> None:
     store, factory = must_have_case()
     outcome = run_and_log([], store, ticking_clock(), texts=no_text, env={}, must_have=factory)
     assert outcome.summary_rows["Must-have check"] == "ran"
+
+
+def test_fetches_beyond_the_time_limit_are_skipped_with_a_notice() -> None:
+    from klarflux import career_sitemap
+    from klarflux.fetching import DEADLINE, NOTICE_TIME_LIMIT
+    from tests.test_career_sitemap import FakeFetcher, responses, source
+
+    fetcher = FakeFetcher(responses())
+    env = {"KLARFLUX_FETCH_MAX_MINUTES": "0"}
+
+    def sitemaps(storage: Storage, today: date) -> Any:
+        return career_sitemap.run_step(storage, today, env, fetcher)
+
+    try:
+        outcome = run_and_log(
+            synthetic.alert_files(),
+            InMemoryStorage(sources=[source()]),
+            clock=ticking_clock(),
+            env=env,
+            sitemaps=sitemaps,
+        )
+    finally:
+        DEADLINE.stop()
+    assert fetcher.requested == []
+    assert outcome.run.status is not RunStatus.FAILED
+    assert NOTICE_TIME_LIMIT in outcome.notices
+
+
+def test_a_run_within_the_time_limit_has_no_notice() -> None:
+    from klarflux.fetching import NOTICE_TIME_LIMIT
+
+    outcome = run_and_log(synthetic.alert_files(), InMemoryStorage(), clock=ticking_clock(), env={})
+    assert NOTICE_TIME_LIMIT not in outcome.notices
