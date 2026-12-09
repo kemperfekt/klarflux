@@ -18,6 +18,7 @@ Every tab has exactly one writer.
 | `role_fit` | Role fit of postings against the role profile, shadow mode (ADR-0020) | `RoleFitResult` | System | Candidate, Claude |
 | `verdicts` | The candidate's verdicts on postings, taken over from the verdict inbox (#94) | `PostingVerdict` | System | Candidate, Claude |
 | `shortlist` | Open postings, strictly ranked for applications; rewritten in every run (#123) | `ShortlistItem` | System | Candidate, Claude |
+| `sorted_out` | Open postings left out of the shortlist because of a no-go, with the reason; rewritten in every run (#257) | `SortedOutItem` | System | Candidate, Claude |
 | `work_model` | Work model of postings the candidate decided to apply to, against the role profile (#128) | `WorkModelAssessment` | System | Candidate, Claude |
 | `role_names` | Role names the candidate knows or Klarflux discovered at an apply decision (#143) | `RoleName` | System, from entries Claude appends to the role name inbox after the candidate's approval, and from discovered names | Candidate, Claude |
 | `role_name_matches` | The role name each posting the candidate decided to apply to was matched to (#143) | `RoleNameMatch` | System | Candidate, Claude |
@@ -26,7 +27,7 @@ Every tab has exactly one writer.
 | `alerts` | Job alerts of e-mail alert sources, one row per alert, as named in their messages (#195) | `Alert` | System | Candidate, Claude |
 | `alert_findings` | Which alert delivered which posting, one row per posting and alert (#195) | `AlertFinding` | System | Candidate, Claude |
 | `no_gos` | The candidate's no-gos for the must-have check (ADR-0032) | `NoGo` | Candidate or Claude in the chat, after the candidate's approval | System |
-| `must_have_checks` | Must-have check of postings against the active no-gos, shadow mode (ADR-0032, #212) | `MustHaveCheck` | System | Candidate, Claude |
+| `must_have_checks` | Must-have check of postings against the active no-gos (ADR-0032, #212); a conflict leaves the posting out of the shortlist (#257) | `MustHaveCheck` | System | Candidate, Claude |
 | `verdict_rejects` | Lines of the verdict inbox that were not taken over, with the reason; rewritten whenever the inbox is read (#249) | `RejectedVerdictLine` | System | Candidate, Claude |
 | `application_events` | What happened after the candidate's apply decision, taken over from the verdict inbox (ADR-0030, #108) | `ApplicationEvent` | System | Candidate, Claude |
 
@@ -173,6 +174,8 @@ Every posting that passed coarse qualification is handed over exactly once. A ru
 | `application_events_taken_over` | no | Application events taken over from the verdict inbox (#108) |
 | `postings_dealt_with` | no | Open postings left out of the shortlist because they, or a copy of them, have an application status that closes them (#108) |
 | `copies_merged` | no | Open copies listed under another copy's shortlist entry instead of their own (#182) |
+| `must_have_excluded` | no | Open postings left out of the shortlist because their latest must-have check is `conflict` (#257) |
+| `location_excluded` | no | Open postings left out of the shortlist because their listing names on-site or hybrid work outside the home region of the `presence` no-go (#257) |
 
 Every run that reaches the sheet appends exactly one row, also when it fails after it has started (`status` `failed`, with the counts and AI cost known up to the failure, then the workflow fails; #200). `partial` means some messages could not be read. If the sheet cannot be reached at all, no row is written and the failed workflow is the signal. `run_id` is `gh-<run>-<attempt>` for GitHub Actions runs.
 
@@ -228,6 +231,23 @@ The candidate gives verdicts in the chat; Claude appends them to the verdict inb
 | `copies` | no | How many further open copies of the posting this entry stands for; empty when none (#182) |
 
 Every run replaces all rows below the header. Open postings are listed: those whose role fit that counts is `fits` or `unsure`, and any posting whose latest verdict is `keep`; a latest verdict `dismiss` always leaves a posting out. A dismissal applies to every copy of the posting: a posting without a verdict of its own is left out when a dismissed posting has the same link, or the same employer and the same normalised title (case, punctuation, gender markers such as `(m/w/d)` and legal forms such as `GmbH` ignored; #249). The order is strict. Postings whose latest verdict has the decision `apply` or `apply_with_question` come first, ranked by role level (`very_good`, `good`, `ok`, empty last), then work model (`very_good`, `good`, `unknown` or not yet assessed, `ok`), then the newest found first (#128). All other open postings follow, ranked by fit (`fits`, `unsure`, `does_not_fit`), then postings whose latest verdict is `keep` before the others, then the newest found first (#125). The latest application event is the posting's application status (#108): a posting with the status `applied`, `interview`, `offer`, `rejected` or `withdrawn` is never listed, nor is a copy of it (same link, or same employer and normalised title) without a status of its own. A posting with the status `question_sent` or `answer_received` stays, shows it in `status`, and is ranked after every posting without status, in the same order among themselves. Open copies of each other (same link, or same employer and normalised title, also through a third copy) are listed once (#182): the entry is the copy with the latest application status, else the latest verdict, else the copy from a source with `full_text`, else the copy found first; `copies` counts the others, and the entry is ranked by its own fit and verdict. The rank is a proposal; the decision stays with the candidate (P1).
+
+Open postings with a no-go are left out and listed in `sorted_out` instead, unless their latest verdict is `keep` (#257): a posting whose latest must-have check is `conflict`, and a posting whose listed location names on-site or hybrid work (for example `City (Vor Ort)`, `City (On-site)`, `City (Hybrid)`) at a place outside the home places of the active `presence` no-go. The location is compared by the same code as the must-have check: hybrid work at the exception place stays listed, because the office days are unknown; on-site work there counts as five days. A location without such a marker, or one that names remote work, never leads to a conflict (P9).
+
+### `sorted_out`
+
+| Column | Required | Meaning |
+| --- | --- | --- |
+| `title` | yes | Title of the posting |
+| `employer` | yes | Employer of the posting |
+| `location` | no | Location as published |
+| `reason` | yes | Why the posting was left out: the reason of the must-have check, or the listed workplace |
+| `url` | yes | Address of the posting |
+| `found_on` | yes | Date the posting was first found |
+| `posting_key` | yes | Posting the entry belongs to |
+| `exclusion` | yes | `must_have` or `location` |
+
+Every run replaces all rows below the header, newest found first. The candidate brings a posting back to the shortlist with the verdict `keep` (P1). Postings are never deleted from the posting inventory.
 
 ### `work_model`
 
@@ -360,7 +380,7 @@ Rows are updated in place but never deleted; a retired no-go keeps its row. Chan
 | `model` | no | Model that extracted the facts; empty when no posting text could be read |
 | `prompt_version` | yes | Version of the extraction prompt |
 
-Append-only; a posting is checked once. Checked are postings that passed the keyword rules and were found on or after `KLARFLUX_MUST_HAVE_SINCE`, newest first, then postings with a verdict, so that the check can be validated against past verdicts; both within the limits per run. A posting without readable text, or without a valid answer from the model, is `unclear` (P9). Shadow mode: the result has no effect on role fit or the shortlist yet (#212); hiding postings with `conflict` follows after the validation (#215).
+Append-only; a posting is checked once. Checked are postings that passed the keyword rules and were found on or after `KLARFLUX_MUST_HAVE_SINCE`, newest first, then postings with a verdict, so that the check can be validated against past verdicts; both within the limits per run. A posting without readable text, or without a valid answer from the model, is `unclear` (P9). The validation found no kept posting with `conflict`, and the candidate approved leaving shadow mode on 2026-12-09: a posting whose latest check is `conflict` is left out of the shortlist unless its latest verdict is `keep` (#257). Role fit is not affected.
 
 ### `verdict_rejects`
 

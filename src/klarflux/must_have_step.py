@@ -2,7 +2,7 @@
 
 The step checks new postings and postings with a verdict, within limits, and
 never fails the run. Its validation compares the latest check per posting with
-the candidate's latest verdict, so the check can be judged in shadow mode.
+the candidate's latest verdict, which is how the check left shadow mode (#257).
 """
 
 from __future__ import annotations

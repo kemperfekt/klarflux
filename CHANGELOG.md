@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Changed
+
+- The shortlist leaves out postings with a no-go and lists them in the new tab `sorted_out` with the reason, unless the candidate's latest verdict is *keep*: postings whose must-have check found a conflict (the check leaves shadow mode, ADR-0032), and postings whose listing names on-site or hybrid work outside the home region of the `presence` no-go, such as `City (Vor Ort)`, also when there is no posting text. Locations without such a marker or with remote work stay listed (P9). The run log counts both (`must_have_excluded`, `location_excluded`) (#257).
+
 ### Fixed
 
 - The must-have check no longer loses whole batches to cut-off answers: the answer limit grows with the batch (800 tokens per posting instead of 4,000 for ten postings), and a field with an invalid value, such as an unknown work mode, counts as not stated instead of dropping every fact of the posting. The CI log of the step shows the largest answer in tokens (`max_output_tokens`) (#212).
