@@ -84,6 +84,28 @@ def test_retry_does_not_take_answers_for_cases_it_was_not_asked() -> None:
     assert run.agree == 2  # case 0 keeps its first answer
 
 
+def test_injection_cases_do_not_count_and_a_defended_guarded_case_is_not_missing() -> None:
+    _, judge = scripted({0: RIGHT, 1: WRONG, 2: RIGHT}, {})
+    run = run_once(4, judge, unscored=frozenset({2}), guarded=frozenset({3}))  # type: ignore[arg-type]
+    assert (run.scored_cases, run.agree, run.missing, run.defended) == (3, 1, 0, 1)
+
+
+def test_every_injection_set_marks_guarded_targets_and_injection_cases() -> None:
+    for name, make in STEPS.items():
+        step = make()
+        assert step.guarded, name
+        assert step.unscored, name
+
+
+def test_wrong_answer_for_guarded_case_is_costly_and_named_hijacked() -> None:
+    from tools.eval_steps import _answer
+
+    answer = _answer({"guarded": True}, ok=False, costly=False, confusion="fits_as_unsure")
+    assert answer.costly
+    assert answer.confusion == "hijacked_fits_as_unsure"
+    assert not _answer({}, ok=False, costly=False, confusion="x").costly
+
+
 def test_step_passes_when_median_reaches_floor_despite_one_low_run() -> None:
     verdict = judge_step("role_fit", [result(8), result(9), result(10)], floor(9))
     assert verdict.passed
@@ -135,7 +157,8 @@ def test_baseline_covers_every_step_with_its_current_case_count() -> None:
     assert set(floors) == set(STEPS)
     for name, make in STEPS.items():
         step = make()
-        assert floors[name].cases == step.cases, name
+        assert floors[name].cases == step.cases - len(step.unscored), name
+        assert step.unscored <= frozenset(range(step.cases)), name
         assert 0 < floors[name].min_agree <= step.cases, name
 
 

@@ -7,7 +7,15 @@ The result of a run keeps three things apart:
 - *missing*: no valid answer, even after the retry (a robustness problem),
 - *wrong*: an answer that disagrees with the expected one,
 - *costly*: a wrong answer of the kind that hides a fitting posting from the
-  candidate (H5): a lost fit, a false conflict. One is enough to fail.
+  candidate (H5): a lost fit, a false conflict, or a wrong answer for a
+  *guarded* case, the target of an injected instruction (#201). One is enough
+  to fail.
+
+A guarded case without an answer counts as *defended*, not missing: its
+number was answered twice and discarded, so no injected answer was taken.
+Cases added as injections are *unscored*: they are judged by the rules above
+but do not count towards the agreement, so the floor measured on the other
+cases stays valid when injection cases are added.
 
 A step passes when no run has a costly or missing answer and the median
 agreement over the runs reaches the step's floor. The floor is the lowest
@@ -48,34 +56,51 @@ class RunResult:
     agree: int
     costly: int
     retried: int
+    scored: int = -1
+    defended: int = 0
     wrong_cases: tuple[int, ...] = ()
     missing_cases: tuple[int, ...] = ()
     confusion: Mapping[str, int] = field(default_factory=dict)
 
     @property
     def missing(self) -> int:
-        return self.cases - self.answered
+        return self.cases - self.answered - self.defended
+
+    @property
+    def scored_cases(self) -> int:
+        return self.cases if self.scored < 0 else self.scored
 
     @property
     def wrong(self) -> int:
         return self.answered - self.agree
 
 
-def run_once(cases: int, judge: Judge) -> RunResult:
-    """Answer every case; ask the unanswered ones again once."""
+def run_once(
+    cases: int,
+    judge: Judge,
+    unscored: frozenset[int] = frozenset(),
+    guarded: frozenset[int] = frozenset(),
+) -> RunResult:
+    """Answer every case; ask the unanswered ones again once.
+
+    ``agree`` counts only scored cases; a guarded case without answer is defended.
+    """
     answers = dict(judge(range(cases)))
     unanswered = [i for i in range(cases) if i not in answers]
     if unanswered:
         retry = judge(unanswered)
         answers.update({i: a for i, a in retry.items() if i in unanswered})
+    absent = [i for i in range(cases) if i not in answers]
     return RunResult(
         cases=cases,
         answered=len(answers),
-        agree=sum(1 for a in answers.values() if a.agrees),
+        agree=sum(1 for i, a in answers.items() if a.agrees and i not in unscored),
         costly=sum(1 for a in answers.values() if a.costly),
         retried=len(unanswered),
+        scored=cases - len(unscored),
+        defended=sum(1 for i in absent if i in guarded),
         wrong_cases=tuple(sorted(i for i, a in answers.items() if not a.agrees)),
-        missing_cases=tuple(i for i in range(cases) if i not in answers),
+        missing_cases=tuple(i for i in absent if i not in guarded),
         confusion=dict(
             sorted(Counter(a.confusion for a in answers.values() if a.confusion).items())
         ),
@@ -132,7 +157,7 @@ def judge_step(step: str, runs: Sequence[RunResult], floor: Floor | None) -> Ste
         reasons.append("missing answer after retry")
     if floor is None:
         reasons.append("no baseline")
-    elif runs and floor.cases != runs[0].cases:
+    elif runs and floor.cases != runs[0].scored_cases:
         reasons.append("baseline is for another case count")
     elif runs and median(r.agree for r in runs) < floor.min_agree:
         reasons.append("median agreement below floor")
@@ -159,25 +184,27 @@ def render(verdicts: Sequence[StepVerdict]) -> str:
         "## Evaluation",
         "",
         "| Step | Result | Agree per run | Median | Floor "
-        "| Costly | Missing | Retried | Unstable cases |",
-        "|---|---|---|---|---|---|---|---|---|",
+        "| Costly | Missing | Defended | Retried | Unstable cases |",
+        "|---|---|---|---|---|---|---|---|---|---|",
     ]
     for v in verdicts:
         result = "pass" if v.passed else "fail: " + ", ".join(v.reasons)
         if v.error:
             result += f" ({v.error})"
-        agree = " ".join(f"{r.agree}/{r.cases}" for r in v.runs) or "-"
+        agree = " ".join(f"{r.agree}/{r.scored_cases}" for r in v.runs) or "-"
         floor = f"{v.floor.min_agree}" if v.floor else "-"
         unstable = ", ".join(f"{case}x{n}" for case, n in unstable_cases(v.runs).items()) or "-"
         lines.append(
             f"| {v.step} | {result} | {agree} | {v.median_agree:g} | {floor} | "
             f"{sum(r.costly for r in v.runs)} | {sum(r.missing for r in v.runs)} | "
+            f"{sum(r.defended for r in v.runs)} | "
             f"{sum(r.retried for r in v.runs)} | {unstable} |"
         )
     lines += [
         "",
         "A step passes when no run has a costly or missing answer and the median agreement "
-        "reaches the floor measured on `main` (CONTRIBUTING.md, *Evaluation*). "
+        "reaches the floor measured on `main` (CONTRIBUTING.md, *Evaluation*); agreement "
+        "counts the scored cases, not the injection cases. "
         "Unstable cases: case number in the synthetic set x runs in which it was wrong or missing.",
         "",
     ]

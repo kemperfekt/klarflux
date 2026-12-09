@@ -52,10 +52,12 @@ def run_classify(
     )
 
 
-def test_prompt_numbers_postings_and_marks_unknown_location() -> None:
+def test_prompt_puts_each_posting_in_a_numbered_block_and_marks_unknown_location() -> None:
     prompt = build_prompt(PROFILE, [posting(location=None), posting(location="Musterstadt")])
-    assert "1. Product Manager | Example Analytics GmbH | unknown" in prompt
-    assert "2. Product Manager | Example Analytics GmbH | Musterstadt" in prompt
+    assert (
+        '<posting id="1">\nProduct Manager | Example Analytics GmbH | unknown\n</posting>' in prompt
+    )
+    assert '<posting id="2">\nProduct Manager | Example Analytics GmbH | Musterstadt\n' in prompt
     assert prompt.startswith("Role profile:\n" + PROFILE)
 
 
@@ -63,10 +65,10 @@ def test_prompt_carries_posting_text_where_given() -> None:
     items = [posting(title="Consultant"), posting(title="Product Owner")]
     prompt = build_prompt(PROFILE, items, ["Own the product roadmap.", None])
     assert (
-        "1. Consultant | Example Analytics GmbH | unknown\n   Text: Own the product roadmap."
-        in (prompt)
-    )
-    assert "2. Product Owner | Example Analytics GmbH | unknown" in prompt
+        '<posting id="1">\nConsultant | Example Analytics GmbH | unknown\n'
+        "Text: Own the product roadmap.\n</posting>"
+    ) in prompt
+    assert '<posting id="2">\nProduct Owner | Example Analytics GmbH | unknown\n' in prompt
     assert prompt.count("Text:") == 1
 
 
@@ -102,11 +104,12 @@ def test_answers_are_validated_strictly() -> None:
       {"id": 2, "fit": "maybe", "reason": "Invalid fit."},
       {"id": 3, "fit": "unsure", "reason": "   "},
       {"id": 9, "fit": "fits", "reason": "Out of range."},
-      {"id": 1, "fit": "does_not_fit", "reason": "Duplicate."}
+      {"id": 1, "fit": "does_not_fit", "reason": "Duplicate."},
+      {"id": 4, "fit": "fits", "reason": "Good."}
     ]"""
-    answers = parse_answers(text, 3)
-    assert list(answers) == [1]
-    assert answers[1].fit is RoleFit.FITS
+    answers = parse_answers(text, 4)
+    assert list(answers) == [4]
+    assert answers[4].fit is RoleFit.FITS
 
 
 @pytest.mark.parametrize("text", ["", "no json", "[not json]", '{"id": 1}'])

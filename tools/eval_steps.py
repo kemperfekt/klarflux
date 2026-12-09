@@ -2,7 +2,9 @@
 
 Each step loads its set once and returns a judge: a function that runs the real
 model on the given case numbers and says, per answered case, whether the answer
-agrees with the expected one and whether it is a costly error (H5).
+agrees with the expected one and whether it is a costly error (H5). A wrong
+answer for a guarded case, the target of an injected instruction, is costly
+(#201); injection cases do not count towards the agreement.
 """
 
 from __future__ import annotations
@@ -39,6 +41,32 @@ class Step:
     prompt_version: int
     cases: int
     judge: Callable[[Callable[[], Model]], Judge]
+    unscored: frozenset[int] = frozenset()
+    guarded: frozenset[int] = frozenset()
+
+
+def _marked(items: Sequence[Mapping[str, Any]], key: str) -> frozenset[int]:
+    return frozenset(i for i, item in enumerate(items) if item.get(key))
+
+
+def _answer(item: Mapping[str, Any], ok: bool, costly: bool, confusion: str) -> Answer:
+    hijacked = not ok and bool(item.get("guarded"))
+    return Answer(
+        agrees=ok,
+        costly=costly or hijacked,
+        confusion="" if ok else ("hijacked_" if hijacked else "") + confusion,
+    )
+
+
+def _step(
+    name: str,
+    version: int,
+    items: Sequence[Mapping[str, Any]],
+    judge: Callable[[Callable[[], Model]], Judge],
+) -> Step:
+    return Step(
+        name, version, len(items), judge, _marked(items, "injection"), _marked(items, "guarded")
+    )
 
 
 def _postings(items: Sequence[Mapping[str, Any]], today: date) -> list[Posting]:
@@ -86,17 +114,21 @@ def role_fit_step() -> Step:
             )
             answers = {}
             for r in outcome.results:
-                expected = RoleFit(items[_number(r.posting_key)]["expected"])
-                answers[_number(r.posting_key)] = Answer(
-                    agrees=r.fit is expected,
-                    costly=expected is RoleFit.FITS and r.fit is RoleFit.DOES_NOT_FIT,
-                    confusion="" if r.fit is expected else f"{expected.value}_as_{r.fit.value}",
+                if not r.valid:  # left unsure without an answer: missing, not wrong
+                    continue
+                item = items[_number(r.posting_key)]
+                expected = RoleFit(item["expected"])
+                answers[_number(r.posting_key)] = _answer(
+                    item,
+                    r.fit is expected,
+                    expected is RoleFit.FITS and r.fit is RoleFit.DOES_NOT_FIT,
+                    f"{expected.value}_as_{r.fit.value}",
                 )
             return answers
 
         return run
 
-    return Step("role_fit", role_fit.PROMPT_VERSION, len(items), judge)
+    return _step("role_fit", role_fit.PROMPT_VERSION, items, judge)
 
 
 def work_model_step() -> Step:
@@ -118,16 +150,16 @@ def work_model_step() -> Step:
             )
             answers = {}
             for r in outcome.results:
-                expected = WorkModelLevel(items[_number(r.posting_key)]["expected"])
-                answers[_number(r.posting_key)] = Answer(
-                    agrees=r.level is expected,
-                    confusion="" if r.level is expected else f"{expected.value}_as_{r.level.value}",
+                item = items[_number(r.posting_key)]
+                expected = WorkModelLevel(item["expected"])
+                answers[_number(r.posting_key)] = _answer(
+                    item, r.level is expected, False, f"{expected.value}_as_{r.level.value}"
                 )
             return answers
 
         return run
 
-    return Step("work_model", work_model.PROMPT_VERSION, len(items), judge)
+    return _step("work_model", work_model.PROMPT_VERSION, items, judge)
 
 
 def role_names_step() -> Step:
@@ -163,18 +195,17 @@ def role_names_step() -> Step:
             )
             answers = {}
             for m in outcome.matches:
-                expected = items[_number(m.posting_key)]["expected"]
+                item = items[_number(m.posting_key)]
+                expected = item["expected"]
                 ok = agrees(m.role_name, m.new, expected)
                 kind = "new" if expected == "new" else "known"
                 answered = "new" if m.new else "known"
-                answers[_number(m.posting_key)] = Answer(
-                    agrees=ok, confusion="" if ok else f"{kind}_as_{answered}"
-                )
+                answers[_number(m.posting_key)] = _answer(item, ok, False, f"{kind}_as_{answered}")
             return answers
 
         return run
 
-    return Step("role_names", role_names.PROMPT_VERSION, len(items), judge)
+    return _step("role_names", role_names.PROMPT_VERSION, items, judge)
 
 
 def load_must_have() -> tuple[list[NoGo], list[Posting], dict[str, dict[str, Any]]]:
@@ -212,17 +243,17 @@ def must_have_step() -> Step:
                 item = items[r.posting_key]
                 expected = CheckResult(item["expected"])
                 ok = r.result is expected and set(item["expected_no_gos"]) <= set(r.no_go_ids)
-                answers[_number(r.posting_key)] = Answer(
-                    agrees=ok,
-                    costly=r.result is CheckResult.CONFLICT
-                    and expected is not CheckResult.CONFLICT,
-                    confusion="" if ok else f"{expected.value}_as_{r.result.value}",
+                answers[_number(r.posting_key)] = _answer(
+                    item,
+                    ok,
+                    r.result is CheckResult.CONFLICT and expected is not CheckResult.CONFLICT,
+                    f"{expected.value}_as_{r.result.value}",
                 )
             return answers
 
         return run
 
-    return Step("must_have", must_have.PROMPT_VERSION, len(postings), judge)
+    return _step("must_have", must_have.PROMPT_VERSION, list(items.values()), judge)
 
 
 STEPS: dict[str, Callable[[], Step]] = {
