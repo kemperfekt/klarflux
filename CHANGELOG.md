@@ -8,6 +8,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- The workflow *Evaluate role fit* is a gate whose result can be trusted: it runs each AI step several times (three by default), asks unanswered cases once more, counts missing answers apart from wrong ones, and judges the median agreement against the floor measured on `main` instead of a fixed 80 % from a single run. Every step runs, even when an earlier one fails, and the job summary shows one row per step with the unstable cases (#244).
+
 - The shortlist leaves out postings with a no-go and lists them in the new tab `sorted_out` with the reason, unless the candidate's latest verdict is *keep*: postings whose must-have check found a conflict (the check leaves shadow mode, ADR-0032), and postings whose listing names on-site or hybrid work outside the home region of the `presence` no-go, such as `City (Vor Ort)`, also when there is no posting text. Locations without such a marker or with remote work stay listed (P9). The run log counts both (`must_have_excluded`, `location_excluded`) (#257).
 
 ### Fixed

@@ -1,12 +1,27 @@
 name: Evaluate role fit
 
-# Runs the role-fit prompt, the work model prompt (#128) and the role name
-# prompt (#143) and the must-have prompt (#212) against their
-# synthetic evaluation sets with the real model (ADR-0020, ADR-0022).
-# Started by hand after a prompt change. Logs counts only (P8).
+# Runs the role fit, work model, role name and must-have prompts against their
+# synthetic evaluation sets with the real model (ADR-0020, ADR-0022) and judges
+# them against the baseline measured on main (#244). Every step runs, even when
+# an earlier one fails; the job summary shows one row per step. Started by hand
+# after a prompt change. Logs counts only (P8).
 
 on:
   workflow_dispatch:
+    inputs:
+      runs:
+        description: Runs per step
+        required: false
+        default: "3"
+      steps:
+        description: Steps, comma-separated (empty for all)
+        required: false
+        default: ""
+      measure:
+        description: Measure the baseline instead of judging
+        type: boolean
+        required: false
+        default: false
 
 permissions:
   contents: read
@@ -29,19 +44,11 @@ jobs:
       - name: Evaluate
         env:
           KLARFLUX_ANTHROPIC_API_KEY: ${{ secrets.KLARFLUX_ANTHROPIC_API_KEY }}
-        run: uv run --no-dev python tools/evaluate_role_fit.py
-
-      - name: Evaluate work model
-        env:
-          KLARFLUX_ANTHROPIC_API_KEY: ${{ secrets.KLARFLUX_ANTHROPIC_API_KEY }}
-        run: uv run --no-dev python tools/evaluate_work_model.py
-
-      - name: Evaluate role names
-        env:
-          KLARFLUX_ANTHROPIC_API_KEY: ${{ secrets.KLARFLUX_ANTHROPIC_API_KEY }}
-        run: uv run --no-dev python tools/evaluate_role_names.py
-
-      - name: Evaluate must-have check
-        env:
-          KLARFLUX_ANTHROPIC_API_KEY: ${{ secrets.KLARFLUX_ANTHROPIC_API_KEY }}
-        run: uv run --no-dev python tools/evaluate_must_have.py
+          RUNS: ${{ inputs.runs }}
+          STEPS: ${{ inputs.steps }}
+          MEASURE: ${{ inputs.measure }}
+        run: |
+          args=(--runs "$RUNS")
+          if [ -n "$STEPS" ]; then args+=(--steps "$STEPS"); fi
+          if [ "$MEASURE" = "true" ]; then args+=(--measure); fi
+          uv run --no-dev python -m tools.evaluate "${args[@]}"

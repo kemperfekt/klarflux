@@ -41,7 +41,7 @@ A change is done when:
 
 - [ ] All acceptance criteria are met.
 - [ ] Tests cover the change and pass in CI.
-- [ ] Changes to prompts pass the evaluation set.
+- [ ] Changes to prompts pass the evaluation (see *Evaluation*).
 - [ ] Linting, type checks and the secret/data scan pass.
 - [ ] No real personal data is contained in code, tests, docs or commit messages (ADR-0011).
 - [ ] CI logs contain technical information only (P8).
@@ -77,6 +77,19 @@ The personal data scan checks only where a local `.denylist` exists (see below);
 **Logging:** write log output only through `klarflux.logging.log_event`, which accepts technical values only. `print()` is banned.
 
 CI runs the same checks on every pull request, plus a secret scan (gitleaks), a personal data scan with the denylist and a pull request title check. Merge only when all checks are green; the ruleset *protect main* enforces this on `main`.
+
+## Evaluation
+
+The workflow *Evaluate role fit* runs the four AI steps (role fit, work model, role names, must-have) against their synthetic evaluation sets with the real model (`python -m tools.evaluate`). Start it by hand on the branch of every pull request that changes a prompt, a model setting or an evaluation set, with the default of three runs per step. Every step runs, even when an earlier one fails, and the job summary shows one row per step.
+
+How the result is read:
+
+- **Against the baseline on `main`, not a fixed threshold.** `tests/fixtures/synthetic/eval_baseline.json` holds, per step, the lowest agreement of single runs measured on an unchanged `main` (`min_agree`). A step passes when the median agreement of its runs reaches that floor. One run below the floor is normal spread; a median below it is a change.
+- **Costly errors fail at once.** A lost fit (role fit: expected fit, answered *does not fit*) or a false conflict (must-have) in any run fails the step (H5).
+- **Missing answers are not wrong answers.** A case without a valid answer is asked once more in the same run, as the next daily run would do. Still missing after that fails the step as *missing answer after retry*; it is counted apart from wrong answers.
+- **Unstable cases** name the case number in the synthetic set and in how many runs it was wrong or missing, so a flaky case can be told apart from a regression.
+
+When a pull request changes a prompt or an evaluation set on purpose, measure the new baseline on its branch with `measure` set and ten runs, take the JSON from the job summary into `eval_baseline.json` and state the old and new floor in the pull request. A floor never drops without that statement.
 
 ## Commit identity and hygiene
 
