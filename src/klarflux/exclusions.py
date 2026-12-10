@@ -10,8 +10,16 @@ Two exclusions, both deterministic (P4):
   must-have check cannot see the workplace. The listing's location often names
   the work model, such as "Leipzig (Hybrid)" or "Berlin (Vor Ort)". Such a
   location is compared with the ``presence`` no-go by the same code the
-  must-have check uses. Unknown never excludes (P9): a location without a work
-  model marker, or one that mentions remote work, is never a conflict.
+  must-have check uses. A location that mentions remote work, or names no
+  concrete place ("Deutschland (Hybrid)"), is never a conflict.
+- **Place without a work model (#264).** Many listings name only a place, such
+  as "Fernstadt, Land" or "Fernstadt". Remote postings name remote work in the
+  listing almost always, so a concrete place without any marker counts as
+  presence there, with unknown office days. A location that names only a
+  country or a region ("Deutschland", "Europe", "verschiedene Arbeitsorte")
+  stays unknown and never excludes (P9). Nor does a place whose posting text
+  the must-have check has read and found clear: the text is better evidence
+  than the listing.
 
 The shortlist applies the exclusions only while the candidate's latest verdict
 is not *keep*: a decision of the candidate always wins (P1).
@@ -34,6 +42,7 @@ class Exclusion(StrEnum):
 
 
 LOCATION_REASON = "On-site or hybrid outside the home region, according to the listing."
+PLACE_REASON = "Workplace outside the home region; the listing names no remote work."
 
 
 @dataclass(frozen=True)
@@ -48,6 +57,81 @@ _REMOTE = re.compile(r"(?<!\w)(remote|home\s*office|homeoffice)(?!\w)", re.IGNOR
 _ON_SITE = re.compile(r"(?<!\w)(vor\s+ort|on[\s-]?site|in\s+office)(?!\w)", re.IGNORECASE)
 _HYBRID = re.compile(r"(?<!\w)hybrid(?!\w)", re.IGNORECASE)
 _MARKER = re.compile(r"\(\s*(vor\s+ort|on[\s-]?site|onsite|in\s+office|hybrid)\s*\)", re.IGNORECASE)
+
+
+# Locations that name a country, a region or several places, not a workplace.
+_AREAS = frozenset(
+    {
+        "deutschland",
+        "germany",
+        "schweiz",
+        "switzerland",
+        "österreich",
+        "austria",
+        "dach",
+        "d-a-ch",
+        "europa",
+        "europe",
+        "europäische union",
+        "european union",
+        "eu",
+        "emea",
+        "weltweit",
+        "worldwide",
+        "global",
+        "anywhere",
+        "bundesweit",
+        "deutschlandweit",
+        "nationwide",
+        "verschiedene arbeitsorte",
+        "remote",
+        "hybrid",
+        "vor ort",
+        "on-site",
+        "onsite",
+        "mehrere standorte",
+        "various locations",
+        "multiple locations",
+        "baden-württemberg",
+        "bayern",
+        "bavaria",
+        "brandenburg",
+        "hessen",
+        "hesse",
+        "mecklenburg-vorpommern",
+        "niedersachsen",
+        "lower saxony",
+        "nordrhein-westfalen",
+        "north rhine-westphalia",
+        "rheinland-pfalz",
+        "rhineland-palatinate",
+        "saarland",
+        "sachsen",
+        "saxony",
+        "sachsen-anhalt",
+        "saxony-anhalt",
+        "schleswig-holstein",
+        "thüringen",
+        "thuringia",
+    }
+)
+_PARENTHESES = re.compile(r"\([^)]*\)")
+_SPACE = re.compile(r"\s+")
+
+
+def _segments(location: str) -> list[str]:
+    plain = _PARENTHESES.sub(" ", location)
+    parts = (_SPACE.sub(" ", part).strip(" .").casefold() for part in re.split(r"[,;]", plain))
+    return [part for part in parts if part]
+
+
+def names_place(location: str | None) -> bool:
+    """Whether a location names a concrete place, not only countries or regions.
+
+    Text in parentheses, such as a work model marker, is ignored. City-states
+    (Berlin, Hamburg, Bremen) count as places.
+    """
+    return any(part not in _AREAS for part in _segments(location or ""))
 
 
 def listing_work_mode(location: str | None) -> WorkMode | None:
@@ -69,14 +153,26 @@ def listing_place(location: str) -> str | None:
     return place or None
 
 
-def location_conflict(posting: Posting, no_gos: Sequence[NoGo]) -> bool:
-    """Whether the listing's workplace conflicts with the ``presence`` no-go."""
+def location_conflict(
+    posting: Posting, no_gos: Sequence[NoGo], *, text_clear: bool = False
+) -> str | None:
+    """Why the listing's workplace conflicts with the ``presence`` no-go, or None.
+
+    ``text_clear`` says that the must-have check read the posting text and
+    found no conflict; then a place without a work model does not exclude.
+    """
     presence = [n for n in no_gos if n.type is NoGoType.PRESENCE]
-    mode = listing_work_mode(posting.location)
-    if not presence or mode not in (WorkMode.ON_SITE, WorkMode.HYBRID) or not posting.location:
-        return False
-    facts = Facts(id=0, work_mode=mode, workplace=listing_place(posting.location))
-    return compare(facts, presence, posting).result is CheckResult.CONFLICT
+    location = posting.location
+    if not presence or not location:
+        return None
+    mode = listing_work_mode(location)
+    reason = LOCATION_REASON
+    if mode is None and not text_clear and names_place(location):
+        mode, reason = WorkMode.HYBRID, PLACE_REASON
+    if mode not in (WorkMode.ON_SITE, WorkMode.HYBRID) or not names_place(location):
+        return None
+    facts = Facts(id=0, work_mode=mode, workplace=listing_place(location))
+    return reason if compare(facts, presence, posting).result is CheckResult.CONFLICT else None
 
 
 def latest_checks(checks: Iterable[MustHaveCheck]) -> dict[str, MustHaveCheck]:
@@ -102,8 +198,10 @@ def excluded(
         if check is not None and check.result is CheckResult.CONFLICT:
             reason = check.reason or "Conflict with a no-go."
             found[posting.posting_key] = Excluded(Exclusion.MUST_HAVE, reason)
-        elif location_conflict(posting, no_gos):
-            found[posting.posting_key] = Excluded(Exclusion.LOCATION, LOCATION_REASON)
+        elif why := location_conflict(
+            posting, no_gos, text_clear=check is not None and check.result is CheckResult.CLEAR
+        ):
+            found[posting.posting_key] = Excluded(Exclusion.LOCATION, why)
     return found
 
 
