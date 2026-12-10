@@ -1,8 +1,9 @@
 """Must-have step of the daily run and its validation against past verdicts (#212).
 
-The step checks new postings and postings with a verdict, within limits, and
-never fails the run. Its validation compares the latest check per posting with
-the candidate's latest verdict, which is how the check left shadow mode (#257).
+The step checks the postings that can reach the shortlist first, then postings
+with a verdict, within limits, and never fails the run. Its validation compares
+the latest check per posting with the candidate's latest verdict, which is how
+the check left shadow mode (#257).
 """
 
 from __future__ import annotations
@@ -22,11 +23,13 @@ from klarflux.models import (
     MustHaveCheck,
     Posting,
     PostingVerdict,
+    RoleFitResult,
     Source,
     Verdict,
     latest_verdicts,
 )
 from klarflux.must_have import check
+from klarflux.shortlist import is_open, latest_role_fits
 from klarflux.storage import Storage
 
 # Validation against past verdicts
@@ -103,21 +106,40 @@ def to_check(
     checks: Sequence[MustHaveCheck],
     verdicts: Mapping[str, PostingVerdict],
     since: date,
+    fits: Mapping[str, RoleFitResult] | None = None,
 ) -> list[Posting]:
-    """New postings found since the start date, newest first, then postings with a verdict.
+    """Postings to check, the ones that can reach the shortlist first (#215).
 
-    Postings filtered by a keyword rule and postings already checked are left out.
+    First new postings found since the start date that are open or not yet
+    classified, newest first; then older open postings, once each (#215, AC 9);
+    then the remaining postings with a verdict, for the validation. A posting whose
+    role fit is *does not fit* without a *keep*, or that was dismissed, never reaches
+    the shortlist, so it is checked only for the validation, if at all. Postings
+    filtered by a keyword rule and postings already checked are left out.
     """
+    fits = fits or {}
     checked = {c.posting_key for c in checks}
     candidates = [
         p
         for p in reversed(postings)
         if p.outcome is not CoarseOutcome.FILTERED and p.posting_key not in checked
     ]
-    new = [p for p in candidates if p.found_on >= since]
-    taken = {p.posting_key for p in new}
+
+    def verdict_of(p: Posting) -> Verdict | None:
+        latest = verdicts.get(p.posting_key)
+        return latest.verdict if latest else None
+
+    def unclassified(p: Posting) -> bool:
+        return p.posting_key not in fits and verdict_of(p) is not Verdict.DISMISS
+
+    def open_(p: Posting) -> bool:
+        return is_open(fits.get(p.posting_key), verdict_of(p))
+
+    new = [p for p in candidates if p.found_on >= since and (open_(p) or unclassified(p))]
+    older = [p for p in candidates if p.found_on < since and open_(p)]
+    taken = {p.posting_key for p in (*new, *older)}
     judged = [p for p in candidates if p.posting_key in verdicts and p.posting_key not in taken]
-    return new + judged
+    return new + older + judged
 
 
 def run_step(
@@ -127,7 +149,7 @@ def run_step(
     model_factory: Callable[[], Model],
     text_reader: Callable[[Source, str], str | None] | None = None,
 ) -> MustHaveStep:
-    """Check new postings and postings with a verdict; never fails the run."""
+    """Check postings that can reach the shortlist, then postings with a verdict; never fails."""
     step = MustHaveStep()
     try:
         since = date.fromisoformat(env.get("KLARFLUX_MUST_HAVE_SINCE", "").strip())
@@ -139,7 +161,8 @@ def run_step(
         no_gos = storage.active_no_gos()
         verdicts = storage.verdicts()
         checks = storage.must_have_checks()
-        todo = to_check(storage.all_postings(), checks, latest_verdicts(verdicts), since)
+        fits = latest_role_fits(storage.all_role_fits())
+        todo = to_check(storage.all_postings(), checks, latest_verdicts(verdicts), since, fits)
     except Exception:
         step.errors["must-have-unreadable"] += 1
         step.status = STATUS_UNREADABLE

@@ -18,6 +18,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - The shortlist leaves out postings with a no-go and lists them in the new tab `sorted_out` with the reason, unless the candidate's latest verdict is *keep*: postings whose must-have check found a conflict (the check leaves shadow mode, ADR-0032), and postings whose listing names on-site or hybrid work outside the home region of the `presence` no-go, such as `City (Vor Ort)`, also when there is no posting text. Locations without such a marker or with remote work stay listed (P9). The run log counts both (`must_have_excluded`, `location_excluded`) (#257).
 
+- The must-have check works first on postings that can reach the shortlist: new postings that are not *does not fit*, then open postings found before `KLARFLUX_MUST_HAVE_SINCE`, once each; postings with a verdict follow for the validation. Before, the newest postings came first whatever their role fit, so almost half of each run went to postings that never reach the shortlist and older shortlist entries stayed without a check (#215).
+
 - The shortlist also leaves out postings whose listing names a concrete place outside the home region of the `presence` no-go without any work model marker, such as `City, State, Country` or `City`: such a place counts as hybrid presence with unknown office days, because remote postings almost always name remote work in the listing. These postings appear in `sorted_out` with the reason "Workplace outside the home region; the listing names no remote work." Locations that name only a country, a German state, a supranational area or several places stay listed (P9), as do postings whose text the must-have check found clear (#264).
 
 ### Security
