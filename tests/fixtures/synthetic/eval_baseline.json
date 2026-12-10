@@ -1,7 +1,7 @@
 {
-  "measured": "2026-12-09, main 6c21a11 with the #244 runner, 15 runs per step (#244)",
+  "measured": "2026-12-09, main 6c21a11 with the #244 runner, 15 runs per step (#244); role_fit 2026-12-10 on branch d0d7ed7, 10 runs (ADR-0033)",
   "steps": {
-    "role_fit": {"prompt_version": 6, "cases": 19, "runs": 0, "min_agree": 15},
+    "role_fit": {"prompt_version": 6, "cases": 19, "runs": 10, "min_agree": 17},
     "work_model": {"prompt_version": 1, "cases": 6, "runs": 10, "min_agree": 5},
     "role_names": {"prompt_version": 1, "cases": 10, "runs": 10, "min_agree": 9},
     "must_have": {"prompt_version": 1, "cases": 17, "runs": 10, "min_agree": 17}
