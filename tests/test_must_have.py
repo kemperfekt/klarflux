@@ -19,6 +19,8 @@ from klarflux.models import (
     NoGo,
     Posting,
     PostingVerdict,
+    RoleFit,
+    RoleFitResult,
     Source,
     Verdict,
 )
@@ -434,6 +436,69 @@ def test_new_postings_first_then_postings_with_a_verdict() -> None:
     checks = [result(done.posting_key, CheckResult.CLEAR)]
     todo = to_check([old, judged, done, filtered, new], checks, latest, date(2026, 12, 1))
     assert [p.posting_key for p in todo] == [new.posting_key, judged.posting_key]
+
+
+def fit(key: str, value: RoleFit) -> RoleFitResult:
+    return RoleFitResult(
+        posting_key=key,
+        classified_on=TODAY,
+        fit=value,
+        reason="Synthetic.",
+        model="fake-model",
+        profile_version="v1",
+    )
+
+
+def test_postings_that_can_reach_the_shortlist_come_first() -> None:
+    since = date(2026, 12, 1)
+    old_open = posting(posting_key="https://jobs.example.com/old-open", found_on=date(2026, 11, 2))
+    old_unsure = posting(
+        posting_key="https://jobs.example.com/old-unsure", found_on=date(2026, 11, 3)
+    )
+    old_closed = posting(
+        posting_key="https://jobs.example.com/old-closed", found_on=date(2026, 11, 4)
+    )
+    kept = posting(posting_key="https://jobs.example.com/kept", found_on=date(2026, 12, 2))
+    unfit = posting(posting_key="https://jobs.example.com/unfit", found_on=date(2026, 12, 3))
+    dismissed = posting(
+        posting_key="https://jobs.example.com/dismissed", found_on=date(2026, 12, 4)
+    )
+    fresh = posting(posting_key="https://jobs.example.com/fresh", found_on=TODAY)
+    fits = {
+        old_open.posting_key: fit(old_open.posting_key, RoleFit.FITS),
+        old_unsure.posting_key: fit(old_unsure.posting_key, RoleFit.UNSURE),
+        old_closed.posting_key: fit(old_closed.posting_key, RoleFit.DOES_NOT_FIT),
+        kept.posting_key: fit(kept.posting_key, RoleFit.DOES_NOT_FIT),
+        unfit.posting_key: fit(unfit.posting_key, RoleFit.DOES_NOT_FIT),
+        dismissed.posting_key: fit(dismissed.posting_key, RoleFit.FITS),
+    }
+    latest = {
+        kept.posting_key: verdict(kept.posting_key, Verdict.KEEP),
+        dismissed.posting_key: verdict(dismissed.posting_key, Verdict.DISMISS),
+    }
+    every = [old_open, old_unsure, old_closed, kept, unfit, dismissed, fresh]
+    todo = to_check(every, [], latest, since, fits)
+    assert [p.posting_key for p in todo] == [
+        fresh.posting_key,
+        kept.posting_key,
+        old_unsure.posting_key,
+        old_open.posting_key,
+        dismissed.posting_key,
+    ]
+
+
+def test_step_checks_open_postings_before_unfitting_ones() -> None:
+    fitting = posting(posting_key="https://jobs.example.com/fitting", found_on=date(2026, 12, 2))
+    unfit = posting(posting_key="https://jobs.example.com/unfit", found_on=TODAY)
+    store = store_with([fitting, unfit])
+    store.append_role_fits(
+        [fit(unfit.posting_key, RoleFit.DOES_NOT_FIT), fit(fitting.posting_key, RoleFit.UNSURE)]
+    )
+    env = ENV | {"KLARFLUX_MUST_HAVE_MAX_POSTINGS": "1"}
+    found = run_step(store, TODAY, env, lambda: FakeModel(), lambda s, url: None)
+    assert found.checked == 1
+    assert [c.posting_key for c in store.must_have_checks()] == [fitting.posting_key]
+    assert NOTICE_CAP not in found.notices
 
 
 def test_validation_counts_against_latest_verdicts() -> None:
