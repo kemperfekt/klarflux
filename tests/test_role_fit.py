@@ -5,13 +5,23 @@ import pytest
 
 from klarflux.ai import ModelError, Prices
 from klarflux.google_drive import Document
-from klarflux.models import INVALID_REASON, CoarseOutcome, Posting, RoleFit, Source, SourceType
+from klarflux.models import (
+    INVALID_REASON,
+    CoarseOutcome,
+    Posting,
+    PostingVerdict,
+    RoleFit,
+    Source,
+    SourceType,
+    Verdict,
+)
 from klarflux.role_fit import (
     NOTICE_CAP,
     NOTICE_NO_MODEL,
     NOTICE_NO_PROFILE,
     NOTICE_PROFILE_EMPTY,
     NOTICE_PROFILE_UNREADABLE,
+    SYSTEM,
     Classification,
     build_prompt,
     classify,
@@ -128,10 +138,10 @@ def test_classify_stores_every_posting_and_estimates_cost() -> None:
 
 
 def test_missing_answers_become_unsure() -> None:
-    model = FakeModel(reply=lambda prompt: '[{"id": 1, "fit": "fits", "reason": "Ok."}]')
+    model = FakeModel(reply=lambda prompt: '[{"id": 1, "fit": "does_not_fit", "reason": "No."}]')
     outcome = run_classify(postings(3), model)
     fits = [r.fit for r in outcome.results]
-    assert fits == [RoleFit.FITS, RoleFit.UNSURE, RoleFit.UNSURE]
+    assert fits == [RoleFit.DOES_NOT_FIT, RoleFit.UNSURE, RoleFit.UNSURE]
     assert outcome.results[1].reason == INVALID_REASON
     assert outcome.invalid == 2
 
@@ -300,7 +310,7 @@ def test_unsure_remote_board_results_are_rechecked_once_before_the_date() -> Non
             fit=fit,
             reason="Synthetic reason.",
             model="example-model",
-            profile_version="v1",
+            profile_version=document().version,
         )
 
     early, late = date(2026, 11, 20), TODAY
@@ -382,3 +392,69 @@ def test_invalid_batches_are_counted_by_kind(reply: str, stop_reason: str, kind:
     outcome = run_classify(postings(2), Scripted())
     assert outcome.failures == {f"role-fit-invalid-{kind}": 1}
     assert outcome.invalid >= 1
+
+
+def test_a_title_alone_is_never_fits() -> None:
+    reply = '[{"id": 1, "fit": "fits", "reason": "Ok."}, {"id": 2, "fit": "fits", "reason": "Ok."}]'
+    items = postings(2)
+    texts = {items[1].posting_key: "Synthetic posting text."}
+    outcome = classify(
+        items,
+        PROFILE,
+        "v1",
+        FakeModel(reply=lambda prompt: reply),
+        TODAY,
+        PRICES,
+        max_postings=100,
+        max_cost_eur=Decimal("1.0"),
+        text_for=lambda p: texts.get(p.posting_key),
+    )
+    assert [r.fit for r in outcome.results] == [RoleFit.UNSURE, RoleFit.FITS]
+
+
+def test_prompt_judges_ability_and_never_fits_from_a_title() -> None:
+    assert "abilities section" in SYSTEM
+    assert 'A posting without text is never "fits"' in SYSTEM
+
+
+def test_a_changed_profile_judges_open_postings_once_more() -> None:
+    from klarflux.models import RoleFitResult
+
+    def result(p: Posting, fit: RoleFit, version: str) -> RoleFitResult:
+        return RoleFitResult(
+            posting_key=p.posting_key,
+            classified_on=date(2026, 11, 20),
+            fit=fit,
+            reason="Synthetic reason.",
+            model="example-model",
+            profile_version=version,
+        )
+
+    current = document().version
+    old_open, old_unfit, old_dismissed, current_open = postings(4)
+    store = InMemoryStorage(
+        sources=[source()],
+        postings=[old_open, old_unfit, old_dismissed, current_open],
+        role_fits=[
+            result(old_open, RoleFit.FITS, "earlier"),
+            result(old_unfit, RoleFit.DOES_NOT_FIT, "earlier"),
+            result(old_dismissed, RoleFit.UNSURE, "earlier"),
+            result(current_open, RoleFit.UNSURE, current),
+        ],
+        stored_verdicts=[
+            PostingVerdict(
+                posting_key=old_dismissed.posting_key,
+                given_on=TODAY,
+                verdict=Verdict.DISMISS,
+                taken_over_on=TODAY,
+            )
+        ],
+    )
+    first = run_step(store, TODAY, ENV, lambda _: document(), lambda: FakeModel())
+    assert first.rechecked == 1
+    assert store.role_fits[-1].posting_key == old_open.posting_key
+    again = run_step(store, TODAY, ENV, lambda _: document(), lambda: FakeModel())
+    assert again.rechecked == 0
+    newer = Document(text=PROFILE, version="2026-12-10T08:00:00Z")
+    changed = run_step(store, TODAY, ENV, lambda _: newer, lambda: FakeModel())
+    assert changed.rechecked == 1  # current_open; old_open was classified today

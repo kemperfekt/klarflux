@@ -207,7 +207,7 @@ def test_main_runs_every_step_writes_summary_and_fails_on_one_red_step(
         eval_steps,
         "STEPS",
         {
-            "role_fit": lambda: fake("role_fit", dict.fromkeys(range(15), RIGHT)),
+            "role_fit": lambda: fake("role_fit", dict.fromkeys(range(19), RIGHT)),
             "work_model": broken,
             "must_have": lambda: fake("must_have", dict.fromkeys(range(17), RIGHT)),
         },
