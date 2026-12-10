@@ -9,11 +9,13 @@ import pytest
 
 from klarflux.exclusions import (
     LOCATION_REASON,
+    PLACE_REASON,
     Exclusion,
     excluded,
     listing_place,
     listing_work_mode,
     location_conflict,
+    names_place,
 )
 from klarflux.models import (
     CheckResult,
@@ -114,26 +116,73 @@ def test_place_without_marker() -> None:
 
 
 @pytest.mark.parametrize(
-    ("location", "conflict"),
+    ("location", "reason"),
     [
-        ("Fernstadt (Vor Ort)", True),
-        ("Fernstadt (Hybrid)", True),
-        ("Musterstadt (Vor Ort)", False),
-        ("Musterstadt und Umgebung (Hybrid)", False),
-        (f"{NEARBY} (Vor Ort)", True),
-        (f"{NEARBY} (Hybrid)", False),
-        ("Fernstadt", False),
-        ("Fernstadt (Remote)", False),
-        ("Deutschland (Remote)", False),
+        ("Fernstadt (Vor Ort)", LOCATION_REASON),
+        ("Fernstadt (Hybrid)", LOCATION_REASON),
+        ("Musterstadt (Vor Ort)", None),
+        ("Musterstadt und Umgebung (Hybrid)", None),
+        (f"{NEARBY} (Vor Ort)", LOCATION_REASON),
+        (f"{NEARBY} (Hybrid)", None),
+        ("Fernstadt (Remote)", None),
+        ("Deutschland (Remote)", None),
+        ("Deutschland (Hybrid)", None),
+        ("Hybrid", None),
+        (None, None),
+        # A concrete place without a work model counts as presence (#264).
+        ("Fernstadt", PLACE_REASON),
+        ("Fernstadt, Baden-Württemberg, Deutschland", PLACE_REASON),
+        ("Fernstadt, Donau", PLACE_REASON),
+        ("Fernstadt, Fernstadt, Schweiz", PLACE_REASON),
+        ("Fernhausen (Aargau), Aargau, Schweiz", PLACE_REASON),
+        ("Hamburg, Hamburg, Deutschland", PLACE_REASON),
+        ("Musterstadt", None),
+        ("Fernstadt, Berlin, Musterstadt", None),
+        (NEARBY, None),
+        ("Deutschland", None),
+        ("Schweiz", None),
+        ("Europäische Union", None),
+        ("verschiedene Arbeitsorte", None),
+        ("Baden-Württemberg, Deutschland", None),
+        ("Fernstadt, Remote", None),
+    ],
+)
+def test_location_conflict_follows_the_presence_no_go(
+    location: str | None, reason: str | None
+) -> None:
+    assert location_conflict(item(1, location), [presence()]) == reason
+
+
+@pytest.mark.parametrize(
+    ("location", "place"),
+    [
+        ("Fernstadt", True),
+        ("Reinach (Aargau)", True),
+        ("Berlin", True),
+        ("Deutschland", False),
+        ("Germany (Remote)", False),
+        ("Hessen, Deutschland", False),
+        ("Verschiedene  Arbeitsorte", False),
+        ("", False),
         (None, False),
     ],
 )
-def test_location_conflict_follows_the_presence_no_go(location: str | None, conflict: bool) -> None:
-    assert location_conflict(item(1, location), [presence()]) is conflict
+def test_names_place(location: str | None, place: bool) -> None:
+    assert names_place(location) is place
+
+
+def test_place_without_marker_stays_when_the_text_was_found_clear() -> None:
+    posting_ = item(1, "Fernstadt")
+    assert location_conflict(posting_, [presence()], text_clear=True) is None
+    assert location_conflict(item(1, "Fernstadt (Hybrid)"), [presence()], text_clear=True)
+    checks = [check(1, CheckResult.CLEAR)]
+    assert excluded([posting_], checks, [presence()]) == {}
+    unclear = excluded([posting_], [check(1, CheckResult.UNCLEAR)], [presence()])
+    assert unclear[key(1)].reason == PLACE_REASON
 
 
 def test_no_presence_no_go_means_no_location_conflict() -> None:
-    assert location_conflict(item(1, "Fernstadt (Vor Ort)"), []) is False
+    assert location_conflict(item(1, "Fernstadt (Vor Ort)"), []) is None
 
 
 def test_inactive_presence_no_go_is_left_to_the_caller() -> None:
