@@ -25,7 +25,7 @@ New records: copy [`template.md`](template.md), use the next free number, and su
 | [0017](0017-access-to-job-alerts-and-google-storage.md) | Access to job alerts and Google storage | Accepted |
 | [0018](0018-domain-model.md) | Domain model | Accepted |
 | [0019](0019-aggregators-and-origins.md) | Aggregators and origins | Accepted |
-| [0020](0020-role-fit-from-drivers.md) | Role fit from the candidate's drivers | Accepted |
+| [0020](0020-role-fit-from-drivers.md) | Role fit from the candidate's drivers | Accepted; leniency and judgement against the role profile alone superseded by ADR-0033 |
 | [0021](0021-ai-model-access.md) | AI model access | Accepted; provisional provider choice superseded by ADR-0022 |
 | [0022](0022-anthropic-api-for-role-fit.md) | Anthropic API for role fit | Accepted |
 | [0023](0023-first-full-text-source.md) | Employer career sitemaps as the first full-text source | Accepted |
@@ -38,3 +38,4 @@ New records: copy [`template.md`](template.md), use the next free number, and su
 | [0030](0030-application-status-in-the-klarflux-sheet.md) | Application status in the Klarflux sheet | Accepted |
 | [0031](0031-writer-agent-and-recruiter-review.md) | Writer agent and recruiter review for application documents | Accepted |
 | [0032](0032-must-have-check-against-approved-no-gos.md) | Must-have check against approved no-gos | Accepted |
+| [0033](0033-role-fit-judges-ability.md) | Role fit judges ability as well as wish | Proposed |

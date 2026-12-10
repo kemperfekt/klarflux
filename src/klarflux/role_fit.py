@@ -1,12 +1,16 @@
-"""Role fit in shadow mode (ADR-0020, #82).
+"""Role fit: does the candidate want the role, and can the candidate do it?
+(ADR-0020, ADR-0033, #82, #215).
 
 A small model classifies postings from title, employer and location — and
 from the posting text where a source provides it (#105) — against the
-candidate's role profile as *fits*, *does not fit* or *unsure*, with a
-one-line reason and a *new for you* mark. Nothing is filtered: results are
-stored next to the postings for calibration.
+candidate's profile as *fits*, *does not fit* or *unsure*, with a one-line
+reason and a *new for you* mark. The profile holds the role profile and an
+abilities section derived from the experience inventory (ADR-0033): a posting
+whose text makes a lacking ability a central requirement does not fit. A posting
+without text is never *fits* (enforced in code). *Does not fit* leaves the
+posting out of the shortlist unless the candidate keeps it.
 
-The prompt is code and holds no personal content; the role profile is read at
+The prompt is code and holds no personal content; the profile is read at
 run time. Posting texts are read at classification time and passed to the
 model only; they are neither stored nor logged. Answers are validated
 strictly; anything that does not validate becomes *unsure* (P9). Nothing of the
@@ -34,42 +38,63 @@ from klarflux.models import (
     INVALID_REASON,
     CoarseOutcome,
     Posting,
+    PostingVerdict,
     RoleFit,
     RoleFitResult,
     Source,
     SourceType,
+    Verdict,
+    latest_verdicts,
 )
 from klarflux.sanitize import clean_text
+from klarflux.shortlist import is_open, latest_role_fits
 from klarflux.storage import Storage
 
-PROMPT_VERSION = 5
-"""Version 4 restores the prompt of version 2; version 3 asked for a priority
-and turned whole batches invalid (#125)."""
+PROMPT_VERSION = 6
+"""Version 6 judges ability as well as wish: the profile may carry an abilities
+section, a missing core requirement stated in the posting text is *does not fit*,
+and a posting without text is never *fits* (#215). Version 4 restored the prompt
+of version 2; version 3 asked for a priority and turned whole batches invalid (#125)."""
 BATCH_SIZE = 20
 MAX_TOKENS = 4000
 
-SYSTEM = """You support a job search. You receive a candidate's role profile and a
+SYSTEM = """You support a job search. You receive a candidate's profile and a
 numbered list of job postings, each with title, employer and location. Some
-postings also carry the posting text.
+postings also carry the posting text. The profile holds the role profile (which
+roles the candidate wants and which not) and may hold an abilities section (what
+the candidate can do, what the candidate is building up, and what the candidate
+lacks).
 
-For each posting, judge whether the advertised role roughly fits the role
-profile. Judge the role, not the employer: the employer's culture cannot be
-known from a title. Titles vary and new role types appear; judge by what the
-role is likely to involve, not by matching words. Where a posting carries its
-text, judge by what the text says the role involves; the title can mislead.
+For each posting, judge two things: does the candidate want the role, and can the
+candidate do it? Judge the role, not the employer: the employer's culture cannot
+be known from a title. Titles vary and new role types appear; judge by what the
+role involves, not by matching words. A title that resembles an example in the
+profile shows little on its own. Where a posting carries its text, judge by what
+the text says the role involves and requires; the title can mislead.
 
 Answer for every posting with one of:
-- "fits": the role plausibly fits the profile.
-- "does_not_fit": the role clearly conflicts with the profile.
-- "unsure": the information is too vague or the fit depends on details not given.
-When in doubt, answer "unsure". A posting that is wrongly sorted out costs more
-than one that is wrongly kept.
+- "fits": the posting text shows that the role matches the role profile and that
+  its core requirements are within the candidate's abilities or can be learned on
+  the job. A posting without text is never "fits": a title alone does not show
+  enough.
+- "does_not_fit": the role clearly conflicts with the role profile, or the posting
+  text makes a requirement mandatory and central to the role that the abilities
+  section names as lacking, such as years of professional experience in a skill,
+  platform or domain the candidate does not have, or a required degree. Without
+  text, answer "does_not_fit" only when the title alone clearly conflicts with the
+  role profile.
+- "unsure": the posting has no text and its title does not clearly conflict, or
+  the text leaves a genuine borderline case.
+Nice-to-have requirements, and requirements that can be learned on the job, never
+make a posting "does_not_fit". Do not infer requirements from words such as
+"Senior", "Lead" or "Engineer" in a title; without text, leave them open.
 
 Set "new_for_you" to true when the role type is not mentioned in the profile but
 plausibly fits what drives the candidate.
 
 Give a reason of at most one short sentence, in English, without repeating the
-title and without quoting the posting text.
+title and without quoting the posting text. For "does_not_fit", name the
+conflict; for "unsure", name what is open.
 
 Reply with a JSON array only, one object per posting, in the given order:
 [{"id": 1, "fit": "fits", "new_for_you": false, "reason": "..."}]"""
@@ -108,6 +133,11 @@ def batches(
     return form_batches(postings, text_for, BATCH_SIZE)
 
 
+def settled(fit: RoleFit, has_text: bool) -> RoleFit:
+    """A title alone never shows enough for *fits*: without text it is *unsure* (#215)."""
+    return RoleFit.UNSURE if fit is RoleFit.FITS and not has_text else fit
+
+
 def parse_answers(text: str, count: int) -> dict[int, Answer]:
     """Valid answers by posting number; anything malformed is left out."""
     return parse_entries(text, count, Answer.model_validate, lambda a: bool(clean_text(a.reason)))
@@ -136,11 +166,12 @@ def classify(
     ) -> None:
         for number, posting in enumerate(batch, 1):
             answer = answers.get(number)
+            has_text = number <= len(texts) and bool(texts[number - 1])
             outcome.results.append(
                 RoleFitResult(
                     posting_key=posting.posting_key,
                     classified_on=today,
-                    fit=answer.fit if answer else RoleFit.UNSURE,
+                    fit=settled(answer.fit, has_text) if answer else RoleFit.UNSURE,
                     reason=answer.reason if answer else INVALID_REASON,
                     new_for_you=answer.new_for_you if answer else False,
                     model=model_name,
@@ -239,6 +270,12 @@ def run_step(
     candidates = [p for p in newest_first if p.outcome is not CoarseOutcome.FILTERED]
     todo = [p for p in candidates if p.posting_key not in classified and not outside(p)]
     recheck = _to_recheck(storage, candidates, env, today)
+    waiting = {p.posting_key for p in recheck}
+    recheck += [
+        p
+        for p in _profile_changed(storage, candidates, document.version, today)
+        if p.posting_key not in waiting
+    ]
     todo += recheck
     outcome = classify(
         todo,
@@ -299,6 +336,37 @@ def _to_recheck(
         and latest[p.posting_key].fit is RoleFit.UNSURE
         and latest[p.posting_key].classified_on < before
     ]
+
+
+def _profile_changed(
+    storage: Storage, postings: Sequence[Posting], version: str, today: date
+) -> list[Posting]:
+    """Open postings judged against an earlier version of the profile, judged once more.
+
+    A changed role profile or abilities section takes effect on the postings that
+    can still reach the shortlist: *fits* or *unsure*, not dismissed (ADR-0033).
+    Postings that do not fit or were dismissed keep their result, and a posting
+    classified today waits for the next day (one result per posting and day).
+    """
+    try:
+        results = storage.all_role_fits()
+        verdicts = latest_verdicts(storage.verdicts())
+    except Exception:
+        return []
+    fits = latest_role_fits(results)
+    today_done = {r.posting_key for r in results if r.classified_on >= today}
+    return [
+        p
+        for p in postings
+        if p.posting_key in fits
+        and p.posting_key not in today_done
+        and fits[p.posting_key].profile_version != version
+        and is_open(fits[p.posting_key], _verdict(verdicts.get(p.posting_key)))
+    ]
+
+
+def _verdict(latest: PostingVerdict | None) -> Verdict | None:
+    return latest.verdict if latest else None
 
 
 def _outside_region(storage: Storage, terms: tuple[str, ...]) -> Callable[[Posting], bool]:
