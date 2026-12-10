@@ -1,6 +1,6 @@
 # ADR-0033: Role fit judges ability as well as wish
 
-- **Status:** Proposed
+- **Status:** Accepted (by the owner on 2026-12-10)
 - **Date:** 2026-12-10
 - **Supersedes:** in ADR-0020, the leniency of role fit ("when in doubt, *unsure*") and its judgement against the role profile alone. Drivers, role profile, career interview and the other parts of ADR-0020 remain.
 

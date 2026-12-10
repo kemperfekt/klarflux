@@ -38,4 +38,4 @@ New records: copy [`template.md`](template.md), use the next free number, and su
 | [0030](0030-application-status-in-the-klarflux-sheet.md) | Application status in the Klarflux sheet | Accepted |
 | [0031](0031-writer-agent-and-recruiter-review.md) | Writer agent and recruiter review for application documents | Accepted |
 | [0032](0032-must-have-check-against-approved-no-gos.md) | Must-have check against approved no-gos | Accepted |
-| [0033](0033-role-fit-judges-ability.md) | Role fit judges ability as well as wish | Proposed |
+| [0033](0033-role-fit-judges-ability.md) | Role fit judges ability as well as wish | Accepted |
