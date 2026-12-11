@@ -13,9 +13,9 @@ Every tab has exactly one writer.
 | `sources` | Source register, taken over from the source inbox (#104) | `Source` | System, from sources Claude appends to the source inbox after the candidate's approval | System, Candidate, Claude |
 | `rules` | Keyword rules for hard exclusions (ADR-0020) | `Rule` | Claude in the chat, after the candidate's approval | System |
 | `postings` | Posting inventory, with the result of coarse qualification | `Posting` | System | Candidate, Claude |
-| `review_queue` | Postings handed over to fine qualification | `ReviewItem` | System | Predecessor solution |
+| `review_queue` | Record of every posting handed over to fine qualification; the shortlist is the working list (#123) | `ReviewItem` | System | Candidate, Claude |
 | `runs` | Run log | `Run` | System | Candidate, Claude, system (monthly AI cost, #23) |
-| `role_fit` | Role fit of postings against the role profile, shadow mode (ADR-0020) | `RoleFitResult` | System | Candidate, Claude |
+| `role_fit` | Role fit of postings against the role profile and its abilities section (ADR-0020, ADR-0033); *does not fit* leaves a posting out of the shortlist (#123) | `RoleFitResult` | System | Candidate, Claude |
 | `verdicts` | The candidate's verdicts on postings, taken over from the verdict inbox (#94) | `PostingVerdict` | System | Candidate, Claude |
 | `shortlist` | Open postings, strictly ranked for applications; rewritten in every run (#123) | `ShortlistItem` | System | Candidate, Claude |
 | `sorted_out` | Open postings left out of the shortlist because of a no-go, with the reason; rewritten in every run (#257) | `SortedOutItem` | System | Candidate, Claude |
@@ -48,8 +48,8 @@ New columns are added by the story that needs them, together with the model chan
 ## Protection and validation
 
 - **Structure:** Klarflux creates missing tabs and header rows. A header that differs from this contract is updated only while the tab holds no data, or when the contract only appends columns at the end, which existing rows read as empty; otherwise the run stops, because existing rows would be misread. Tabs outside this contract are deleted when they hold no data, such as the default tab of a new sheet; tabs outside the contract that hold data are never changed, only counted in the log and the run summary.
-- **Write protection:** the tabs Klarflux writes (`postings`, `review_queue`, `runs`, `role_fit`, `verdicts`) are protected with a warning on manual edits. Nobody is locked out, but accidental edits are noticed.
-- **Plain text only:** values are written as plain text (`RAW`); Google Sheets never interprets them as formulas. This prevents formula injection through posting titles or employer names, which come from third parties.
+- **Write protection:** every tab Klarflux writes (all tabs except `rules` and `no_gos`) is protected with a warning on manual edits. Nobody is locked out, but accidental edits are noticed.
+- **No formulas:** values are written with `RAW` input, counts and amounts as numbers and everything else as plain text; Google Sheets never interprets them as formulas. This prevents formula injection through posting titles or employer names, which come from third parties.
 - **Clean input:** control and invisible format characters are removed, whitespace is collapsed, and text fields are limited to 500 characters.
 - **Validated reads:** every row read from the sheet is validated by its model. Invalid rows are counted and skipped, never used in part.
 - **Recovery:** the sheet's version history restores earlier states; postings, review queue and run log are append-only.
@@ -127,7 +127,7 @@ How rules are applied to each new posting (#13):
 | `handed_over_on` | yes | Date of the handover |
 | `rule_ids` | no | Nice-to-have rules that matched; used for ranking |
 
-Every posting that passed coarse qualification is handed over exactly once. A run hands over all passed postings that are not yet in the queue, so postings left over from an interrupted run follow in the next one. Fine qualification reads the items whose `handed_over_on` is later than its last session; it does not change the tab.
+Every posting that passed coarse qualification is handed over exactly once. A run hands over all passed postings that are not yet in the queue, so postings left over from an interrupted run follow in the next one. The tab was read by the predecessor solution; fine qualification now starts from `shortlist`, and the tab remains the record of every handover.
 
 ### `runs`
 

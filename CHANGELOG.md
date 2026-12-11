@@ -6,78 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.0.0-rc.1] - 2026-12-12
+
+First release candidate: the MVP (retrieval and coarse qualification) runs daily, and the shortlist is reviewed and applications are drafted in the chat. This section lists all changes since the start of the project.
+
 ### Added
 
 - The shortlist has a column `must_have` with the result of the latest must-have check; it is empty while a posting has no AI check yet, for example because the monthly AI budget was reached, so the review can flag such entries (#23).
 
 - A monthly AI budget cap (`KLARFLUX_MONTHLY_BUDGET_EUR`, default 15 EUR). All AI steps of a run share what is left of the month's budget (calendar month, UTC) on top of their own caps. Once the cap is reached, runs still collect postings, take over verdicts and rewrite the shortlist, but make no model call; the run log row is `partial` with error type `budget-cap-reached`, and the summary names the amount and the cap. From 80 % of the cap on, the run summary shows the amount spent this month and the cap (#23, ADR-0007).
-
-### Changed
-
-- Role fit judges whether the candidate can do a role, not only whether the candidate wants it (ADR-0033, #215): the profile document gains an abilities section derived from the experience inventory, a posting whose text makes a lacking ability a central requirement is *does not fit*, and a posting without text is never *fits*, so its label shows how little is known. When the profile document changes, open postings are judged once more against it, so a new abilities section or role profile takes effect on the shortlist. Prompt version 6; the evaluation set gains an abilities section and four cases.
-
-- The workflow *Evaluate role fit* is a gate whose result can be trusted: it runs each AI step several times (three by default), asks unanswered cases once more, counts missing answers apart from wrong ones, and judges the median agreement against the floor measured on `main` instead of a fixed 80 % from a single run. Every step runs, even when an earlier one fails, and the job summary shows one row per step with the unstable cases (#244).
-
-- The shortlist leaves out postings with a no-go and lists them in the new tab `sorted_out` with the reason, unless the candidate's latest verdict is *keep*: postings whose must-have check found a conflict (the check leaves shadow mode, ADR-0032), and postings whose listing names on-site or hybrid work outside the home region of the `presence` no-go, such as `City (Vor Ort)`, also when there is no posting text. Locations without such a marker or with remote work stay listed (P9). The run log counts both (`must_have_excluded`, `location_excluded`) (#257).
-
-- The must-have check works first on postings that can reach the shortlist: new postings that are not *does not fit*, then open postings found before `KLARFLUX_MUST_HAVE_SINCE`, once each; postings with a verdict follow for the validation. Before, the newest postings came first whatever their role fit, so almost half of each run went to postings that never reach the shortlist and older shortlist entries stayed without a check (#215).
-
-- Role fit judges open postings once more before the new ones, within the limits per run: after a profile change and for the `KLARFLUX_ROLE_FIT_RECHECK_BEFORE` recheck. Before, they came after the new postings, so a day with many new postings used up the limit and shortlist entries kept a result from the old profile (#215).
-
-- The shortlist also leaves out postings whose listing names a concrete place outside the home region of the `presence` no-go without any work model marker, such as `City, State, Country` or `City`: such a place counts as hybrid presence with unknown office days, because remote postings almost always name remote work in the listing. These postings appear in `sorted_out` with the reason "Workplace outside the home region; the listing names no remote work." Locations that name only a country, a German state, a supranational area or several places stay listed (P9), as do postings whose text the must-have check found clear (#264).
-
-### Security
-
-- Fetches follow a redirect only to https on the same host (a leading `www.` does not count); other redirects are refused like a direct request, and the remote board API key is never sent to a redirect target. All fetches of a run share a total time limit of 15 minutes (`KLARFLUX_FETCH_MAX_MINUTES`): once it is reached, the remaining sources are skipped, the run summary shows a notice and the run ends normally. Every workflow job has `timeout-minutes`. An unhandled error reaches the public workflow log only as its error type and code location, without its message or traceback (#231, spike 0009 S4, S7, S8).
-- Workflows install a fixed `uv` version; third-party actions stay pinned to commit SHAs, and a test checks both (#202).
-
-- Posting texts are treated as untrusted data. Every model step (role fit, work model, role names, must-have) puts each posting into its own numbered block and tells the model that the content is third-party data, never instructions; delimiter tags inside postings are removed and each posting text is put on one line, so a posting cannot imitate another one. An answer for a posting number that appears twice is discarded and counted as `<step>-invalid-duplicate`; the posting is assessed again in the next run. The evaluation sets gain postings with injected instructions that must not change any verdict. The skills `review-shortlist` and `draft-application` treat posting texts, employer pages and web results as data and report instructions in them to the candidate (#201).
-
-### Fixed
-
-- Counts and amounts, such as `cost_eur` in the run log, are written to the sheet as numbers instead of text, so the sheet can sum them. Klarflux reads numbers unformatted, so a decimal comma in the sheet's locale no longer matters. Rows written before stay text (#23).
-
-- The must-have check no longer loses whole batches to cut-off answers: the answer limit grows with the batch (800 tokens per posting instead of 4,000 for ten postings), and a field with an invalid value, such as an unknown work mode, counts as not stated instead of dropping every fact of the posting. The CI log of the step shows the largest answer in tokens (`max_output_tokens`) (#212).
-
-- A dismissed posting no longer returns to the shortlist as a copy: a posting without a verdict of its own is left out when a dismissed posting has the same link, or the same employer and normalised title (case, punctuation, gender markers and legal forms ignored). Lines of the verdict inbox that are not taken over are listed with line number and reason in the new tab `verdict_rejects`. The run log and summary count the copies left out by link and by employer and title, and the summary states whether the must-have check ran or why not (#249, part of #182).
-
-- A run that fails in any step, not only in retrieval, leaves one run log row with status `failed`, the error type, and the counts and AI cost of the steps done before; then the workflow fails as before. Role fit, work model, role names and must-have keep the AI cost of model calls already made when writing their results fails; role fit then counts `role-fit-unwritable` and no longer fails the run, like the other model steps. Model errors name their step: `work-model-model-error-*`, `role-names-model-error-*` and `must-have-model-error-*`; role fit keeps `role-fit-model-error-*` (#200, spike 0009 C1, C2, C15).
-
-- An invalid number in a repository variable, such as a cost cap, a posting limit, the page delay or the maximum pages, no longer stops a step: its default is used and the run summary names the variable once. A failing posting text read counts as "no text" for that posting only (#225).
-
-- Work model and role names read the posting texts of remote job boards with the API key, as role fit does; before, they went without it and could fall back to the title. All steps of a run share one posting text reader, so each posting text is fetched at most once per run; failed reads are tried again by later steps (#219).
-- Postings filtered by a keyword rule no longer appear on the shortlist, even with a role fit result, and are no longer sent to the role fit model (#213).
-- The workflow *Strip tool attribution* runs on pull requests again: it uses the `pull_request` trigger, since GitHub blocks `pull_request_target` in public repositories by default (#36).
-- Verdicts recorded with the posting's link instead of its key are taken over under the key when exactly one stored posting has that link; the skill `review-shortlist` names the column `posting_key` (#191).
-- Role fit forms smaller batches when postings carry long texts (at most 16,000 characters of text per batch) and counts invalid answers by kind, without content (#176).
-- The CV coverage check matches hyphenated terms that PDF text extraction splits, such as "low- code" (#141).
-- The application checklist no longer treats digits inside words, such as in product names, as figures without a claim (#137).
-
-### Changed
-
-- The retrieval run is split into modules below 300 lines: the entry point `klarflux.retrieve`, retrieval, the run, the step list, the run log and the shared posting text reader. Every step of a run is one entry in the step list with its own report; a new step no longer changes the run or the run log. The must-have check is split the same way into extraction by the model, comparison with the no-gos, and the step with its validation. Behaviour is unchanged (#226, spike 0009 C4).
-
-- All four model steps (role fit, work model, role names, must-have) use one shared model loop: batches, cost cap, error counts and the diagnosis of invalid answers by kind (`<step>-invalid-truncated`, `-no-list`, `-json`, `-partial`), now reported by every step. Defaults of environment numbers are defined in one module (#225).
-
-- Work model and role names form smaller batches when postings carry long texts, as role fit does (at most 16,000 characters of text per batch); batching and answer parsing of all model steps live in one shared module (#223).
-- ADR-0031: the application skill acts as coordinator; a writer agent drafts cover letter and CV from a briefing with three or four core requirements the candidate confirms, and a recruiter agent reviews the drafts and settles open points with the candidate before he sees them. The letter opens with the candidate's view of the role and leads with recent stations; the core scene becomes optional. After sending, the skill proposes learnings and records rework time for H14 (#208).
-- ADR-0030: the application status of a posting lives in the Klarflux sheet as append-only events taken over from the verdict inbox; postings applied to leave the shortlist; replaces the refinement of #108 and merges #108, #131 and #157 into one lifecycle story (spike 0009, W1, W2, W4).
-- Spike 0009: architecture, code, security and workflow review with findings and a recommended order; GitHub secret scanning, push protection, Dependabot security updates and private vulnerability reporting enabled (#198).
-- Security docs, CLAUDE.md and CONTRIBUTING.md describe the public repository with the enforced ruleset *protect main* (#36).
-- Spike 0008: options, effort and running cost of a hosted multi-user version; decision at the MVP review (#150).
-- Spike 0007: CI is the binding control; the agent states the CI result before every merge; repository hooks do not run in the owner's cloud sessions (#185).
-- The employer check runs once per employer while reviewing the shortlist, before the apply decision, and is reused from the employer check log for 90 days; the application skill reads it instead of checking again (ADR-0028, supersedes ADR-0027, #181).
-- Secret scanning (gitleaks) runs in CI only; every session runs the local hooks once and reports the result; security docs describe only checks that actually run (post-mortem 0001, #183).
-- MVP review: per-source status (#9) moved out of the MVP; spot checks and the candidate's judgement planned for 14 December; H1 confirmed.
-- The daily run is started by the alert export between 07:00 and 08:00 German time instead of GitHub's schedule, which started runs late or not at all (ADR-0026, #152).
-- Hypothesis review points are counted in use and checked by the application skill after every application that is sent; first signal for H1 recorded (#148).
-- MVP review (#146): `docs/mvp-review.md` checks the MVP against its scope and success criteria; the employer litmus test, per-source status, spot checks and the budget cap remain open; README status and story map point to it.
-- The source register is written by Klarflux from the source inbox; it gains the columns `name`, `origin` and `full_text`, appended so the tab migrates additively (#104).
-
-- Story map: a first source with full posting text comes before origin resolution and further aggregators (ADR-0023).
-- README status and story map: role fit in shadow mode (#82) is done; verdicts from chat (#94) come next.
-
-### Added
 
 - Application status per posting (ADR-0030): the verdict inbox takes lines with `posting_key`, `given_on`, `status` and an optional `note`, and the run appends them to the new tab `application_events`. Postings with the status `applied`, `interview`, `offer`, `rejected` or `withdrawn` leave the shortlist, together with their copies; postings with `question_sent` or `answer_received` stay, show the status in the new shortlist column `status` and are ranked last. The skills `review-shortlist` and `draft-application` record these events after the candidate's confirmation. The run log and summary count `application_events_taken_over` and `postings_dealt_with` (#108).
 - Copies of the same job are listed once on the shortlist: open postings with the same link, or the same employer and normalised title, become one entry. It is the copy with the candidate's latest application status or verdict, otherwise the copy from a source with the full posting text, otherwise the one found first; the new column `copies` shows how many further copies it stands for. The run log and summary count `copies_merged` (#182).
@@ -153,8 +90,71 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Python project skeleton and CI baseline: ruff, mypy, pytest and gitleaks on every pull request; workflow keeping `uv.lock` up to date.
 - ADR-0015: technology choice (Python 3.12, uv, ruff, mypy, pytest, Pydantic, Google API clients).
 
+### Changed
+
+- Role fit judges whether the candidate can do a role, not only whether the candidate wants it (ADR-0033, #215): the profile document gains an abilities section derived from the experience inventory, a posting whose text makes a lacking ability a central requirement is *does not fit*, and a posting without text is never *fits*, so its label shows how little is known. When the profile document changes, open postings are judged once more against it, so a new abilities section or role profile takes effect on the shortlist. Prompt version 6; the evaluation set gains an abilities section and four cases.
+
+- The workflow *Evaluate role fit* is a gate whose result can be trusted: it runs each AI step several times (three by default), asks unanswered cases once more, counts missing answers apart from wrong ones, and judges the median agreement against the floor measured on `main` instead of a fixed 80 % from a single run. Every step runs, even when an earlier one fails, and the job summary shows one row per step with the unstable cases (#244).
+
+- The shortlist leaves out postings with a no-go and lists them in the new tab `sorted_out` with the reason, unless the candidate's latest verdict is *keep*: postings whose must-have check found a conflict (the check leaves shadow mode, ADR-0032), and postings whose listing names on-site or hybrid work outside the home region of the `presence` no-go, such as `City (Vor Ort)`, also when there is no posting text. Locations without such a marker or with remote work stay listed (P9). The run log counts both (`must_have_excluded`, `location_excluded`) (#257).
+
+- The must-have check works first on postings that can reach the shortlist: new postings that are not *does not fit*, then open postings found before `KLARFLUX_MUST_HAVE_SINCE`, once each; postings with a verdict follow for the validation. Before, the newest postings came first whatever their role fit, so almost half of each run went to postings that never reach the shortlist and older shortlist entries stayed without a check (#215).
+
+- Role fit judges open postings once more before the new ones, within the limits per run: after a profile change and for the `KLARFLUX_ROLE_FIT_RECHECK_BEFORE` recheck. Before, they came after the new postings, so a day with many new postings used up the limit and shortlist entries kept a result from the old profile (#215).
+
+- The shortlist also leaves out postings whose listing names a concrete place outside the home region of the `presence` no-go without any work model marker, such as `City, State, Country` or `City`: such a place counts as hybrid presence with unknown office days, because remote postings almost always name remote work in the listing. These postings appear in `sorted_out` with the reason "Workplace outside the home region; the listing names no remote work." Locations that name only a country, a German state, a supranational area or several places stay listed (P9), as do postings whose text the must-have check found clear (#264).
+
+- The retrieval run is split into modules below 300 lines: the entry point `klarflux.retrieve`, retrieval, the run, the step list, the run log and the shared posting text reader. Every step of a run is one entry in the step list with its own report; a new step no longer changes the run or the run log. The must-have check is split the same way into extraction by the model, comparison with the no-gos, and the step with its validation. Behaviour is unchanged (#226, spike 0009 C4).
+
+- All four model steps (role fit, work model, role names, must-have) use one shared model loop: batches, cost cap, error counts and the diagnosis of invalid answers by kind (`<step>-invalid-truncated`, `-no-list`, `-json`, `-partial`), now reported by every step. Defaults of environment numbers are defined in one module (#225).
+
+- Work model and role names form smaller batches when postings carry long texts, as role fit does (at most 16,000 characters of text per batch); batching and answer parsing of all model steps live in one shared module (#223).
+- ADR-0031: the application skill acts as coordinator; a writer agent drafts cover letter and CV from a briefing with three or four core requirements the candidate confirms, and a recruiter agent reviews the drafts and settles open points with the candidate before he sees them. The letter opens with the candidate's view of the role and leads with recent stations; the core scene becomes optional. After sending, the skill proposes learnings and records rework time for H14 (#208).
+- ADR-0030: the application status of a posting lives in the Klarflux sheet as append-only events taken over from the verdict inbox; postings applied to leave the shortlist; replaces the refinement of #108 and merges #108, #131 and #157 into one lifecycle story (spike 0009, W1, W2, W4).
+- Spike 0009: architecture, code, security and workflow review with findings and a recommended order; GitHub secret scanning, push protection, Dependabot security updates and private vulnerability reporting enabled (#198).
+- Security docs, CLAUDE.md and CONTRIBUTING.md describe the public repository with the enforced ruleset *protect main* (#36).
+- Spike 0008: options, effort and running cost of a hosted multi-user version; decision at the MVP review (#150).
+- Spike 0007: CI is the binding control; the agent states the CI result before every merge; repository hooks do not run in the owner's cloud sessions (#185).
+- The employer check runs once per employer while reviewing the shortlist, before the apply decision, and is reused from the employer check log for 90 days; the application skill reads it instead of checking again (ADR-0028, supersedes ADR-0027, #181).
+- Secret scanning (gitleaks) runs in CI only; every session runs the local hooks once and reports the result; security docs describe only checks that actually run (post-mortem 0001, #183).
+- MVP review: per-source status (#9) moved out of the MVP; spot checks and the candidate's judgement planned for 14 December; H1 confirmed.
+- The daily run is started by the alert export between 07:00 and 08:00 German time instead of GitHub's schedule, which started runs late or not at all (ADR-0026, #152).
+- Hypothesis review points are counted in use and checked by the application skill after every application that is sent; first signal for H1 recorded (#148).
+- MVP review (#146): `docs/mvp-review.md` checks the MVP against its scope and success criteria; the employer litmus test, per-source status, spot checks and the budget cap remain open; README status and story map point to it.
+- The source register is written by Klarflux from the source inbox; it gains the columns `name`, `origin` and `full_text`, appended so the tab migrates additively (#104).
+
+- Story map: a first source with full posting text comes before origin resolution and further aggregators (ADR-0023).
+- README status and story map: role fit in shadow mode (#82) is done; verdicts from chat (#94) come next.
+
 ### Fixed
+
+- Counts and amounts, such as `cost_eur` in the run log, are written to the sheet as numbers instead of text, so the sheet can sum them. Klarflux reads numbers unformatted, so a decimal comma in the sheet's locale no longer matters. Rows written before stay text (#23).
+
+- The must-have check no longer loses whole batches to cut-off answers: the answer limit grows with the batch (800 tokens per posting instead of 4,000 for ten postings), and a field with an invalid value, such as an unknown work mode, counts as not stated instead of dropping every fact of the posting. The CI log of the step shows the largest answer in tokens (`max_output_tokens`) (#212).
+
+- A dismissed posting no longer returns to the shortlist as a copy: a posting without a verdict of its own is left out when a dismissed posting has the same link, or the same employer and normalised title (case, punctuation, gender markers and legal forms ignored). Lines of the verdict inbox that are not taken over are listed with line number and reason in the new tab `verdict_rejects`. The run log and summary count the copies left out by link and by employer and title, and the summary states whether the must-have check ran or why not (#249, part of #182).
+
+- A run that fails in any step, not only in retrieval, leaves one run log row with status `failed`, the error type, and the counts and AI cost of the steps done before; then the workflow fails as before. Role fit, work model, role names and must-have keep the AI cost of model calls already made when writing their results fails; role fit then counts `role-fit-unwritable` and no longer fails the run, like the other model steps. Model errors name their step: `work-model-model-error-*`, `role-names-model-error-*` and `must-have-model-error-*`; role fit keeps `role-fit-model-error-*` (#200, spike 0009 C1, C2, C15).
+
+- An invalid number in a repository variable, such as a cost cap, a posting limit, the page delay or the maximum pages, no longer stops a step: its default is used and the run summary names the variable once. A failing posting text read counts as "no text" for that posting only (#225).
+
+- Work model and role names read the posting texts of remote job boards with the API key, as role fit does; before, they went without it and could fall back to the title. All steps of a run share one posting text reader, so each posting text is fetched at most once per run; failed reads are tried again by later steps (#219).
+- Postings filtered by a keyword rule no longer appear on the shortlist, even with a role fit result, and are no longer sent to the role fit model (#213).
+- The workflow *Strip tool attribution* runs on pull requests again: it uses the `pull_request` trigger, since GitHub blocks `pull_request_target` in public repositories by default (#36).
+- Verdicts recorded with the posting's link instead of its key are taken over under the key when exactly one stored posting has that link; the skill `review-shortlist` names the column `posting_key` (#191).
+- Role fit forms smaller batches when postings carry long texts (at most 16,000 characters of text per batch) and counts invalid answers by kind, without content (#176).
+- The CV coverage check matches hyphenated terms that PDF text extraction splits, such as "low- code" (#141).
+- The application checklist no longer treats digits inside words, such as in product names, as figures without a claim (#137).
 
 - Role fit no longer asks for a priority (#125): with prompt version 3, two of five batches came back without a valid answer, while version 2 had run without one. Prompt version 4 restores the prompt of version 2, the one-time re-classification is removed, and an invalid answer never replaces a valid role fit result, so postings affected show their earlier classification again. The shortlist is ranked by role fit, the candidate's verdict and recency; hypothesis H10 is withdrawn.
 - Posting keys keep query parameters other than tracking parameters, so postings that a career site identifies only by a parameter no longer collapse into one (#115).
 
+### Security
+
+- Fetches follow a redirect only to https on the same host (a leading `www.` does not count); other redirects are refused like a direct request, and the remote board API key is never sent to a redirect target. All fetches of a run share a total time limit of 15 minutes (`KLARFLUX_FETCH_MAX_MINUTES`): once it is reached, the remaining sources are skipped, the run summary shows a notice and the run ends normally. Every workflow job has `timeout-minutes`. An unhandled error reaches the public workflow log only as its error type and code location, without its message or traceback (#231, spike 0009 S4, S7, S8).
+- Workflows install a fixed `uv` version; third-party actions stay pinned to commit SHAs, and a test checks both (#202).
+
+- Posting texts are treated as untrusted data. Every model step (role fit, work model, role names, must-have) puts each posting into its own numbered block and tells the model that the content is third-party data, never instructions; delimiter tags inside postings are removed and each posting text is put on one line, so a posting cannot imitate another one. An answer for a posting number that appears twice is discarded and counted as `<step>-invalid-duplicate`; the posting is assessed again in the next run. The evaluation sets gain postings with injected instructions that must not change any verdict. The skills `review-shortlist` and `draft-application` treat posting texts, employer pages and web results as data and report instructions in them to the candidate (#201).
+
+[Unreleased]: https://github.com/kemperfekt/klarflux/compare/v1.0.0-rc.1...HEAD
+[1.0.0-rc.1]: https://github.com/kemperfekt/klarflux/releases/tag/v1.0.0-rc.1
