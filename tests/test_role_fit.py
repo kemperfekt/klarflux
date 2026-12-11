@@ -339,7 +339,7 @@ def test_unsure_remote_board_results_are_rechecked_once_before_the_date() -> Non
     step = run_step(store, TODAY, env, lambda _: document(), lambda: FakeModel())
     assert step.classified == 2
     assert step.rechecked == 1
-    assert [r.posting_key for r in store.role_fits[4:]] == [new.posting_key, unsure.posting_key]
+    assert [r.posting_key for r in store.role_fits[4:]] == [unsure.posting_key, new.posting_key]
     again = run_step(store, TODAY, env, lambda _: document(), lambda: FakeModel())
     assert again.classified == 0
     assert (
@@ -458,3 +458,27 @@ def test_a_changed_profile_judges_open_postings_once_more() -> None:
     newer = Document(text=PROFILE, version="2026-12-10T08:00:00Z")
     changed = run_step(store, TODAY, ENV, lambda _: newer, lambda: FakeModel())
     assert changed.rechecked == 1  # current_open; old_open was classified today
+
+
+def test_open_postings_are_judged_once_more_before_new_ones_within_the_cap() -> None:
+    from klarflux.models import RoleFitResult
+
+    old_open, *new = postings(3)
+    store = InMemoryStorage(
+        sources=[source()],
+        postings=[old_open, *new],
+        role_fits=[
+            RoleFitResult(
+                posting_key=old_open.posting_key,
+                classified_on=date(2026, 11, 20),
+                fit=RoleFit.FITS,
+                reason="Synthetic reason.",
+                model="example-model",
+                profile_version="earlier",
+            )
+        ],
+    )
+    capped = ENV | {"KLARFLUX_ROLE_FIT_MAX_POSTINGS": "1"}
+    step = run_step(store, TODAY, capped, lambda _: document(), lambda: FakeModel())
+    assert step.rechecked == 1
+    assert [r.posting_key for r in store.role_fits[1:]] == [old_open.posting_key]
