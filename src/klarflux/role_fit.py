@@ -276,7 +276,9 @@ def run_step(
         for p in _profile_changed(storage, candidates, document.version, today)
         if p.posting_key not in waiting
     ]
-    todo += recheck
+    # Rechecks first: they are open postings that can already be on the
+    # shortlist, and new postings would otherwise use up the cap every day.
+    todo = recheck + todo
     outcome = classify(
         todo,
         document.text,
@@ -311,6 +313,7 @@ def _to_recheck(
 ) -> list[Posting]:
     """Remote job board postings left unsure before a date, classified once more (#174).
 
+    Rechecks are classified before the new postings, within the run caps.
     A result given on or after ``KLARFLUX_ROLE_FIT_RECHECK_BEFORE`` is never
     rechecked, and nothing is rechecked before that date has come, so every
     posting is rechecked at most once per date set.

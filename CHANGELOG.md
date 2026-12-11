@@ -22,6 +22,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - The must-have check works first on postings that can reach the shortlist: new postings that are not *does not fit*, then open postings found before `KLARFLUX_MUST_HAVE_SINCE`, once each; postings with a verdict follow for the validation. Before, the newest postings came first whatever their role fit, so almost half of each run went to postings that never reach the shortlist and older shortlist entries stayed without a check (#215).
 
+- Role fit judges open postings once more before the new ones, within the limits per run: after a profile change and for the `KLARFLUX_ROLE_FIT_RECHECK_BEFORE` recheck. Before, they came after the new postings, so a day with many new postings used up the limit and shortlist entries kept a result from the old profile (#215).
+
 - The shortlist also leaves out postings whose listing names a concrete place outside the home region of the `presence` no-go without any work model marker, such as `City, State, Country` or `City`: such a place counts as hybrid presence with unknown office days, because remote postings almost always name remote work in the listing. These postings appear in `sorted_out` with the reason "Workplace outside the home region; the listing names no remote work." Locations that name only a country, a German state, a supranational area or several places stay listed (P9), as do postings whose text the must-have check found clear (#264).
 
 ### Security
