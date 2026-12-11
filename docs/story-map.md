@@ -11,7 +11,7 @@ This map is the working basis for the backlog. Accepted stories are transferred 
 | 3 | Set up e-mail job alerts | Candidate sets up alerts following Claude's guidance; the system reads the Gmail label |
 | 4 | Daily run | System, automatic; the candidate asks Claude in the chat for the status |
 | 5 | Spot-check filtered-out postings | Claude shows random samples; the candidate confirms or flags them |
-| 6 | Hand over to fine qualification | Postings that pass go to the review queue; the predecessor solution assesses them |
+| 6 | Hand over to fine qualification | Postings that pass reach the ranked shortlist; the candidate reviews it with Claude in the chat and decides (#123, ADR-0028). The review queue records every handover |
 
 Interaction principle: the candidate works in dialogue with Claude; the sheet is the data store and can always be inspected, but never has to be edited by hand.
 
@@ -54,19 +54,19 @@ Revised by ADR-0020: coarse qualification judges role fit against a role profile
 - **Spot checks** (#18): samples of filtered-out postings; flagged cases become proposed learnings (H5).
 - Unknown information never filters; changes take effect after approval and remain in the history.
 
-## Current state (29 November 2026)
+## Current state (11 December 2026, release 1.0.0-rc.1)
 
-The MVP (stages 1 and 2) runs daily: LinkedIn alerts, employer career sitemaps and ATS boards (Ashby) feed the posting inventory; hard exclusions and role fit on the full posting text qualify postings; verdicts and apply decisions come from the chat; the shortlist ranks postings to apply to. Beyond the MVP, the application skill (ADR-0025, #135, #139) drafts cover letter and CV in a dialogue from the experience inventory, with a writer agent and a recruiter review before the candidate sees the drafts (ADR-0031, #208). The [MVP review](mvp-review.md) (#146) lists what is still needed to close the MVP, starting with spot checks of filtered-out postings and the candidate's judgement on 14 December; the employer check runs once per employer while the candidate reviews the shortlist (ADR-0028).
+The MVP (stages 1 and 2) runs daily: LinkedIn and BA job search alerts, employer career sitemaps, ATS boards (Ashby, Greenhouse, Lever) and the remote board Himalayas feed the posting inventory, with a status per source (#9); hard exclusions, the must-have check against the candidate's no-gos (ADR-0032) and role fit on the full posting text (ADR-0033) qualify postings, within a monthly AI budget (#23); verdicts and apply decisions come from the chat; the shortlist ranks postings to apply to. Beyond the MVP, the application skill (ADR-0025, #135, #139) drafts cover letter and CV in a dialogue from the experience inventory, with a writer agent and a recruiter review before the candidate sees the drafts (ADR-0031, #208). The [MVP review](mvp-review.md) (#146) lists what moves past the release: spot checks of filtered-out postings (#18) and the candidate's judgement on coverage, both from 14 December; the employer check runs once per employer while the candidate reviews the shortlist (ADR-0028).
 
 ## Order of the next increments
 
 1. **Trial in use:** finish the first application with the skill, then draft a second application from scratch with it, including the mapping of requirements to evidence, to show that the skill works beyond one posting.
 2. **Handover:** an apply decision creates the application folder with the archived posting (#50), so that the skill starts from the posting rather than a link.
 3. **Application status per posting** (#108): done; postings applied to or closed leave the shortlist. Work model from an employer's answer and time to apply follow in #233.
-4. **Budget cap** (#23) before further AI steps run daily.
+4. **Budget cap** (#23): done; at the cap, runs continue without AI.
 5. **Profile:** inventory interview from CV and references (#144, H13) and discovery of new role names (#143, H12).
 
-Earlier coverage work stays in the backlog: further ATS boards (#119, #120), status per source with drop warning (#9), origin of findings (#83, #84), e-mail alerts of further portals (#5).
+Earlier coverage work stays in the backlog: Personio boards (#119), origin of findings (#83, #84), e-mail alerts of further portals (#5).
 
 ## Later (not in the MVP)
 

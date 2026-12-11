@@ -59,15 +59,15 @@ Retrieval comes first because it is the current constraint (D1): prompt-based se
 - **Source connectors** for the first source types: e-mail job alerts and public applicant tracking system (ATS) boards (e.g. Greenhouse, Ashby). The initial set is decided during story mapping.
 - **Incremental collection:** postings are deduplicated by job ID or canonical URL; known, unchanged postings are never processed again.
 - **Per-source status:** last attempt, last complete success, number of postings, errors. A failure is reported as a failure, never as "no results".
-- **Coarse qualification:** a few keyword rules for hard exclusions, maintained in the sheet, and role fit against the role profile from the career interview, first in shadow mode (ADR-0020). Filtered-out postings are never deleted; they remain in the posting inventory with the reason (e.g. *exclusion term: working student*). When in doubt, a posting passes (P9).
+- **Coarse qualification:** a few keyword rules for hard exclusions, maintained in the sheet, and role fit against the role profile from the career interview, first in shadow mode (ADR-0020); since #123 a *does not fit* leaves a posting out of the shortlist, and since ADR-0033 role fit also judges ability. Filtered-out postings are never deleted; they remain in the posting inventory with the reason (e.g. *exclusion term: working student*). When in doubt, a posting passes (P9).
 - **Employer check (while reviewing the shortlist):** once per employer, before the candidate decides to apply, the review skill searches the web for the employer's public review figures (kununu, Glassdoor, Indeed), reports rating, number of reviews, recommendation rate and critical themes with the profile links, and classifies the result as *unremarkable*, *critical voices present*, *predominantly critical* or *unknown*. The result is kept per employer and reused; the candidate decides. No platform is queried automatically, because their terms prohibit it (ADR-0028, superseding ADR-0027 and ADR-0014).
-- **Handover:** postings that pass coarse qualification are written to the review queue, where the existing process assesses them.
+- **Handover:** postings that pass coarse qualification are written to the review queue, where the existing process assesses them. *Since #123 the ranked shortlist is the working list instead: the candidate reviews it in the chat with the review skill and prepares applications with the application skill (ADR-0025, ADR-0028); the review queue is still written as a record of every handover.*
 - **Run log and drop warning:** every run is documented in the sheet, including how many postings passed or were filtered out and by which rule; a source that suddenly delivers significantly fewer postings triggers a warning.
 - **Interface:** Google Sheets.
 
 ### Non-goals for the MVP
 
-- Fine qualification (the existing solution continues to assess postings in the review queue; see *Next increment*).
+- Fine qualification (planned for the existing solution and the review queue; it now starts from the shortlist in the chat, see *Next increment*).
 - AI-based coarse qualification.
 - Generating CV and cover letter drafts.
 - Profile building through CV analysis and interview.

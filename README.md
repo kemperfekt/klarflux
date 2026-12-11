@@ -4,7 +4,7 @@
 
 An AI-assisted job search system that analyses job postings against a structured experience inventory, explains its assessment, and learns from the candidate's feedback — while every decision stays with the human.
 
-> **Status:** MVP (retrieval and coarse qualification) runs daily; the [MVP review](docs/mvp-review.md) lists what is still needed to close it.
+> **Status:** release candidate 1.0.0-rc.1: retrieval and coarse qualification run daily, the shortlist is reviewed and applications are drafted in the chat. The [MVP review](docs/mvp-review.md) lists what follows after the release.
 
 ## Why
 
@@ -14,7 +14,7 @@ Klarflux aims to make this process **transparent, verifiable and cost-efficient*
 
 ## How it works
 
-Job postings go through three stages: **retrieval** finds new postings, **coarse qualification** sorts out what does not fit — a few transparent keyword rules for hard exclusions, and role fit judged against a role profile derived from the candidate's drivers — and **fine qualification** assesses the remaining ones in dialogue with the candidate (ADR-0013, ADR-0020). The first increment covers retrieval and coarse qualification; fine qualification stays with the predecessor solution for now.
+Job postings go through three stages: **retrieval** finds new postings, **coarse qualification** sorts out what does not fit — a few transparent keyword rules for hard exclusions, and role fit judged against a role profile derived from the candidate's drivers — and **fine qualification** assesses the remaining ones in dialogue with the candidate (ADR-0013, ADR-0020). The first increment covers retrieval and coarse qualification. Fine qualification starts from the ranked shortlist: the candidate reviews it with Claude in the chat and drafts applications with the application skill; the assessment core follows later (see [vision](docs/vision.md#next-increment-fine-qualification-assessment-core)).
 
 ```mermaid
 flowchart LR
@@ -22,21 +22,20 @@ flowchart LR
     gmail["Gmail label<br/>job alerts, read-only"]
     script["Apps Script<br/>hourly export"]
     buffer["Alert buffer in Drive<br/>deleted after 3 days"]
-    sheet["Klarflux sheet<br/>sources, rules, postings,<br/>review queue, run log"]
+    sheet["Klarflux sheet<br/>sources, rules, postings,<br/>shortlist, run log"]
   end
   subgraph github["GitHub Actions"]
     run["Daily run, Python<br/>extract, deduplicate,<br/>coarse qualification"]
   end
   chat["Candidate and Claude<br/>in the chat"]
-  fine["Fine qualification<br/>predecessor solution"]
   gmail --> script --> buffer
   buffer -- "read via Workload Identity Federation" --> run
   run --> sheet
-  chat -- "sources and rules, after approval" --> sheet
-  sheet -- "review queue" --> fine
+  chat -- "sources, rules and verdicts, after approval" --> sheet
+  sheet -- "shortlist" --> chat
 ```
 
-Fine qualification works from the `review_queue` tab: each run hands over every posting that passed, and the predecessor solution picks up the items whose hand-over date is later than its last session.
+Each run rewrites the `shortlist` tab: the open postings, strictly ranked, without those left out by a no-go (listed in `sorted_out`). The candidate's verdicts and application status reach the sheet through the verdict inbox with the next run. The `review_queue` tab still records every posting that passed.
 
 The mailbox never leaves Google: the daily run can read only the alert buffer, authenticates without a stored key, and writes its results to the sheet (ADR-0017).
 
@@ -59,7 +58,7 @@ The mailbox never leaves Google: the daily run can read only the alert buffer, a
 | Daily run (#20) | Done |
 | Keyword rules for hard exclusions (#13) | Done |
 | Career interview (#81) | Done |
-| Role fit in shadow mode (#82) | Done |
+| Role fit (#82), judging ability as well (ADR-0033) | Done; *does not fit* leaves the shortlist (#123) |
 | Verdicts from chat (#94) | Done |
 | Source register with career sitemaps (#104) | Done |
 | Career sitemaps for any employer (#113) | Done |
@@ -70,6 +69,10 @@ The mailbox never leaves Google: the daily run can read only the alert buffer, a
 | Role names learned at the apply decision, alert suggestions (#143) | Done |
 | Application skill: cover letter and CV in a dialogue (#135) | Done |
 | Writer agent and recruiter review for application documents (#208) | Done |
+| Source status per source with silent warning (#9) | Done |
+| Application status and copies on the shortlist (#108, #182) | Done |
+| Evaluation as a gate against a measured baseline (#244) | Done |
+| Monthly AI budget cap (#23) | Done; at the cap, runs continue without AI |
 | Must-have check against approved no-gos (#212) | Done; conflicts and on-site or hybrid work outside the home region are left out of the shortlist and listed in `sorted_out` (#257); the stricter pre-sort follows (#215) |
 
 Retrieval runs every morning between 07:00 and 08:00 German time, started by the alert export (ADR-0026), and can be started by hand; the [setup guide](docs/setup-google.md#11-daily-run) explains how to pause it and how to troubleshoot a failed run.

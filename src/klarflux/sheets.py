@@ -2,9 +2,11 @@
 
 The sheet follows docs/sheet-contract.md: one tab per model, row 1 holds the
 column names, one record per row. Klarflux creates missing tabs and headers,
-never changes existing ones, writes values as plain text and only appends.
-Rows read from the sheet are validated by the models; invalid rows are
-counted and skipped.
+changes an existing header only as the contract allows, writes values with
+``RAW`` input (counts and amounts as numbers, all else as text), appends to
+the history tabs and rewrites the derived tabs (such as ``shortlist``) in
+every run. Rows read from the sheet are validated by the models; invalid rows
+are counted and skipped.
 """
 
 from __future__ import annotations
