@@ -8,7 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
-- Role fit no longer loses whole batches to answers cut off at the output limit: each batch leaves room for about 400 tokens per posting (was 200), and of an answer that is cut off anyway, the complete entries before the cut are kept; this applies to every model step. A posting that never got a valid role fit answer is judged once more the next day instead of staying unsure for good. The run log shows `max_output_tokens` for role fit.
+- Role fit no longer loses whole batches to answers cut off at the output limit: each batch leaves room for about 400 tokens per posting (was 200), and of an answer that is cut off anyway, the complete entries before the cut are kept; this applies to every model step. A posting without a valid role fit answer is judged once more by the next run, on the same day as well, instead of staying unsure for good; only a valid answer counts as the day's result. The run log shows `max_output_tokens` for role fit.
 
 ## [1.0.0-rc.1] - 2026-12-12
 
