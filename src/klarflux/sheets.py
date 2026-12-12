@@ -22,6 +22,7 @@ from pydantic import BaseModel, ValidationError
 from klarflux.models import (
     Alert,
     AlertFinding,
+    AlertLookup,
     AlertSuggestion,
     ApplicationEvent,
     CoarseOutcome,
@@ -47,6 +48,7 @@ from klarflux.models import (
 from klarflux.storage import (
     StorageError,
     check_new_alert_findings,
+    check_new_alert_lookups,
     check_new_alerts,
     check_new_application_events,
     check_new_must_have_checks,
@@ -80,6 +82,7 @@ TABS: dict[str, type[BaseModel]] = {
     "alert_findings": AlertFinding,
     "no_gos": NoGo,
     "must_have_checks": MustHaveCheck,
+    "alert_lookups": AlertLookup,
     "verdict_rejects": RejectedVerdictLine,
     "application_events": ApplicationEvent,
 }
@@ -100,6 +103,7 @@ SYSTEM_TABS = (
     "alerts",
     "alert_findings",
     "must_have_checks",
+    "alert_lookups",
     "verdict_rejects",
     "application_events",
 )
@@ -409,6 +413,14 @@ class SheetsStorage:
         check_new_must_have_checks(self.must_have_checks(), checks)
         if checks:
             self.api.append("must_have_checks", [to_row(c) for c in checks])
+
+    def alert_lookups(self) -> list[AlertLookup]:
+        return self._records("alert_lookups", AlertLookup)
+
+    def append_alert_lookups(self, lookups: Sequence[AlertLookup]) -> None:
+        check_new_alert_lookups(self.alert_lookups(), lookups)
+        if lookups:
+            self.api.append("alert_lookups", [to_row(lookup) for lookup in lookups])
 
     def application_events(self) -> list[ApplicationEvent]:
         return self._records("application_events", ApplicationEvent)

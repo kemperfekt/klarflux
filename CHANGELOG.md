@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- Posting texts for LinkedIn and BA alert postings (#216, H15): after role fit, alert postings that *fit* or are *unsure* are looked up once on the employer's public job board (Ashby, Greenhouse, Lever), with board names derived from the employer name and titles compared without gender markers; no model call. Results go to the new tab `alert_lookups` (`found`, `not_found`, `ambiguous`, `no_board`), at most `KLARFLUX_ALERT_LOOKUP_MAX_POSTINGS` (default 50) per run, open postings first. A found text gives the posting one role fit recheck and a must-have check with the text, at most `KLARFLUX_ALERT_TEXTS_MAX_JUDGED` (default 5) per run to keep the AI cost at about 1.80 EUR per month at most. LinkedIn and BA pages are never read. Run log columns `alert_lookups_tried` and `alert_lookups_found`.
+
 ### Fixed
 
 - Role fit no longer loses whole batches to answers cut off at the output limit: each batch leaves room for about 400 tokens per posting (was 200), and of an answer that is cut off anyway, the complete entries before the cut are kept; this applies to every model step. A posting without a valid role fit answer is judged once more by the next run, on the same day as well, instead of staying unsure for good; only a valid answer counts as the day's result. The run log shows `max_output_tokens` for role fit.
