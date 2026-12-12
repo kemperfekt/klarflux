@@ -17,6 +17,7 @@ from decimal import Decimal
 from klarflux import settings
 from klarflux.ai import Model, ModelError, Prices
 from klarflux.batching import text_reader_for
+from klarflux.drive_times import stored_nearby
 from klarflux.models import (
     CheckResult,
     CoarseOutcome,
@@ -189,6 +190,7 @@ def run_step(
             max_cost_eur=settings.value(env, settings.MUST_HAVE_MAX_COST_EUR),
             text_for=text_for or (lambda _: None),
             verdicts=latest_verdicts(verdicts),
+            nearby=stored_nearby(storage, no_gos),
         )
     except ModelError:
         step.notices.append(NOTICE_NO_MODEL)

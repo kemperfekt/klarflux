@@ -8,6 +8,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Presence by drive time (#276, ADR-0034): the `presence` no-go gets an optional column `drive_minutes`, the longest drive time by car from the home place (the first place of `values`). A new run step looks up the places named by listings with the hosted openrouteservice API (secret `KLARFLUX_ORS_API_KEY`) and stores coordinates and drive time in the new tab `drive_times`, at most `KLARFLUX_DRIVE_TIME_MAX_LOOKUPS` (default 100) new places per run. Workplaces within the limit no longer need to be on the place list; places beyond it are sorted out, and places not known yet stay listed (P9). Without the key or the column, the place list applies as before.
+
 - Posting texts for LinkedIn and BA alert postings (#216, H15): after role fit, alert postings that *fit* or are *unsure* are looked up once on the employer's public job board (Ashby, Greenhouse, Lever), with board names derived from the employer name and titles compared without gender markers; no model call. Results go to the new tab `alert_lookups` (`found`, `not_found`, `ambiguous`, `no_board`), at most `KLARFLUX_ALERT_LOOKUP_MAX_POSTINGS` (default 50) per run, open postings first. A found text gives the posting one role fit recheck and a must-have check with the text, at most `KLARFLUX_ALERT_TEXTS_MAX_JUDGED` (default 5) per run to keep the AI cost at about 1.80 EUR per month at most. LinkedIn and BA pages are never read. Run log columns `alert_lookups_tried` and `alert_lookups_found`.
 
 ### Fixed

@@ -26,6 +26,7 @@ from decimal import Decimal
 from klarflux import settings
 from klarflux.ai import Model, ModelError, Prices
 from klarflux.alert_lookup import Boards, Unreachable, look_up, text_of
+from klarflux.drive_times import stored_nearby
 from klarflux.fetching import DEADLINE, Fetcher, TimeLimitReached, UrlFetcher
 from klarflux.google_drive import Document
 from klarflux.models import (
@@ -251,6 +252,7 @@ def _judge(
             max_cost_eur=settings.value(env, settings.MUST_HAVE_MAX_COST_EUR),
             text_for=lambda p: texts.get(p.posting_key),
             verdicts=verdicts,
+            nearby=stored_nearby(storage, no_gos),
         )
     except ModelError:
         return

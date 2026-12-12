@@ -16,7 +16,8 @@ from klarflux.models import (
     Verdict,
 )
 from klarflux.sheets import SheetsStorage, columns
-from klarflux.shortlist import NOTICE_FAILED, build, latest_role_fits, run_step
+from klarflux.shortlist import build, latest_role_fits
+from klarflux.shortlist_step import NOTICE_FAILED, run_step
 from klarflux.storage import InMemoryStorage, StorageError
 from tests.factories import posting
 from tests.fake_sheets import FakeSheetsApi

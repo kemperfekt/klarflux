@@ -691,6 +691,8 @@ class NoGo(Record):
     region, accepted languages for language, excluded contract forms for
     contract; the highest travel share in percent, the salary floor in EUR per
     year, or the office days per week allowed in the ``exception`` place.
+    ``drive_minutes``, for presence only, is the longest drive time by car from
+    the first place of ``values``, the home place (#276).
     """
 
     no_go_id: Identifier
@@ -702,6 +704,7 @@ class NoGo(Record):
     status: RuleStatus
     added_on: date
     changed_on: date
+    drive_minutes: Annotated[int, Field(ge=1)] | None = None
 
     @model_validator(mode="after")
     def _check(self) -> Self:
@@ -717,6 +720,8 @@ class NoGo(Record):
                 raise ValueError("a contract no-go lists contract forms to rule out")
         if self.exception is not None and self.type is not NoGoType.PRESENCE:
             raise ValueError("only a presence no-go has an exception place")
+        if self.drive_minutes is not None and self.type is not NoGoType.PRESENCE:
+            raise ValueError("only a presence no-go has a drive time")
         return self
 
 
@@ -781,6 +786,35 @@ class AlertLookup(Record):
             raise ValueError("every result but no_board names the board")
         if (self.result is LookupResult.FOUND) != (self.url is not None):
             raise ValueError("only a found posting has a link")
+        return self
+
+
+# Drive times from the home place (#276, ADR-0034)
+
+
+class DriveTime(Record):
+    """Where a workplace lies and how long the drive from the home place takes (#276).
+
+    One row per place and home place (``origin``), in the system tab
+    ``drive_times``. ``minutes`` is empty for a place found but not routed,
+    because its straight-line distance already rules out the limit.
+    """
+
+    place: Text
+    origin: Text
+    looked_up_on: date
+    result: LookupResult
+    latitude: Annotated[float, Field(ge=-90, le=90)] | None = None
+    longitude: Annotated[float, Field(ge=-180, le=180)] | None = None
+    minutes: Annotated[int, Field(ge=0)] | None = None
+
+    @model_validator(mode="after")
+    def _check(self) -> Self:
+        found = self.latitude is not None and self.longitude is not None
+        if (self.result is LookupResult.FOUND) != found:
+            raise ValueError("only a found place has coordinates")
+        if self.minutes is not None and not found:
+            raise ValueError("a drive time needs a found place")
         return self
 
 

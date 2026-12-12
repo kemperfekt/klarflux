@@ -20,6 +20,7 @@ from klarflux.models import (
     AlertSuggestion,
     ApplicationEvent,
     CoarseOutcome,
+    DriveTime,
     MustHaveCheck,
     NoGo,
     Posting,
@@ -180,6 +181,14 @@ class Storage(Protocol):
         """Every valid alert lookup, in the order appended (#216)."""
         ...
 
+    def drive_times(self) -> list[DriveTime]:
+        """Every valid drive time lookup, in the order appended (#276)."""
+        ...
+
+    def append_drive_times(self, rows: Sequence[DriveTime]) -> None:
+        """Append drive time lookups (#276)."""
+        ...
+
     def append_alert_lookups(self, lookups: Sequence[AlertLookup]) -> None:
         """Append alert lookups; a posting is looked up once."""
         ...
@@ -228,6 +237,7 @@ class InMemoryStorage:
     no_gos: list[NoGo] = field(default_factory=list)
     checks: list[MustHaveCheck] = field(default_factory=list)
     lookups: list[AlertLookup] = field(default_factory=list)
+    drive_time_rows: list[DriveTime] = field(default_factory=list)
     verdict_rejects: list[RejectedVerdictLine] = field(default_factory=list)
     events: list[ApplicationEvent] = field(default_factory=list)
 
@@ -360,6 +370,12 @@ class InMemoryStorage:
     def append_alert_lookups(self, lookups: Sequence[AlertLookup]) -> None:
         check_new_alert_lookups(self.lookups, lookups)
         self.lookups.extend(lookups)
+
+    def drive_times(self) -> list[DriveTime]:
+        return list(self.drive_time_rows)
+
+    def append_drive_times(self, rows: Sequence[DriveTime]) -> None:
+        self.drive_time_rows.extend(rows)
 
     def application_events(self) -> list[ApplicationEvent]:
         return list(self.events)

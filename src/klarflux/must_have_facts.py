@@ -28,6 +28,12 @@ from klarflux.sanitize import clean_text
 MAX_GROWTH_ITEMS = 5
 DEFAULT_EXCEPTION_DAYS = 1
 
+Nearby = Callable[[str], bool | None]
+"""Whether a place lies within the drive time of the ``presence`` no-go (#276).
+
+``None`` means not known (not looked up yet, not found, or not routable).
+"""
+
 
 def _short(value: object) -> object:
     return clean_text(value, 120) if isinstance(value, str) else value
@@ -148,7 +154,7 @@ def _travel(facts: Facts, no_go: NoGo, posting: Posting) -> Finding:
     )
 
 
-def _presence(facts: Facts, no_go: NoGo, posting: Posting) -> Finding:
+def _presence(facts: Facts, no_go: NoGo, posting: Posting, nearby: Nearby | None = None) -> Finding:
     if facts.residence_abroad_required:
         return Finding(CheckResult.CONFLICT, "Remote work requires residence abroad.")
     if facts.work_mode not in (WorkMode.ON_SITE, WorkMode.HYBRID):
@@ -166,9 +172,20 @@ def _presence(facts: Facts, no_go: NoGo, posting: Posting) -> Finding:
         if days is not None and days <= allowed:
             return CLEAR
         return Finding(CheckResult.CONFLICT, f"{days} office days per week at the nearby place.")
-    return Finding(
-        CheckResult.CONFLICT, f"{facts.work_mode.value.replace('_', '-')} outside the home region."
-    )
+    mode = facts.work_mode.value.replace("_", "-")
+    if nearby is not None and no_go.drive_minutes is not None:
+        near = nearby(place)
+        if near is None and posting.location and place != posting.location:
+            near = nearby(posting.location)
+        if near is None:
+            return Finding(CheckResult.UNCLEAR, "Drive time to the place of presence not known.")
+        if near:
+            return CLEAR
+        return Finding(
+            CheckResult.CONFLICT,
+            f"{mode} more than {no_go.drive_minutes} minutes by car from home.",
+        )
+    return Finding(CheckResult.CONFLICT, f"{mode} outside the home region.")
 
 
 def _region(facts: Facts, no_go: NoGo, posting: Posting) -> Finding:
@@ -243,9 +260,20 @@ class Comparison:
     growth_area: str | None = None
 
 
-def compare(facts: Facts, no_gos: Sequence[NoGo], posting: Posting) -> Comparison:
-    """Compare extracted facts with the no-gos: any conflict wins, then any unclear."""
-    findings = [(n, JUDGES[n.type](facts, n, posting)) for n in no_gos]
+def compare(
+    facts: Facts, no_gos: Sequence[NoGo], posting: Posting, nearby: Nearby | None = None
+) -> Comparison:
+    """Compare extracted facts with the no-gos: any conflict wins, then any unclear.
+
+    ``nearby`` answers from stored drive times for the ``presence`` no-go (#276).
+    """
+
+    def judge(no_go: NoGo) -> Finding:
+        if no_go.type is NoGoType.PRESENCE:
+            return _presence(facts, no_go, posting, nearby)
+        return JUDGES[no_go.type](facts, no_go, posting)
+
+    findings = [(n, judge(n)) for n in no_gos]
     for result in (CheckResult.CONFLICT, CheckResult.UNCLEAR):
         hits = [(n, f) for n, f in findings if f.result is result]
         if hits:

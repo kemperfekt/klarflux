@@ -37,7 +37,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 
 from klarflux.copies import CopyMatch, copies_of, dismissed, groups
-from klarflux.exclusions import Excluded, Exclusion, excluded, latest_checks, sorted_out
+from klarflux.exclusions import Excluded, Exclusion, excluded, latest_checks
 from klarflux.models import (
     APPLY_DECISIONS,
     PENDING_STATUSES,
@@ -59,7 +59,7 @@ from klarflux.models import (
     latest_statuses,
     latest_verdicts,
 )
-from klarflux.storage import Storage
+from klarflux.must_have_facts import Nearby
 
 FIT_ORDER = {RoleFit.FITS: 0, RoleFit.UNSURE: 1, RoleFit.DOES_NOT_FIT: 2}
 ROLE_ORDER = {Level.VERY_GOOD: 0, Level.GOOD: 1, Level.OK: 2}
@@ -69,8 +69,6 @@ WORK_ORDER = {
     WorkModelLevel.UNKNOWN: 2,
     WorkModelLevel.OK: 3,
 }
-NOTICE_FAILED = "The shortlist could not be written; the next run tries again."
-NOTICE_SORTED_OUT_FAILED = "The tab sorted_out could not be written; the next run tries again."
 
 
 def latest_role_fits(results: Iterable[RoleFitResult]) -> dict[str, RoleFitResult]:
@@ -161,6 +159,7 @@ def select(
     events: Sequence[ApplicationEvent] = (),
     checks: Sequence[MustHaveCheck] = (),
     no_gos: Sequence[NoGo] = (),
+    nearby: Nearby | None = None,
 ) -> Selection:
     """Which postings the shortlist lists, and what it leaves out (#249, #108, #257)."""
     return _open(
@@ -168,7 +167,7 @@ def select(
         latest_role_fits(role_fits),
         latest_verdicts(verdicts),
         latest_statuses(events),
-        excluded(postings, checks, no_gos),
+        excluded(postings, checks, no_gos, nearby),
     )
 
 
@@ -182,6 +181,7 @@ def build(
     full_text_sources: frozenset[str] = frozenset(),
     checks: Sequence[MustHaveCheck] = (),
     no_gos: Sequence[NoGo] = (),
+    nearby: Nearby | None = None,
 ) -> list[ShortlistItem]:
     """Open postings with a role fit, copies once, strictly ranked from 1."""
     fits = latest_role_fits(role_fits)
@@ -200,7 +200,7 @@ def build(
             key,
         )
 
-    exclusions, checked = excluded(postings, checks, no_gos), latest_checks(checks)
+    exclusions, checked = excluded(postings, checks, no_gos, nearby), latest_checks(checks)
     merged = groups(_open(postings, fits, latest, statuses, exclusions).listed, preferred)
     copies = {posting.posting_key: n for posting, n in merged}
     work = {a.posting_key: a.level for a in work_models}
@@ -244,57 +244,3 @@ def build(
         )
         for rank, (posting, fit, verdict) in enumerate(entries, 1)
     ]
-
-
-@dataclass
-class ShortlistStep:
-    """Outcome of the shortlist step: the number of entries written, copies left out."""
-
-    entries: int = 0
-    copies_by_link: int = 0
-    copies_by_title: int = 0
-    dealt_with: int = 0
-    copies_merged: int = 0
-    must_have_excluded: int = 0
-    location_excluded: int = 0
-    notices: list[str] = field(default_factory=list)
-
-
-def run_step(storage: Storage) -> ShortlistStep:
-    """Rewrite the shortlist; never fails the run."""
-    step = ShortlistStep()
-    try:
-        postings = storage.all_postings()
-        role_fits = storage.all_role_fits()
-        verdicts = storage.verdicts()
-        events = storage.application_events()
-        checks = storage.must_have_checks()
-        no_gos = storage.active_no_gos()
-        items = build(
-            postings,
-            role_fits,
-            verdicts,
-            storage.all_work_models(),
-            storage.role_name_matches(),
-            events,
-            frozenset(s.source_id for s in storage.active_sources() if s.full_text),
-            checks,
-            no_gos,
-        )
-        storage.replace_shortlist(items)
-    except Exception:
-        step.notices.append(NOTICE_FAILED)
-        return step
-    step.entries = len(items)
-    selection = select(postings, role_fits, verdicts, events, checks, no_gos)
-    step.copies_by_link = selection.copies[CopyMatch.LINK]
-    step.copies_by_title = selection.copies[CopyMatch.TITLE]
-    step.dealt_with = selection.dealt_with
-    step.copies_merged = sum(item.copies or 0 for item in items)
-    try:
-        storage.replace_sorted_out(sorted_out(selection.sorted_out))
-    except Exception:
-        step.notices.append(NOTICE_SORTED_OUT_FAILED)
-    step.must_have_excluded = selection.excluded[Exclusion.MUST_HAVE]
-    step.location_excluded = selection.excluded[Exclusion.LOCATION]
-    return step
