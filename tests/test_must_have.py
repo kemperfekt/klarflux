@@ -276,7 +276,7 @@ def test_a_full_batch_of_complete_answers_is_not_cut_off() -> None:
     assert 0 < outcome.max_output_tokens <= MAX_TOKENS
 
 
-def test_a_cut_off_answer_loses_the_whole_batch() -> None:
+def test_a_cut_off_answer_keeps_only_the_entries_before_the_cut() -> None:
     model = LimitedModel()
 
     def small_limit() -> Model:
@@ -291,9 +291,13 @@ def test_a_cut_off_answer_loses_the_whole_batch() -> None:
     outcome = check(
         postings(BATCH_SIZE), NO_GOS, small_limit, TODAY, PRICES, Decimal(1), synthetic_text
     )
-    assert outcome.results == []
+    kept = len(outcome.results)
+    assert 0 < kept < BATCH_SIZE
+    assert [r.posting_key for r in outcome.results] == [
+        p.posting_key for p in postings(BATCH_SIZE)[:kept]
+    ]
     assert outcome.failures["must-have-invalid-truncated"] == 1
-    assert outcome.failures["must-have-invalid-answer"] == BATCH_SIZE
+    assert outcome.failures["must-have-invalid-answer"] == BATCH_SIZE - kept
 
 
 def postings(count: int, **overrides: Any) -> list[Posting]:

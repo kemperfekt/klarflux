@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+
+- Role fit no longer loses whole batches to answers cut off at the output limit: each batch leaves room for about 400 tokens per posting (was 200), and of an answer that is cut off anyway, the complete entries before the cut are kept; this applies to every model step. A posting that never got a valid role fit answer is judged once more the next day instead of staying unsure for good. The run log shows `max_output_tokens` for role fit.
+
 ## [1.0.0-rc.1] - 2026-12-12
 
 First release candidate: the MVP (retrieval and coarse qualification) runs daily, and the shortlist is reviewed and applications are drafted in the chat. This section lists all changes since the start of the project.
