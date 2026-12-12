@@ -25,7 +25,13 @@ from klarflux.exclusions import location_conflict
 from klarflux.fetching import FetchError
 from klarflux.models import CheckResult, DriveTime, LookupResult, NoGo
 from klarflux.must_have_facts import Facts, WorkMode, compare
-from klarflux.route_service import GEOCODE_URL, ROUTE_URL, RouteService, ServiceRefused
+from klarflux.route_service import (
+    GEOCODE_URL,
+    ROUTE_URL,
+    RouteService,
+    ServiceRefused,
+    service_from_env,
+)
 from klarflux.storage import InMemoryStorage
 from tests.factories import posting
 
@@ -355,3 +361,11 @@ def test_route_service_not_found_and_refused() -> None:
     service = RouteService(FakeFetcher({GEOCODE_URL: FetchError("x", 429)}))
     with pytest.raises(ServiceRefused):
         service.locate("Nahstadt")
+
+
+def test_client_accepts_geojson_and_sends_key_as_header() -> None:
+    service = service_from_env({"KLARFLUX_ORS_API_KEY": "test-key"})
+    assert service is not None
+    headers = service.fetcher.headers  # type: ignore[attr-defined]
+    assert "application/geo+json" in headers["Accept"]
+    assert headers["Authorization"] == "test-key"

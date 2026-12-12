@@ -20,6 +20,8 @@ PLACE_LAYERS = "locality,localadmin,borough,county"
 REQUEST_DELAY_SECONDS = 1.6
 """Keeps well below the per-minute limits of the free plan."""
 QUOTA_STATUSES = frozenset({401, 403, 429})
+ACCEPT = "application/json, application/geo+json"
+"""Routing by GET answers in GeoJSON; a plain JSON Accept header is refused (406)."""
 
 
 class ServiceRefused(Exception):
@@ -70,7 +72,7 @@ def service_from_env(env: Mapping[str, str]) -> RouteService | None:
         return None
     fetcher = UrlFetcher(
         delay_seconds=REQUEST_DELAY_SECONDS,
-        headers={"Authorization": key, "Accept": "application/json"},
+        headers={"Authorization": key, "Accept": ACCEPT},
         deadline=Deadline(),
     )
     return RouteService(fetcher)
