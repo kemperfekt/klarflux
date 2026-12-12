@@ -92,7 +92,7 @@ class Storage(Protocol):
         ...
 
     def append_role_fits(self, results: Sequence[RoleFitResult]) -> None:
-        """Append role fit results; a posting key is classified at most once per day."""
+        """Append role fit results; a posting key gets at most one valid result per day."""
         ...
 
     def replace_shortlist(self, items: Sequence[ShortlistItem]) -> None:
@@ -364,10 +364,11 @@ class InMemoryStorage:
 
 
 def check_new_role_fits(stored: Sequence[RoleFitResult], new: Sequence[RoleFitResult]) -> None:
-    """A posting key is classified at most once per day; earlier results stay as history."""
+    """A posting key gets at most one valid result per day; earlier results stay as
+    history. A result without a valid answer does not block another try that day."""
     days = [(r.posting_key, r.classified_on) for r in new]
     if len(set(days)) != len(days) or {
-        (r.posting_key, r.classified_on) for r in stored
+        (r.posting_key, r.classified_on) for r in stored if r.valid
     }.intersection(days):
         raise StorageError("posting already classified on that day")
 

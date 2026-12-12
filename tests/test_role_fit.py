@@ -506,7 +506,7 @@ def test_every_answer_of_a_full_batch_has_room() -> None:
     assert MAX_TOKENS >= BATCH_SIZE * 400
 
 
-def test_postings_without_a_valid_answer_are_judged_again_the_next_day() -> None:
+def test_postings_without_a_valid_answer_are_judged_again_the_same_day() -> None:
     from klarflux.models import RoleFitResult
 
     failed, judged = postings(2)
@@ -526,8 +526,36 @@ def test_postings_without_a_valid_answer_are_judged_again_the_next_day() -> None
         ],
     )
     same_day = run_step(store, TODAY, ENV, lambda _: document(), lambda: FakeModel())
-    assert same_day.classified == 0
-    next_day = run_step(store, date(2026, 11, 28), ENV, lambda _: document(), lambda: FakeModel())
-    assert next_day.rechecked == 1
+    assert same_day.rechecked == 1
     assert store.role_fits[-1].posting_key == failed.posting_key
     assert store.role_fits[-1].valid
+    again = run_step(store, TODAY, ENV, lambda _: document(), lambda: FakeModel())
+    assert again.classified == 0
+
+
+def test_a_failed_recheck_is_rechecked_again_the_same_day() -> None:
+    from klarflux.models import RoleFitResult
+
+    board = source(source_id="board", type=SourceType.PORTAL)
+    item = posting(posting_key="https://board.example.com/1", source_id="board")
+
+    def result(day: date, reason: str) -> RoleFitResult:
+        return RoleFitResult(
+            posting_key=item.posting_key,
+            classified_on=day,
+            fit=RoleFit.UNSURE,
+            reason=reason,
+            model="example-model",
+            profile_version=document().version,
+        )
+
+    store = InMemoryStorage(
+        sources=[board],
+        postings=[item],
+        role_fits=[result(date(2026, 11, 20), "Synthetic reason."), result(TODAY, INVALID_REASON)],
+    )
+    env = ENV | {"KLARFLUX_ROLE_FIT_RECHECK_BEFORE": "2026-11-25"}
+    step = run_step(store, TODAY, env, lambda _: document(), lambda: FakeModel())
+    assert step.rechecked == 1
+    assert store.role_fits[-1].valid
+    assert run_step(store, TODAY, env, lambda _: document(), lambda: FakeModel()).classified == 0

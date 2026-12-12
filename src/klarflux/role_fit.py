@@ -335,9 +335,7 @@ def _to_recheck(
         return []
     try:
         portals = {s.source_id for s in storage.active_sources() if s.type is SourceType.PORTAL}
-        latest: dict[str, RoleFitResult] = {}
-        for result in storage.all_role_fits():
-            latest[result.posting_key] = result
+        latest = latest_role_fits(storage.all_role_fits())  # a failed answer does not count
     except Exception:
         return []
     return [
@@ -358,9 +356,10 @@ def _profile_changed(
     A changed role profile or abilities section takes effect on the postings that
     can still reach the shortlist: *fits* or *unsure*, not dismissed (ADR-0033).
     Postings that do not fit or were dismissed keep their result, and a posting
-    classified today waits for the next day (one result per posting and day).
-    An open posting that never got a valid answer is judged once more as well,
-    so a failed batch does not leave it unsure for good (rc.2).
+    validly classified today waits for the next day (one valid result per posting
+    and day). An open posting without a valid answer is judged once more as well,
+    on the same day, so a failed batch neither leaves it unsure for good nor makes
+    it wait a day (rc.2).
     """
     try:
         results = storage.all_role_fits()
@@ -368,7 +367,7 @@ def _profile_changed(
     except Exception:
         return []
     fits = latest_role_fits(results)
-    today_done = {r.posting_key for r in results if r.classified_on >= today}
+    today_done = {r.posting_key for r in results if r.classified_on >= today and r.valid}
     return [
         p
         for p in postings
