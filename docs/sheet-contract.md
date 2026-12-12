@@ -28,6 +28,7 @@ Every tab has exactly one writer.
 | `alert_findings` | Which alert delivered which posting, one row per posting and alert (#195) | `AlertFinding` | System | Candidate, Claude |
 | `no_gos` | The candidate's no-gos for the must-have check (ADR-0032) | `NoGo` | Candidate or Claude in the chat, after the candidate's approval | System |
 | `must_have_checks` | Must-have check of postings against the active no-gos (ADR-0032, #212); a conflict leaves the posting out of the shortlist (#257) | `MustHaveCheck` | System | Candidate, Claude |
+| `alert_lookups` | Search for LinkedIn and BA alert postings on the employer's public job board, one row per posting (#216, H15) | `AlertLookup` | System | Candidate, Claude |
 | `verdict_rejects` | Lines of the verdict inbox that were not taken over, with the reason; rewritten whenever the inbox is read (#249) | `RejectedVerdictLine` | System | Candidate, Claude |
 | `application_events` | What happened after the candidate's apply decision, taken over from the verdict inbox (ADR-0030, #108) | `ApplicationEvent` | System | Candidate, Claude |
 
@@ -177,6 +178,8 @@ Every posting that passed coarse qualification is handed over exactly once. A ru
 | `copies_merged` | no | Open copies listed under another copy's shortlist entry instead of their own (#182) |
 | `must_have_excluded` | no | Open postings left out of the shortlist because their latest must-have check is `conflict` (#257) |
 | `location_excluded` | no | Open postings left out of the shortlist because their listing names on-site or hybrid work, or a concrete place without remote work, outside the home region of the `presence` no-go (#257, #264) |
+| `alert_lookups_tried` | no | Alert postings looked up on their employer's public job board and written to `alert_lookups` (#216) |
+| `alert_lookups_found` | no | Of those, postings found there with exactly one matching posting (#216) |
 
 Every run that reaches the sheet appends exactly one row, also when it fails after it has started (`status` `failed`, with the counts and AI cost known up to the failure, then the workflow fails; #200). `partial` means some messages could not be read. If the sheet cannot be reached at all, no row is written and the failed workflow is the signal. `run_id` is `gh-<run>-<attempt>` for GitHub Actions runs.
 
@@ -382,7 +385,19 @@ Rows are updated in place but never deleted; a retired no-go keeps its row. Chan
 | `model` | no | Model that extracted the facts; empty when no posting text could be read |
 | `prompt_version` | yes | Version of the extraction prompt |
 
-Append-only; a posting is checked once. Checked are postings that passed the keyword rules and can reach the shortlist first: postings found on or after `KLARFLUX_MUST_HAVE_SINCE` whose role fit is *fits* or *unsure*, or that have no role fit yet or a latest verdict *keep*, newest first; then older open postings, once each (#215). Postings with a verdict follow, so that the check can be validated against past verdicts; all within the limits per run. A posting whose role fit is *does not fit* without a *keep* is checked only when it has a verdict. A posting without readable text, or without a valid answer from the model, is `unclear` (P9). The validation found no kept posting with `conflict`, and the candidate approved leaving shadow mode on 2026-12-09: a posting whose latest check is `conflict` is left out of the shortlist unless its latest verdict is `keep` (#257). Role fit is not affected.
+Append-only; a posting is checked once, and once more with the text found for it in `alert_lookups` (#216); the latest check counts. Checked are postings that passed the keyword rules and can reach the shortlist first: postings found on or after `KLARFLUX_MUST_HAVE_SINCE` whose role fit is *fits* or *unsure*, or that have no role fit yet or a latest verdict *keep*, newest first; then older open postings, once each (#215). Postings with a verdict follow, so that the check can be validated against past verdicts; all within the limits per run. A posting whose role fit is *does not fit* without a *keep* is checked only when it has a verdict. A posting without readable text, or without a valid answer from the model, is `unclear` (P9). The validation found no kept posting with `conflict`, and the candidate approved leaving shadow mode on 2026-12-09: a posting whose latest check is `conflict` is left out of the shortlist unless its latest verdict is `keep` (#257). Role fit is not affected.
+
+### `alert_lookups`
+
+| Column | Required | Meaning |
+| --- | --- | --- |
+| `posting_key` | yes | Key of the LinkedIn or BA alert posting in `postings` |
+| `looked_up_on` | yes | Date of the lookup |
+| `result` | yes | `found` (exactly one board posting with the same normalised title), `not_found` (none), `ambiguous` (several) or `no_board` (no name derived from the employer answers on Ashby, Greenhouse or Lever) |
+| `board` | no | The board that answered, such as `greenhouse:example`; empty for `no_board` |
+| `url` | no | The board posting found; only for `found` |
+
+Append-only; a posting is looked up once. Looked up are alert postings whose latest role fit is *fits* or *unsure*, open postings first, newest first, at most `KLARFLUX_ALERT_LOOKUP_MAX_POSTINGS` (default 50) per run. Board names come from the employer only (lower case, legal forms removed, words joined with nothing or a hyphen); a BA title "Employer: Title" names its employer. Titles are compared without gender markers and punctuation. A board that gives no clear answer (server error, no connection) records nothing, and the posting is tried again in a later run. No model call is made for a lookup. A found posting's text is read again from the board when needed and never stored: the posting gets one role fit recheck and one must-have check with it, at most `KLARFLUX_ALERT_TEXTS_MAX_JUDGED` (default 5) per run, and not on a day it already has a role fit or check. The share of `found` among all rows measures hypothesis H15.
 
 ### `verdict_rejects`
 

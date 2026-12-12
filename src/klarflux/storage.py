@@ -16,6 +16,7 @@ from typing import Protocol
 from klarflux.models import (
     Alert,
     AlertFinding,
+    AlertLookup,
     AlertSuggestion,
     ApplicationEvent,
     CoarseOutcome,
@@ -175,6 +176,14 @@ class Storage(Protocol):
         """Append must-have checks; a posting is checked at most once per day."""
         ...
 
+    def alert_lookups(self) -> list[AlertLookup]:
+        """Every valid alert lookup, in the order appended (#216)."""
+        ...
+
+    def append_alert_lookups(self, lookups: Sequence[AlertLookup]) -> None:
+        """Append alert lookups; a posting is looked up once."""
+        ...
+
     def application_events(self) -> list[ApplicationEvent]:
         """Every valid application event, in the order appended (ADR-0030)."""
         ...
@@ -218,6 +227,7 @@ class InMemoryStorage:
     alert_findings: list[AlertFinding] = field(default_factory=list)
     no_gos: list[NoGo] = field(default_factory=list)
     checks: list[MustHaveCheck] = field(default_factory=list)
+    lookups: list[AlertLookup] = field(default_factory=list)
     verdict_rejects: list[RejectedVerdictLine] = field(default_factory=list)
     events: list[ApplicationEvent] = field(default_factory=list)
 
@@ -344,6 +354,13 @@ class InMemoryStorage:
         check_new_must_have_checks(self.checks, checks)
         self.checks.extend(checks)
 
+    def alert_lookups(self) -> list[AlertLookup]:
+        return list(self.lookups)
+
+    def append_alert_lookups(self, lookups: Sequence[AlertLookup]) -> None:
+        check_new_alert_lookups(self.lookups, lookups)
+        self.lookups.extend(lookups)
+
     def application_events(self) -> list[ApplicationEvent]:
         return list(self.events)
 
@@ -452,3 +469,10 @@ def check_new_must_have_checks(
         days
     ):
         raise StorageError("posting already checked on that day")
+
+
+def check_new_alert_lookups(stored: Sequence[AlertLookup], new: Sequence[AlertLookup]) -> None:
+    """A posting is looked up once (#216)."""
+    keys = [lookup.posting_key for lookup in new]
+    if len(set(keys)) != len(keys) or {lookup.posting_key for lookup in stored}.intersection(keys):
+        raise StorageError("posting already looked up")

@@ -237,6 +237,33 @@ NOTICE_NO_MODEL = "AI model not configured: set the secret KLARFLUX_ANTHROPIC_AP
 NOTICE_CAP = "Classification limit reached; remaining postings follow in the next runs."
 
 
+def profile_and_model(
+    env: Mapping[str, str],
+    reader: Callable[[str], Document],
+    model_factory: Callable[[], Model],
+    step: Step,
+) -> tuple[Document, Model] | None:
+    """The role profile and the model, or ``None`` with the reason noted in ``step``."""
+    document_id = env.get("KLARFLUX_ROLE_PROFILE_ID", "")
+    if not document_id:
+        step.notices.append(NOTICE_NO_PROFILE)
+        return None
+    try:
+        document = reader(document_id)
+    except Exception:
+        step.errors["role-profile-unreadable"] += 1
+        step.notices.append(NOTICE_PROFILE_UNREADABLE)
+        return None
+    if not document.text.strip():
+        step.notices.append(NOTICE_PROFILE_EMPTY)
+        return None
+    try:
+        return document, model_factory()
+    except ModelError:
+        step.notices.append(NOTICE_NO_MODEL)
+        return None
+
+
 def run_step(
     storage: Storage,
     today: date,
@@ -253,24 +280,10 @@ def run_step(
     or ``None``; postings without a text are classified from the title.
     """
     step = Step()
-    document_id = env.get("KLARFLUX_ROLE_PROFILE_ID", "")
-    if not document_id:
-        step.notices.append(NOTICE_NO_PROFILE)
+    ready = profile_and_model(env, reader, model_factory, step)
+    if ready is None:
         return step
-    try:
-        document = reader(document_id)
-    except Exception:
-        step.errors["role-profile-unreadable"] += 1
-        step.notices.append(NOTICE_PROFILE_UNREADABLE)
-        return step
-    if not document.text.strip():
-        step.notices.append(NOTICE_PROFILE_EMPTY)
-        return step
-    try:
-        model = model_factory()
-    except ModelError:
-        step.notices.append(NOTICE_NO_MODEL)
-        return step
+    document, model = ready
     text_for = text_reader_for(storage, text_reader) if text_reader else None
     classified = storage.role_fit_keys()
     outside = _outside_region(storage, terms_from_env(env))

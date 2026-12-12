@@ -17,6 +17,7 @@ from datetime import date
 from enum import StrEnum
 from typing import Any
 
+from klarflux.alert_texts import AlertTextStep
 from klarflux.ats_board import BoardStep
 from klarflux.career_sitemap import SitemapStep
 from klarflux.must_have_step import MustHaveStep
@@ -94,6 +95,15 @@ def role_fit_step(storage: Storage, today: date, texts: Reader) -> Step:
     from klarflux.role_fit import run_step
 
     return run_step(storage, today, os.environ, read_document, model_from_env, texts)
+
+
+def alert_text_step(storage: Storage, today: date) -> AlertTextStep:
+    """Posting texts for alert postings from the employer's public job board (#216)."""
+    from klarflux.ai import model_from_env
+    from klarflux.alert_texts import run_step
+    from klarflux.google_drive import read_document
+
+    return run_step(storage, today, os.environ, read_document, model_from_env)
 
 
 def verdict_step(storage: Storage, today: date) -> VerdictStep:
@@ -217,6 +227,22 @@ def _role_fit(s: Step) -> Report:
     )
 
 
+def _alert_texts(s: AlertTextStep) -> Report:
+    return Report(
+        fields={"alert_lookups_tried": s.tried, "alert_lookups_found": s.found},
+        log={
+            "tried": s.tried,
+            "found": s.found,
+            "postponed": s.postponed,
+            "judged": s.judged,
+            "notices": len(s.notices),
+        },
+        notices=s.notices,
+        errors=s.errors,
+        cost_eur=s.cost_eur,
+    )
+
+
 def _verdicts(s: VerdictStep) -> Report:
     return Report(
         fields={
@@ -305,6 +331,9 @@ STEPS: tuple[StepEntry, ...] = (
     StepEntry("boards", "ats_boards", Phase.COLLECT, BoardStep, _boards, board_step),
     StepEntry("must_have", "must_have", Phase.TEXTS, MustHaveStep, _must_have, must_have_step),
     StepEntry("role_fit", "role_fit", Phase.TEXTS, Step, _role_fit, role_fit_step),
+    StepEntry(
+        "alert_texts", "alert_texts", Phase.ASSESS, AlertTextStep, _alert_texts, alert_text_step
+    ),
     StepEntry("verdicts", "verdicts", Phase.ASSESS, VerdictStep, _verdicts, verdict_step),
     StepEntry(
         "work_models", "work_model", Phase.TEXTS, WorkModelStep, _work_model, work_model_step

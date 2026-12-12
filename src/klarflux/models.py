@@ -466,6 +466,8 @@ class Run(Record):
     copies_merged: Count = 0
     must_have_excluded: Count = 0
     location_excluded: Count = 0
+    alert_lookups_tried: Count = 0
+    alert_lookups_found: Count = 0
 
     @model_validator(mode="after")
     def _check(self) -> Self:
@@ -747,6 +749,38 @@ class MustHaveCheck(Record):
     def _check(self) -> Self:
         if self.result is CheckResult.CONFLICT and (not self.no_go_ids or self.reason is None):
             raise ValueError("a conflict needs the no-gos and a reason")
+        return self
+
+
+# Posting texts for alert postings from public job boards (#216)
+
+
+class LookupResult(StrEnum):
+    FOUND = "found"
+    NOT_FOUND = "not_found"
+    AMBIGUOUS = "ambiguous"
+    NO_BOARD = "no_board"
+
+
+class AlertLookup(Record):
+    """The search for an alert posting on its employer's public job board (#216, H15).
+
+    ``board`` is the board that answered, such as ``greenhouse:example``; ``url``
+    is the board posting found, whose text stands in for the alert posting's.
+    """
+
+    posting_key: Text
+    looked_up_on: date
+    result: LookupResult
+    board: Text | None = None
+    url: Text | None = None
+
+    @model_validator(mode="after")
+    def _check(self) -> Self:
+        if (self.result is LookupResult.NO_BOARD) != (self.board is None):
+            raise ValueError("every result but no_board names the board")
+        if (self.result is LookupResult.FOUND) != (self.url is not None):
+            raise ValueError("only a found posting has a link")
         return self
 
 

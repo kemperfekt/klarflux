@@ -197,3 +197,16 @@ Status: **open** (being tested), **confirmed**, **refuted**, **adapted** (change
 | **Review points** | After the next five applications drafted with the skill. |
 | **Status** | Open |
 | **Result** | — |
+
+### H15 — An alert posting can be found on the employer's public job board
+
+| | |
+| --- | --- |
+| **Statement** | The same posting that a LinkedIn or BA alert e-mail delivers can be found on the employer's public job board (Ashby, Greenhouse, Lever) from the employer name and title alone, often enough to give it a posting text for role fit and the must-have check. |
+| **Origin** | Recall audit on 2026-12-12: most LinkedIn alert postings passed role fit without text, and the candidate dismissed 25 of 26 shortlist cards mostly for reasons that are only in the posting text. |
+| **Used in** | #216 (tab `alert_lookups`) |
+| **Signals for** | Many employers publish through an applicant tracking system with a public board API (ADR-0024); the share of `found` in `alert_lookups` is high; fewer obvious misfits reach the review. |
+| **Signals against** | Recruiters hide the employer; large employers use systems without a public board API; titles differ between the alert and the board, so lookups end `not_found` or `ambiguous`. |
+| **Review points** | After 50 alert postings looked up: the share of `found` rows. Below 25 %: stop and reconsider (more providers or a different approach). |
+| **Status** | Open |
+| **Result** | — |
