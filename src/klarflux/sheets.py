@@ -26,6 +26,7 @@ from klarflux.models import (
     AlertSuggestion,
     ApplicationEvent,
     CoarseOutcome,
+    DriveTime,
     MustHaveCheck,
     NoGo,
     Posting,
@@ -83,6 +84,7 @@ TABS: dict[str, type[BaseModel]] = {
     "no_gos": NoGo,
     "must_have_checks": MustHaveCheck,
     "alert_lookups": AlertLookup,
+    "drive_times": DriveTime,
     "verdict_rejects": RejectedVerdictLine,
     "application_events": ApplicationEvent,
 }
@@ -104,6 +106,7 @@ SYSTEM_TABS = (
     "alert_findings",
     "must_have_checks",
     "alert_lookups",
+    "drive_times",
     "verdict_rejects",
     "application_events",
 )
@@ -416,6 +419,13 @@ class SheetsStorage:
 
     def alert_lookups(self) -> list[AlertLookup]:
         return self._records("alert_lookups", AlertLookup)
+
+    def drive_times(self) -> list[DriveTime]:
+        return self._records("drive_times", DriveTime)
+
+    def append_drive_times(self, rows: Sequence[DriveTime]) -> None:
+        if rows:
+            self.api.append("drive_times", [to_row(r) for r in rows])
 
     def append_alert_lookups(self, lookups: Sequence[AlertLookup]) -> None:
         check_new_alert_lookups(self.alert_lookups(), lookups)

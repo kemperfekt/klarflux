@@ -88,7 +88,7 @@ def _final_steps(
     result: Retrieval,
     collectors: Sequence[Any],
 ) -> dict[str, Any]:
-    from klarflux.shortlist import run_step as rank
+    from klarflux.shortlist_step import run_step as rank
     from klarflux.source_status import run_step as status
 
     attempted: set[str] = set().union(*(c.attempted for c in collectors))

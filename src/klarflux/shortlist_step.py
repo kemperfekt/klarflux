@@ -1,0 +1,75 @@
+"""The shortlist step of the daily run: rewrites the tabs shortlist and sorted_out (#123, #257).
+
+The ranking itself lives in ``klarflux.shortlist``; this step reads its inputs,
+including the stored drive times for the ``presence`` no-go (#276), and never
+fails the run.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+
+from klarflux.copies import CopyMatch
+from klarflux.drive_times import stored_nearby
+from klarflux.exclusions import Exclusion, sorted_out
+from klarflux.shortlist import build, select
+from klarflux.storage import Storage
+
+NOTICE_FAILED = "The shortlist could not be written; the next run tries again."
+NOTICE_SORTED_OUT_FAILED = "The tab sorted_out could not be written; the next run tries again."
+
+
+@dataclass
+class ShortlistStep:
+    """Outcome of the shortlist step: the number of entries written, copies left out."""
+
+    entries: int = 0
+    copies_by_link: int = 0
+    copies_by_title: int = 0
+    dealt_with: int = 0
+    copies_merged: int = 0
+    must_have_excluded: int = 0
+    location_excluded: int = 0
+    notices: list[str] = field(default_factory=list)
+
+
+def run_step(storage: Storage) -> ShortlistStep:
+    """Rewrite the shortlist; never fails the run."""
+    step = ShortlistStep()
+    try:
+        postings = storage.all_postings()
+        role_fits = storage.all_role_fits()
+        verdicts = storage.verdicts()
+        events = storage.application_events()
+        checks = storage.must_have_checks()
+        no_gos = storage.active_no_gos()
+        nearby = stored_nearby(storage, no_gos)
+        items = build(
+            postings,
+            role_fits,
+            verdicts,
+            storage.all_work_models(),
+            storage.role_name_matches(),
+            events,
+            frozenset(s.source_id for s in storage.active_sources() if s.full_text),
+            checks,
+            no_gos,
+            nearby,
+        )
+        storage.replace_shortlist(items)
+    except Exception:
+        step.notices.append(NOTICE_FAILED)
+        return step
+    step.entries = len(items)
+    selection = select(postings, role_fits, verdicts, events, checks, no_gos, nearby)
+    step.copies_by_link = selection.copies[CopyMatch.LINK]
+    step.copies_by_title = selection.copies[CopyMatch.TITLE]
+    step.dealt_with = selection.dealt_with
+    step.copies_merged = sum(item.copies or 0 for item in items)
+    try:
+        storage.replace_sorted_out(sorted_out(selection.sorted_out))
+    except Exception:
+        step.notices.append(NOTICE_SORTED_OUT_FAILED)
+    step.must_have_excluded = selection.excluded[Exclusion.MUST_HAVE]
+    step.location_excluded = selection.excluded[Exclusion.LOCATION]
+    return step

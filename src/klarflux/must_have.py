@@ -38,7 +38,7 @@ from klarflux.models import (
     PostingVerdict,
     Verdict,
 )
-from klarflux.must_have_facts import Facts, compare
+from klarflux.must_have_facts import Facts, Nearby, compare
 
 PROMPT_VERSION = 2
 BATCH_SIZE = 10
@@ -149,6 +149,7 @@ def check(
     max_cost_eur: Decimal,
     text_for: TextFor,
     verdicts: Mapping[str, PostingVerdict] | None = None,
+    nearby: Nearby | None = None,
 ) -> Checking:
     """Check postings in order, within the cost cap.
 
@@ -185,7 +186,7 @@ def check(
             facts = answers.get(number)
             if facts is None:
                 continue
-            found = compare(facts, no_gos, posting)
+            found = compare(facts, no_gos, posting, nearby)
             outcome.results.append(
                 MustHaveCheck(
                     posting_key=posting.posting_key,

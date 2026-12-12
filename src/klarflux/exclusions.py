@@ -33,7 +33,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 
 from klarflux.models import CheckResult, MustHaveCheck, NoGo, NoGoType, Posting, SortedOutItem
-from klarflux.must_have_facts import Facts, WorkMode, compare
+from klarflux.must_have_facts import Facts, Nearby, WorkMode, compare
 
 
 class Exclusion(StrEnum):
@@ -154,7 +154,11 @@ def listing_place(location: str) -> str | None:
 
 
 def location_conflict(
-    posting: Posting, no_gos: Sequence[NoGo], *, text_clear: bool = False
+    posting: Posting,
+    no_gos: Sequence[NoGo],
+    *,
+    text_clear: bool = False,
+    nearby: Nearby | None = None,
 ) -> str | None:
     """Why the listing's workplace conflicts with the ``presence`` no-go, or None.
 
@@ -172,7 +176,8 @@ def location_conflict(
     if mode not in (WorkMode.ON_SITE, WorkMode.HYBRID) or not names_place(location):
         return None
     facts = Facts(id=0, work_mode=mode, workplace=listing_place(location))
-    return reason if compare(facts, presence, posting).result is CheckResult.CONFLICT else None
+    found = compare(facts, presence, posting, nearby)
+    return reason if found.result is CheckResult.CONFLICT else None
 
 
 def latest_checks(checks: Iterable[MustHaveCheck]) -> dict[str, MustHaveCheck]:
@@ -189,6 +194,7 @@ def excluded(
     postings: Iterable[Posting],
     checks: Iterable[MustHaveCheck],
     no_gos: Sequence[NoGo],
+    nearby: Nearby | None = None,
 ) -> Mapping[str, Excluded]:
     """Postings with a must-have conflict or a workplace conflict, by posting key."""
     latest = latest_checks(checks)
@@ -199,7 +205,10 @@ def excluded(
             reason = check.reason or "Conflict with a no-go."
             found[posting.posting_key] = Excluded(Exclusion.MUST_HAVE, reason)
         elif why := location_conflict(
-            posting, no_gos, text_clear=check is not None and check.result is CheckResult.CLEAR
+            posting,
+            no_gos,
+            text_clear=check is not None and check.result is CheckResult.CLEAR,
+            nearby=nearby,
         ):
             found[posting.posting_key] = Excluded(Exclusion.LOCATION, why)
     return found

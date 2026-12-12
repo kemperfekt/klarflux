@@ -29,6 +29,7 @@ Every tab has exactly one writer.
 | `no_gos` | The candidate's no-gos for the must-have check (ADR-0032) | `NoGo` | Candidate or Claude in the chat, after the candidate's approval | System |
 | `must_have_checks` | Must-have check of postings against the active no-gos (ADR-0032, #212); a conflict leaves the posting out of the shortlist (#257) | `MustHaveCheck` | System | Candidate, Claude |
 | `alert_lookups` | Search for LinkedIn and BA alert postings on the employer's public job board, one row per posting (#216, H15) | `AlertLookup` | System | Candidate, Claude |
+| `drive_times` | Coordinates of workplaces and the drive time by car from the home place of the `presence` no-go (#276, ADR-0034) | `DriveTime` | System | Candidate, Claude |
 | `verdict_rejects` | Lines of the verdict inbox that were not taken over, with the reason; rewritten whenever the inbox is read (#249) | `RejectedVerdictLine` | System | Candidate, Claude |
 | `application_events` | What happened after the candidate's apply decision, taken over from the verdict inbox (ADR-0030, #108) | `ApplicationEvent` | System | Candidate, Claude |
 
@@ -237,7 +238,7 @@ The candidate gives verdicts in the chat; Claude appends them to the verdict inb
 
 Every run replaces all rows below the header. Open postings are listed: those whose role fit that counts is `fits` or `unsure`, and any posting whose latest verdict is `keep`; a latest verdict `dismiss` always leaves a posting out. A dismissal applies to every copy of the posting: a posting without a verdict of its own is left out when a dismissed posting has the same link, or the same employer and the same normalised title (case, punctuation, gender markers such as `(m/w/d)` and legal forms such as `GmbH` ignored; #249). The order is strict. Postings whose latest verdict has the decision `apply` or `apply_with_question` come first, ranked by role level (`very_good`, `good`, `ok`, empty last), then work model (`very_good`, `good`, `unknown` or not yet assessed, `ok`), then the newest found first (#128). All other open postings follow, ranked by fit (`fits`, `unsure`, `does_not_fit`), then postings whose latest verdict is `keep` before the others, then the newest found first (#125). The latest application event is the posting's application status (#108): a posting with the status `applied`, `interview`, `offer`, `rejected` or `withdrawn` is never listed, nor is a copy of it (same link, or same employer and normalised title) without a status of its own. A posting with the status `question_sent` or `answer_received` stays, shows it in `status`, and is ranked after every posting without status, in the same order among themselves. Open copies of each other (same link, or same employer and normalised title, also through a third copy) are listed once (#182): the entry is the copy with the latest application status, else the latest verdict, else the copy from a source with `full_text`, else the copy found first; `copies` counts the others, and the entry is ranked by its own fit and verdict. The rank is a proposal; the decision stays with the candidate (P1).
 
-Open postings with a no-go are left out and listed in `sorted_out` instead, unless their latest verdict is `keep` (#257): a posting whose latest must-have check is `conflict`, and a posting whose listed location names on-site or hybrid work (for example `City (Vor Ort)`, `City (On-site)`, `City (Hybrid)`) at a place outside the home places of the active `presence` no-go. The location is compared by the same code as the must-have check: hybrid work at the exception place stays listed, because the office days are unknown; on-site work there counts as five days. A location that names remote work never leads to a conflict. A location that names a concrete place without any work model marker (for example `City`, `City, State, Country`) counts as hybrid presence there with unknown office days, because remote postings almost always say so in the listing; it is left out with its own reason, unless the must-have check has read the posting text and found it clear (#264). A location that names only countries, German states, a supranational area or several places (for example `Deutschland`, `Schweiz`, `Europäische Union`, `verschiedene Arbeitsorte`, `Deutschland (Hybrid)`) never leads to a conflict (P9).
+Open postings with a no-go are left out and listed in `sorted_out` instead, unless their latest verdict is `keep` (#257): a posting whose latest must-have check is `conflict`, and a posting whose listed location names on-site or hybrid work (for example `City (Vor Ort)`, `City (On-site)`, `City (Hybrid)`) at a place outside the home places of the active `presence` no-go, or beyond its drive time (#276). The location is compared by the same code as the must-have check: hybrid work at the exception place stays listed, because the office days are unknown; on-site work there counts as five days. A location that names remote work never leads to a conflict. A location that names a concrete place without any work model marker (for example `City`, `City, State, Country`) counts as hybrid presence there with unknown office days, because remote postings almost always say so in the listing; it is left out with its own reason, unless the must-have check has read the posting text and found it clear (#264). A location that names only countries, German states, a supranational area or several places (for example `Deutschland`, `Schweiz`, `Europäische Union`, `verschiedene Arbeitsorte`, `Deutschland (Hybrid)`) never leads to a conflict (P9).
 
 ### `sorted_out`
 
@@ -355,13 +356,14 @@ Append-only; one row per posting and alert, so a posting several alerts delivere
 | `status` | yes | `proposed`, `active` or `retired`; only `active` no-gos are applied |
 | `added_on` | yes | Date the no-go was added |
 | `changed_on` | yes | Date of the last change |
+| `drive_minutes` | no | For `presence` only: the longest drive time by car in minutes from the first place of `values` (#276) |
 
 Values and limits per type (ADR-0032); the concrete values are the candidate's and never enter the repository or the prompt:
 
 - `technical_depth`: conflict when hands-on development, model training or running infrastructure is the core of the role and multi-year professional experience in it is a must. Otherwise the named technologies are a growth area.
 - `platform_or_domain`: conflict when deep expertise in a platform or domain is the core must (e.g. certified platform consultant, several years in a regulated industry). Otherwise it is a growth area.
 - `travel`: `limit` is the highest acceptable travel share in percent, `values` the places of the home region. A higher share conflicts when it involves overnight stays or nationwide or international travel; day trips within the home region are no conflict.
-- `presence`: `values` are the places of the home region, `exception` a nearby place, `limit` the office days per week allowed there (default 1). On-site or hybrid presence elsewhere conflicts, as does remote work that requires residence abroad.
+- `presence`: `values` are the places of the home region, `exception` a nearby place, `limit` the office days per week allowed there (default 1). On-site or hybrid presence elsewhere conflicts, as does remote work that requires residence abroad. With `drive_minutes` set (#276), the first place of `values` is the home place, and presence at another place is compared with the drive time stored in `drive_times`: within the limit it is no conflict, beyond it it conflicts, and a place without a stored drive time is `unclear` (P9). Places in `values` and the exception place keep their meaning without a lookup. Without `drive_minutes`, or without the secret `KLARFLUX_ORS_API_KEY`, presence is compared with the places of `values` only.
 - `region`: `values` are excluded places of workplace or employer.
 - `sales`: conflict when revenue or quota responsibility is the core of the role.
 - `language`: `values` are the accepted languages, such as `English; German`; any other language as a must conflicts.
@@ -398,6 +400,20 @@ Append-only; a posting is checked once, and once more with the text found for it
 | `url` | no | The board posting found; only for `found` |
 
 Append-only; a posting is looked up once. Looked up are alert postings whose latest role fit is *fits* or *unsure*, open postings first, newest first, at most `KLARFLUX_ALERT_LOOKUP_MAX_POSTINGS` (default 50) per run. Board names come from the employer only (lower case, legal forms removed, words joined with nothing or a hyphen); a BA title "Employer: Title" names its employer. Titles are compared without gender markers and punctuation. A board that gives no clear answer (server error, no connection) records nothing, and the posting is tried again in a later run. No model call is made for a lookup. A found posting's text is read again from the board when needed and never stored: the posting gets one role fit recheck and one must-have check with it, at most `KLARFLUX_ALERT_TEXTS_MAX_JUDGED` (default 5) per run, and not on a day it already has a role fit or check. The share of `found` among all rows measures hypothesis H15.
+
+### `drive_times`
+
+| Column | Required | Meaning |
+| --- | --- | --- |
+| `place` | yes | The workplace as named by a listing, without work model marker, in lower case |
+| `origin` | yes | The home place the drive time starts from, in lower case |
+| `looked_up_on` | yes | Date of the lookup |
+| `result` | yes | `found` or `not_found` (no town found, or no route by car) |
+| `latitude` | no | Latitude of the place; only for `found` |
+| `longitude` | no | Longitude of the place; only for `found` |
+| `minutes` | no | Drive time by car in minutes; empty when the straight-line distance alone rules out the limit (no route requested) |
+
+Append-only; the latest row per place and home place counts. Looked up are the places named by listings that do not name remote work, newest postings first, at most `KLARFLUX_DRIVE_TIME_MAX_LOOKUPS` (default 100) per run, only while the active `presence` no-go has `drive_minutes` and the secret `KLARFLUX_ORS_API_KEY` is set. Geocoding and routing use the hosted openrouteservice API (ADR-0034). A place is looked up once; a `not_found` place is tried again after 30 days; a failed request records nothing and is tried again in the next run. A place whose straight-line distance needs longer than the limit even at 130 km/h is not routed. After a change of the home place, places are looked up again for it, reusing their coordinates. The tab holds places and coordinates only, never posting content.
 
 ### `verdict_rejects`
 

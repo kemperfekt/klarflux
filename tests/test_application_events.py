@@ -23,7 +23,7 @@ from klarflux.models import (
 )
 from klarflux.sheets import SheetsStorage
 from klarflux.shortlist import build
-from klarflux.shortlist import run_step as rank
+from klarflux.shortlist_step import run_step as rank
 from klarflux.storage import InMemoryStorage, StorageError
 from klarflux.verdicts import parse_inbox, run_step
 from tests.factories import posting

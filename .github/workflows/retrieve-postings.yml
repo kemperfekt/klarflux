@@ -70,5 +70,7 @@ jobs:
           KLARFLUX_MONTHLY_BUDGET_EUR: ${{ vars.KLARFLUX_MONTHLY_BUDGET_EUR }}
           KLARFLUX_ALERT_LOOKUP_MAX_POSTINGS: ${{ vars.KLARFLUX_ALERT_LOOKUP_MAX_POSTINGS }}
           KLARFLUX_ALERT_TEXTS_MAX_JUDGED: ${{ vars.KLARFLUX_ALERT_TEXTS_MAX_JUDGED }}
+          KLARFLUX_ORS_API_KEY: ${{ secrets.KLARFLUX_ORS_API_KEY }}
+          KLARFLUX_DRIVE_TIME_MAX_LOOKUPS: ${{ vars.KLARFLUX_DRIVE_TIME_MAX_LOOKUPS }}
           KLARFLUX_RUN_TRIGGER: ${{ inputs.trigger }}
         run: uv run --no-dev python -m klarflux.retrieve

@@ -20,12 +20,13 @@ from typing import Any
 from klarflux.alert_texts import AlertTextStep
 from klarflux.ats_board import BoardStep
 from klarflux.career_sitemap import SitemapStep
+from klarflux.drive_times import DriveTimeStep
 from klarflux.must_have_step import MustHaveStep
 from klarflux.posting_texts import Reader
 from klarflux.role_fit import Step
 from klarflux.role_names import RoleNameStep
 from klarflux.run_log import Report
-from klarflux.shortlist import ShortlistStep
+from klarflux.shortlist_step import ShortlistStep
 from klarflux.source_inbox import SourceStep
 from klarflux.source_status import SourceStatusStep
 from klarflux.storage import Storage
@@ -122,6 +123,13 @@ def source_step(storage: Storage, today: date) -> SourceStep:
 
 def sitemap_step(storage: Storage, today: date) -> SitemapStep:
     from klarflux.career_sitemap import run_step
+
+    return run_step(storage, today, os.environ)
+
+
+def drive_time_step(storage: Storage, today: date) -> DriveTimeStep:
+    """Drive times from the home place to new workplaces (#276, ADR-0034)."""
+    from klarflux.drive_times import run_step
 
     return run_step(storage, today, os.environ)
 
@@ -317,6 +325,20 @@ def _shortlist(s: ShortlistStep) -> Report:
     )
 
 
+def _drive_times(s: DriveTimeStep) -> Report:
+    return Report(
+        log={
+            "looked_up": s.looked_up,
+            "routed": s.routed,
+            "not_found": s.not_found,
+            "waiting": s.waiting,
+            "notices": len(s.notices),
+        },
+        notices=s.notices,
+        errors=s.errors,
+    )
+
+
 def _source_status(s: SourceStatusStep) -> Report:
     return Report(
         fields={"silent_sources": s.silent, "failed_sources": s.failed},
@@ -329,6 +351,9 @@ STEPS: tuple[StepEntry, ...] = (
     StepEntry("sources", "sources", Phase.INTAKE, SourceStep, _sources, source_step),
     StepEntry("sitemaps", "sitemaps", Phase.COLLECT, SitemapStep, _sitemaps, sitemap_step),
     StepEntry("boards", "ats_boards", Phase.COLLECT, BoardStep, _boards, board_step),
+    StepEntry(
+        "drive_times", "drive_times", Phase.ASSESS, DriveTimeStep, _drive_times, drive_time_step
+    ),
     StepEntry("must_have", "must_have", Phase.TEXTS, MustHaveStep, _must_have, must_have_step),
     StepEntry("role_fit", "role_fit", Phase.TEXTS, Step, _role_fit, role_fit_step),
     StepEntry(

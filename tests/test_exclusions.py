@@ -29,7 +29,8 @@ from klarflux.models import (
 )
 from klarflux.must_have_facts import WorkMode
 from klarflux.sheets import SheetsStorage, columns
-from klarflux.shortlist import NOTICE_SORTED_OUT_FAILED, build, run_step
+from klarflux.shortlist import build
+from klarflux.shortlist_step import NOTICE_SORTED_OUT_FAILED, run_step
 from klarflux.storage import InMemoryStorage, StorageError
 from tests.factories import posting
 from tests.fake_sheets import FakeSheetsApi
