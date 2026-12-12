@@ -56,7 +56,12 @@ section, a missing core requirement stated in the posting text is *does not fit*
 and a posting without text is never *fits* (#215). Version 4 restored the prompt
 of version 2; version 3 asked for a priority and turned whole batches invalid (#125)."""
 BATCH_SIZE = 20
-MAX_TOKENS = 4000
+TOKENS_PER_ANSWER = 400
+"""Room for one answer: about 60 tokens as compact JSON, more when the model
+indents fields or writes a longer reason, with headroom. With 200 tokens per
+answer, batches were cut off and lost (rc.2)."""
+MAX_TOKENS = BATCH_SIZE * TOKENS_PER_ANSWER
+"""Only the tokens written are paid; a cut-off answer loses the postings after the cut."""
 
 SYSTEM = """You support a job search. You receive a candidate's profile and a
 numbered list of job postings, each with title, employer and location. Some
@@ -117,6 +122,7 @@ class Classification:
     cost_eur: Decimal = Decimal(0)
     stopped_by_cap: bool = False
     with_text: int = 0
+    max_output_tokens: int = 0
 
 
 def build_prompt(
@@ -203,6 +209,7 @@ def classify(
     outcome.cost_eur = loop.cost_eur
     outcome.stopped_by_cap = loop.stopped_by_cap
     outcome.with_text = loop.with_text
+    outcome.max_output_tokens = loop.max_output_tokens
     if len(postings) > max_postings and not outcome.stopped_by_cap:
         outcome.stopped_by_cap = True
     return outcome
@@ -215,6 +222,7 @@ class Step:
     classified: int = 0
     rechecked: int = 0
     with_text: int = 0
+    max_output_tokens: int = 0
     cost_eur: Decimal = Decimal(0)
     errors: Counter[str] = field(default_factory=Counter)
     notices: list[str] = field(default_factory=list)
@@ -301,6 +309,7 @@ def run_step(
     again = {p.posting_key for p in recheck}
     step.rechecked = sum(1 for r in outcome.results if r.posting_key in again)
     step.with_text = outcome.with_text
+    step.max_output_tokens = outcome.max_output_tokens
     if outcome.invalid:
         step.errors["role-fit-invalid-answer"] += outcome.invalid
     if outcome.stopped_by_cap:
@@ -350,6 +359,8 @@ def _profile_changed(
     can still reach the shortlist: *fits* or *unsure*, not dismissed (ADR-0033).
     Postings that do not fit or were dismissed keep their result, and a posting
     classified today waits for the next day (one result per posting and day).
+    An open posting that never got a valid answer is judged once more as well,
+    so a failed batch does not leave it unsure for good (rc.2).
     """
     try:
         results = storage.all_role_fits()
@@ -363,7 +374,7 @@ def _profile_changed(
         for p in postings
         if p.posting_key in fits
         and p.posting_key not in today_done
-        and fits[p.posting_key].profile_version != version
+        and (fits[p.posting_key].profile_version != version or not fits[p.posting_key].valid)
         and is_open(fits[p.posting_key], _verdict(verdicts.get(p.posting_key)))
     ]
 

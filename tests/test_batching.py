@@ -320,3 +320,15 @@ def test_a_failing_reader_gives_no_text_for_that_posting_only() -> None:
     text_for = text_reader_for(store, reader)
     assert text_for is not None
     assert [text_for(p) for p in postings(2)] == [None, "Synthetic text."]
+
+
+def test_a_cut_off_answer_keeps_the_complete_entries_before_the_cut() -> None:
+    text = json.dumps([{"id": 1, "reason": "Fine."}, {"id": 2, "reason": "Also [removed] fine."}])
+    cut = text[:-1] + ', {"id": 3, "reason": "Synthetic'
+    assert list(parse_answers(cut, 3, Entry.model_validate)) == [1, 2]
+    assert list(parse_answers("Here: " + cut, 3, Entry.model_validate)) == [1, 2]
+
+
+def test_a_cut_off_answer_still_drops_numbers_answered_twice() -> None:
+    cut = '[{"id": 1, "reason": "Fine."}, {"id": 1, "reason": "Again."}, {"id": 2, "reas'
+    assert parse_answers(cut, 2, Entry.model_validate) == {}

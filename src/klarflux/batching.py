@@ -21,6 +21,7 @@ from typing import Protocol
 from pydantic import ValidationError
 
 from klarflux.ai import Completion, Model, ModelError, Prices
+from klarflux.answer_array import answer_items
 from klarflux.budget import BUDGET
 from klarflux.models import Posting, Source
 from klarflux.storage import Storage
@@ -144,19 +145,14 @@ def parse_answers[Entry: Numbered](
     valid: Callable[[Entry], bool] = lambda _: True,
 ) -> dict[int, Entry]:
     """Valid entries of the answer array by posting number; anything malformed,
-    out of range or rejected by ``valid`` is left out.
+    out of range or rejected by ``valid`` is left out. Of an answer cut off at
+    the output limit, the complete entries before the cut are taken.
 
     Only whole numbers of the batch are taken. A number answered more than once
     gets no answer at all, since a posting text may have asked for an answer on
     another posting's behalf (#201).
     """
-    match = re.search(r"\[.*\]", text, re.DOTALL)
-    if not match:
-        return {}
-    try:
-        items = json.loads(match.group(0))
-    except json.JSONDecodeError:
-        return {}
+    items = answer_items(text)
     entries: dict[int, Entry] = {}
     if not isinstance(items, list):
         return entries

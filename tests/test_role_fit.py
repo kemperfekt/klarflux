@@ -16,6 +16,8 @@ from klarflux.models import (
     Verdict,
 )
 from klarflux.role_fit import (
+    BATCH_SIZE,
+    MAX_TOKENS,
     NOTICE_CAP,
     NOTICE_NO_MODEL,
     NOTICE_NO_PROFILE,
@@ -482,3 +484,50 @@ def test_open_postings_are_judged_once_more_before_new_ones_within_the_cap() -> 
     step = run_step(store, TODAY, capped, lambda _: document(), lambda: FakeModel())
     assert step.rechecked == 1
     assert [r.posting_key for r in store.role_fits[1:]] == [old_open.posting_key]
+
+
+def test_a_cut_off_batch_keeps_the_answers_before_the_cut() -> None:
+    from klarflux.ai import Completion
+
+    class CutOff(FakeModel):
+        def complete(self, system: str, prompt: str, max_tokens: int) -> Completion:
+            whole = answer_all("does_not_fit")(prompt)
+            return Completion(whole[: whole.rindex("{") + 12], 1000, max_tokens, "max_tokens")
+
+    outcome = run_classify(postings(3), CutOff())
+    fits = [r.fit for r in outcome.results]
+    assert fits == [RoleFit.DOES_NOT_FIT, RoleFit.DOES_NOT_FIT, RoleFit.UNSURE]
+    assert outcome.invalid == 1
+    assert outcome.failures == {"role-fit-invalid-truncated": 1}
+    assert outcome.max_output_tokens == MAX_TOKENS
+
+
+def test_every_answer_of_a_full_batch_has_room() -> None:
+    assert MAX_TOKENS >= BATCH_SIZE * 400
+
+
+def test_postings_without_a_valid_answer_are_judged_again_the_next_day() -> None:
+    from klarflux.models import RoleFitResult
+
+    failed, judged = postings(2)
+    store = InMemoryStorage(
+        sources=[source()],
+        postings=[failed, judged],
+        role_fits=[
+            RoleFitResult(
+                posting_key=p.posting_key,
+                classified_on=TODAY,
+                fit=RoleFit.UNSURE,
+                reason=reason,
+                model="example-model",
+                profile_version=document().version,
+            )
+            for p, reason in ((failed, INVALID_REASON), (judged, "Synthetic reason."))
+        ],
+    )
+    same_day = run_step(store, TODAY, ENV, lambda _: document(), lambda: FakeModel())
+    assert same_day.classified == 0
+    next_day = run_step(store, date(2026, 11, 28), ENV, lambda _: document(), lambda: FakeModel())
+    assert next_day.rechecked == 1
+    assert store.role_fits[-1].posting_key == failed.posting_key
+    assert store.role_fits[-1].valid

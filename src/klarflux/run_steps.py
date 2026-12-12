@@ -208,6 +208,7 @@ def _role_fit(s: Step) -> Report:
             "rechecked": s.rechecked,
             "with_text": s.with_text,
             "title_only": s.classified - s.with_text,
+            "max_output_tokens": s.max_output_tokens,
             "notices": len(s.notices),
         },
         notices=s.notices,
