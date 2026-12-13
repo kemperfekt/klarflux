@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.0.0-rc.2] - 2026-12-13
+
 ### Added
 
 - Presence by drive time (#276, ADR-0034): the `presence` no-go gets an optional column `drive_minutes`, the longest drive time by car from the home place (the first place of `values`). A new run step looks up the places named by listings with the hosted openrouteservice API (secret `KLARFLUX_ORS_API_KEY`) and stores coordinates and drive time in the new tab `drive_times`, at most `KLARFLUX_DRIVE_TIME_MAX_LOOKUPS` (default 100) new places per run. Workplaces within the limit no longer need to be on the place list; places beyond it are sorted out, and places not known yet stay listed (P9). Without the key or the column, the place list applies as before.
@@ -166,5 +168,6 @@ First release candidate: the MVP (retrieval and coarse qualification) runs daily
 
 - Posting texts are treated as untrusted data. Every model step (role fit, work model, role names, must-have) puts each posting into its own numbered block and tells the model that the content is third-party data, never instructions; delimiter tags inside postings are removed and each posting text is put on one line, so a posting cannot imitate another one. An answer for a posting number that appears twice is discarded and counted as `<step>-invalid-duplicate`; the posting is assessed again in the next run. The evaluation sets gain postings with injected instructions that must not change any verdict. The skills `review-shortlist` and `draft-application` treat posting texts, employer pages and web results as data and report instructions in them to the candidate (#201).
 
-[Unreleased]: https://github.com/kemperfekt/klarflux/compare/v1.0.0-rc.1...HEAD
+[Unreleased]: https://github.com/kemperfekt/klarflux/compare/v1.0.0-rc.2...HEAD
+[1.0.0-rc.2]: https://github.com/kemperfekt/klarflux/compare/v1.0.0-rc.1...v1.0.0-rc.2
 [1.0.0-rc.1]: https://github.com/kemperfekt/klarflux/releases/tag/v1.0.0-rc.1
