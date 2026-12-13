@@ -310,9 +310,11 @@ def _shortlist(s: ShortlistStep) -> Report:
             "copies_merged": s.copies_merged,
             "must_have_excluded": s.must_have_excluded,
             "location_excluded": s.location_excluded,
+            "in_progress_entries": s.in_progress,
         },
         log={
             "entries": s.entries,
+            "in_progress": s.in_progress,
             "copies_by_link": s.copies_by_link,
             "copies_by_title": s.copies_by_title,
             "dealt_with": s.dealt_with,

@@ -73,6 +73,7 @@ TABS: dict[str, type[BaseModel]] = {
     "role_fit": RoleFitResult,
     "verdicts": PostingVerdict,
     "shortlist": ShortlistItem,
+    "in_progress": ShortlistItem,
     "sorted_out": SortedOutItem,
     "work_model": WorkModelAssessment,
     "role_names": RoleName,
@@ -96,6 +97,7 @@ SYSTEM_TABS = (
     "role_fit",
     "verdicts",
     "shortlist",
+    "in_progress",
     "sorted_out",
     "work_model",
     "role_names",
@@ -315,6 +317,11 @@ class SheetsStorage:
         self.api.clear_rows("shortlist")
         if items:
             self.api.append("shortlist", [to_row(item) for item in items])
+
+    def replace_in_progress(self, items: Sequence[ShortlistItem]) -> None:
+        self.api.clear_rows("in_progress")
+        if items:
+            self.api.append("in_progress", [to_row(item) for item in items])
 
     def replace_sorted_out(self, items: Sequence[SortedOutItem]) -> None:
         self.api.clear_rows("sorted_out")

@@ -17,7 +17,8 @@ Every tab has exactly one writer.
 | `runs` | Run log | `Run` | System | Candidate, Claude, system (monthly AI cost, #23) |
 | `role_fit` | Role fit of postings against the role profile and its abilities section (ADR-0020, ADR-0033); *does not fit* leaves a posting out of the shortlist (#123) | `RoleFitResult` | System | Candidate, Claude |
 | `verdicts` | The candidate's verdicts on postings, taken over from the verdict inbox (#94) | `PostingVerdict` | System | Candidate, Claude |
-| `shortlist` | Open postings, strictly ranked for applications; rewritten in every run (#123) | `ShortlistItem` | System | Candidate, Claude |
+| `shortlist` | Open postings without a verdict, strictly ranked: the candidate's working list; rewritten in every run (#123, #280) | `ShortlistItem` | System | Candidate, Claude |
+| `in_progress` | Open postings the candidate kept, same columns and order as `shortlist`; rewritten in every run (#280) | `ShortlistItem` | System | Candidate, Claude |
 | `sorted_out` | Open postings left out of the shortlist because of a no-go, with the reason; rewritten in every run (#257) | `SortedOutItem` | System | Candidate, Claude |
 | `work_model` | Work model of postings the candidate decided to apply to, against the role profile (#128) | `WorkModelAssessment` | System | Candidate, Claude |
 | `role_names` | Role names the candidate knows or Klarflux discovered at an apply decision (#143) | `RoleName` | System, from entries Claude appends to the role name inbox after the candidate's approval, and from discovered names | Candidate, Claude |
@@ -158,7 +159,7 @@ Every posting that passed coarse qualification is handed over exactly once. A ru
 | `postings_with_text` | no | Number of postings classified for role fit with their posting text; the others were classified from the title only (#105) |
 | `board_postings` | no | Number of new postings read from job boards of applicant tracking systems (#7) |
 | `board_postings_skipped` | no | Number of new job board postings dropped before storing because their title matched an exclusion rule (#7) |
-| `shortlist_entries` | no | Number of entries written to the shortlist (#123) |
+| `shortlist_entries` | no | Number of entries written to the shortlist, postings without a verdict only since #280 (#123) |
 | `work_models_assessed` | no | Number of postings to apply to whose work model was assessed (#128) |
 | `role_names_taken_over` | no | Number of role name entries taken over from the role name inbox (#143) |
 | `role_names_judged` | no | Number of postings to apply to matched to a role name (#143) |
@@ -181,6 +182,7 @@ Every posting that passed coarse qualification is handed over exactly once. A ru
 | `location_excluded` | no | Open postings left out of the shortlist because their listing names on-site or hybrid work, or a concrete place without remote work, outside the home region of the `presence` no-go (#257, #264) |
 | `alert_lookups_tried` | no | Alert postings looked up on their employer's public job board and written to `alert_lookups` (#216) |
 | `alert_lookups_found` | no | Of those, postings found there with exactly one matching posting (#216) |
+| `in_progress_entries` | no | Number of kept postings written to `in_progress` (#280) |
 
 Every run that reaches the sheet appends exactly one row, also when it fails after it has started (`status` `failed`, with the counts and AI cost known up to the failure, then the workflow fails; #200). `partial` means some messages could not be read. If the sheet cannot be reached at all, no row is written and the failed workflow is the signal. `run_id` is `gh-<run>-<attempt>` for GitHub Actions runs.
 
@@ -240,6 +242,33 @@ Every run replaces all rows below the header. Open postings are listed: those wh
 
 Open postings with a no-go are left out and listed in `sorted_out` instead, unless their latest verdict is `keep` (#257): a posting whose latest must-have check is `conflict`, and a posting whose listed location names on-site or hybrid work (for example `City (Vor Ort)`, `City (On-site)`, `City (Hybrid)`) at a place outside the home places of the active `presence` no-go, or beyond its drive time (#276). The location is compared by the same code as the must-have check: hybrid work at the exception place stays listed, because the office days are unknown; on-site work there counts as five days. A location that names remote work never leads to a conflict. A location that names a concrete place without any work model marker (for example `City`, `City, State, Country`) counts as hybrid presence there with unknown office days, because remote postings almost always say so in the listing; it is left out with its own reason, unless the must-have check has read the posting text and found it clear (#264). A location that names only countries, German states, a supranational area or several places (for example `Deutschland`, `Schweiz`, `Europäische Union`, `verschiedene Arbeitsorte`, `Deutschland (Hybrid)`) never leads to a conflict (P9).
 
+The open postings are written in two tabs (#280): postings without a verdict go to `shortlist`, postings whose latest verdict is `keep` go to `in_progress`. Each tab keeps the order above and is ranked from 1, so `shortlist` is the candidate's working list of postings still to decide, and `in_progress` shows the kept postings with their decision and status. Dismissed postings stay in `verdicts`, postings dealt with in `application_events`; no data is deleted.
+
+### `in_progress`
+
+| Column | Required | Meaning |
+| --- | --- | --- |
+| `rank` | yes | Position in the application backlog, starting at 1 |
+| `fit` | yes | Latest role fit: `fits`, `unsure` or `does_not_fit` |
+| `priority` | no | Not used (#125); kept empty until the ranking of postings to apply to replaces it |
+| `title` | yes | Title of the posting |
+| `employer` | yes | Employer of the posting |
+| `location` | no | Location as published |
+| `verdict` | no | The candidate's latest verdict, if any |
+| `reason` | yes | Reason of the latest role fit |
+| `url` | yes | Address of the posting |
+| `found_on` | yes | Date the posting was first found |
+| `posting_key` | yes | Posting the entry belongs to |
+| `decision` | no | The candidate's decision from the latest verdict |
+| `role_level` | no | The role level the candidate set |
+| `work_model` | no | The work model level, if assessed |
+| `role_name` | no | The role name the posting was matched to, for postings to apply to (#143) |
+| `status` | no | The application status, `question_sent` or `answer_received`, while the posting waits for an answer (#108) |
+| `copies` | no | How many further open copies of the posting this entry stands for; empty when none (#182) |
+| `must_have` | no | Result of the latest must-have check (`conflict`, `unclear`, `clear`); empty while the posting has no AI check yet, for example because a cost cap or the monthly AI budget was reached. The review shows such entries with a warning |
+
+Same columns as `shortlist`. Every run replaces all rows below the header with the open postings whose latest verdict is `keep`, ranked from 1: postings to apply to first, postings waiting for an answer last (#280). A posting leaves the tab when its latest verdict becomes `dismiss` or its application status closes it (#108).
+
 ### `sorted_out`
 
 | Column | Required | Meaning |
@@ -253,7 +282,7 @@ Open postings with a no-go are left out and listed in `sorted_out` instead, unle
 | `posting_key` | yes | Posting the entry belongs to |
 | `exclusion` | yes | `must_have` or `location` |
 
-Every run replaces all rows below the header, newest found first. The candidate brings a posting back to the shortlist with the verdict `keep` (P1). Postings are never deleted from the posting inventory.
+Every run replaces all rows below the header, newest found first. The candidate brings a posting back with the verdict `keep`; it is then listed in `in_progress` (P1, #280). Postings are never deleted from the posting inventory.
 
 ### `work_model`
 

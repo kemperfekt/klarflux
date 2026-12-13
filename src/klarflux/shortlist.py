@@ -24,6 +24,10 @@ is never listed, nor is a copy of it without a status of its own. A posting
 waiting for an answer (*question_sent*, *answer_received*) stays, shows its
 status, and is ranked after every posting without status.
 
+The run writes the entries in two tabs (#280): postings without a verdict go
+to ``shortlist``, the candidate's working list; kept postings go to
+``in_progress``. Both keep the order above and are ranked from 1.
+
 Open copies are listed once (#182): the entry is the copy with the latest
 application status or verdict, else the copy from a source with full text,
 else the copy found first; ``copies`` counts the others, ``must_have`` shows
@@ -244,3 +248,13 @@ def build(
         )
         for rank, (posting, fit, verdict) in enumerate(entries, 1)
     ]
+
+
+def split(items: Sequence[ShortlistItem]) -> tuple[list[ShortlistItem], list[ShortlistItem]]:
+    """Entries without a verdict, and kept entries, each in order and ranked from 1 (#280)."""
+    undecided = [item for item in items if item.verdict is None]
+    kept = [item for item in items if item.verdict is not None]
+    return (
+        [item.model_copy(update={"rank": rank}) for rank, item in enumerate(undecided, 1)],
+        [item.model_copy(update={"rank": rank}) for rank, item in enumerate(kept, 1)],
+    )

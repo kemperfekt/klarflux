@@ -101,6 +101,10 @@ class Storage(Protocol):
         """Replace the whole shortlist with the given entries (#123)."""
         ...
 
+    def replace_in_progress(self, items: Sequence[ShortlistItem]) -> None:
+        """Replace the tab of kept postings (#280)."""
+        ...
+
     def replace_sorted_out(self, items: Sequence[SortedOutItem]) -> None:
         """Replace the tab of postings sorted out by a no-go (#257)."""
         ...
@@ -226,6 +230,7 @@ class InMemoryStorage:
     role_fits: list[RoleFitResult] = field(default_factory=list)
     stored_verdicts: list[PostingVerdict] = field(default_factory=list)
     shortlist: list[ShortlistItem] = field(default_factory=list)
+    in_progress: list[ShortlistItem] = field(default_factory=list)
     sorted_out: list[SortedOutItem] = field(default_factory=list)
     work_models: list[WorkModelAssessment] = field(default_factory=list)
     stored_role_names: list[RoleName] = field(default_factory=list)
@@ -299,6 +304,9 @@ class InMemoryStorage:
 
     def replace_shortlist(self, items: Sequence[ShortlistItem]) -> None:
         self.shortlist = list(items)
+
+    def replace_in_progress(self, items: Sequence[ShortlistItem]) -> None:
+        self.in_progress = list(items)
 
     def replace_sorted_out(self, items: Sequence[SortedOutItem]) -> None:
         self.sorted_out = list(items)
