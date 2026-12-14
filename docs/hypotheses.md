@@ -210,3 +210,29 @@ Status: **open** (being tested), **confirmed**, **refuted**, **adapted** (change
 | **Review points** | After 50 alert postings looked up: the share of `found` rows. Below 25 %: stop and reconsider (more providers or a different approach). |
 | **Status** | Open |
 | **Result** | — |
+
+### H16 — Fourteen days give enough verdicts to judge each AI touchpoint
+
+| | |
+| --- | --- |
+| **Statement** | Within 14 days, the candidate judges enough postings per AI touchpoint (at least 20, at least 30 per alert) for the field evaluation to compute rates instead of reporting *too few*. |
+| **Origin** | The comparison of LinkedIn alerts on 2026-12-14: about 20 alert postings a day, of which the candidate judged most within a week. |
+| **Used in** | ADR-0035 |
+| **Signals for** | Most rows of a final period carry a rate; signals are stable from one period to the next. |
+| **Signals against** | Many rows stay *too few*, especially per alert; rates swing between periods without any change to the setup. |
+| **Review points** | After the first three final periods. If more than half of the rows are *too few*, lengthen the period or pool alerts with the same text. |
+| **Status** | Open |
+| **Result** | — |
+
+### H17 — Natural-language alerts find relevant postings at least as well as keyword alerts
+
+| | |
+| --- | --- |
+| **Statement** | A LinkedIn alert described in natural language delivers at least as large a share of relevant postings as a keyword alert for the same roles, and more postings that fit the role profile. |
+| **Origin** | The candidate's worry after replacing keyword alerts with natural-language alerts in early December 2026; first comparison on 2026-12-14: 7 % against 8 % relevant of judged postings, with a far higher share of AI and remote roles in the natural-language alerts. LinkedIn ignored location and remote constraints written into the text. |
+| **Used in** | ADR-0035 (challenger for T1) |
+| **Signals for** | In a parallel run, the natural-language alert's share relevant is not lower than the keyword alert's, and its unique share is higher. |
+| **Signals against** | The keyword alert's share relevant is clearly higher at comparable volume, or the natural-language alert's postings mostly duplicate other alerts. |
+| **Review points** | After one final period with a keyword alert running next to the natural-language alerts. |
+| **Status** | Open |
+| **Result** | — |
