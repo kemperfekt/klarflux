@@ -157,6 +157,10 @@ Conditions are described on two sides: what a posting offers, and what the candi
 | **Budget cap** | Budgetdeckel | The maximum AI spend per month; the system stops and notifies when reached. |
 | **Synthetic test candidate** | Synthetischer Testkandidat | The fictional candidate whose sources, rules and postings are the only data used in tests and examples ([synthetic-candidate.md](synthetic-candidate.md), ADR-0011). |
 | **Evaluation set** | Evaluierungsset | Synthetic postings with expected results, used to verify assessment quality after prompt changes. |
+| **AI touchpoint** | KI-Berührungspunkt | A place where AI judges postings or drafts for the candidate, inside Klarflux or outside it, such as the search behind the LinkedIn alerts (ADR-0035). |
+| **Field evaluation** | Feldevaluierung | The evaluation of every AI touchpoint against the candidate's verdicts on real postings, every 14 days; a signal for the owner, never a gate (ADR-0035). |
+| **Recall probe** | Recall-Stichprobe | A search of fixed external places for open, fitting postings, checking for each whether Klarflux has it and, if not, why (ADR-0035). |
+| **Champion, challenger** | Champion, Herausforderer | The current setup of a touchpoint and an alternative that runs next to it on the same input, measured against the same verdicts (ADR-0035). |
 
 ## Delivery
 
