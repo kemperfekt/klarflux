@@ -40,4 +40,4 @@ New records: copy [`template.md`](template.md), use the next free number, and su
 | [0032](0032-must-have-check-against-approved-no-gos.md) | Must-have check against approved no-gos | Accepted |
 | [0033](0033-role-fit-judges-ability.md) | Role fit judges ability as well as wish | Accepted |
 | [0034](0034-drive-time-with-openrouteservice.md) | Presence by drive time with openrouteservice | Accepted |
-| [0035](0035-field-evaluation-of-ai-touchpoints.md) | Field evaluation of every AI touchpoint every 14 days | Proposed |
+| [0035](0035-field-evaluation-of-ai-touchpoints.md) | Field evaluation of every AI touchpoint every 14 days | Accepted |
