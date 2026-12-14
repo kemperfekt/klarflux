@@ -76,7 +76,7 @@ Computing the measures is a procedure (P4). A scheduled job runs every 14 days, 
 
 - **Periods.** A period covers the postings found in 14 days. Verdicts lag, so each evaluation writes the period that has just ended as provisional (`final` false) and computes the period before it again as final.
 - **Subjects** are identifiers only, such as an alert ID or `all`. Labels, titles and employers stay in their own tabs. The CI log shows counts only (P8).
-- **Metric names** are snake case with their unit, such as `relevant_ratio`, `postings_per_day` and `cost_eur`. A later exporter can then expose each row unchanged as an OpenMetrics gauge, for example `klarflux_eval_relevant_ratio{touchpoint="T1",arm="champion",subject="…"}`, and a monitoring system such as Prometheus can collect it. The sheet remains the store. A collector only reads.
+- **Metric names** are snake case with their unit, such as `relevant_ratio`, `postings_per_day` and `cost_eur`. Each row can then be exposed unchanged as an OpenMetrics gauge, for example `klarflux_eval_relevant_ratio{touchpoint="T1",arm="champion",subject="…"}`. The owner plans a Prometheus and Grafana setup that collects KPIs from all his apps, including Klarflux. Prometheus collects by scraping a long-running endpoint, and Klarflux has none, so the evaluation job will push its rows to a Prometheus Pushgateway, or an exporter in the owner's monitoring setup will read the tab. Which of the two is decided when that setup runs. Either way, the sheet remains the store and the monitoring system only receives numbers and identifiers, never content.
 
 Interpretation is judgement. After each evaluation, a session gives the owner a short summary in German with signals and proposals. Every change that follows, such as a rewritten alert, a new prompt or a new source, needs the owner's approval (ADR-0008).
 
@@ -105,7 +105,7 @@ A signal marks a row for attention. It does not trigger an action by itself. The
 
 - Questions like "did the alert change make things worse?" get an answer from the last evaluation instead of a new analysis, and challengers make such changes testable before they replace the champion.
 - New tab `evaluations` in the sheet contract, a new tool for the measures, and a scheduled workflow every 14 days. The recall probe and the summary become a step in an agent skill.
-- Follow-up stories, each refined just in time: (1) the measures for T1 to T5 and the tab; (2) the recall probe; (3) a structured record of review recommendations (T6) and review rounds (T7); (4) an exporter, once a monitoring system runs; (5) a challenger with another provider, only after the owner's approval.
+- Follow-up stories, each refined just in time: (1) the measures for T1 to T5 and the tab; (2) the recall probe; (3) a structured record of review recommendations (T6) and review rounds (T7); (4) the connection to the owner's Prometheus and Grafana setup (Pushgateway or exporter), once it runs; (5) a challenger with another provider, only after the owner's approval.
 - Quality goal Q1 gains a field part once story 1 is built. Until then it is listed as a gap.
 - Hypotheses: H16 (14 days give enough verdicts per touchpoint), H17 (natural-language alerts find relevant postings at least as well as keyword alerts); H6 is tested by the challenger with another provider.
 - Related principles: P1, P2, P4, P5, P8, P9; ADR-0005, ADR-0008, ADR-0016, ADR-0017, ADR-0020, ADR-0028, ADR-0031, ADR-0032, ADR-0033.
