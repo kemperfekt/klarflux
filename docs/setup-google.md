@@ -160,7 +160,7 @@ Role fit reads the text of a remote job board posting through the same API, also
 The application skill drafts cover letter and CV in a dialogue (ADR-0025, #135). It runs in the candidate's own agent session, not in the daily run.
 
 1. **Folders:** create a folder for applications and a folder for applications you have actually sent; put sent cover letters and CVs there. The skill learns tone from them and copies the most recent one as template, so that photo, signature and layout carry over.
-2. **Configuration:** copy `application.example.toml` to `application.local.toml` (git-ignored) and fill in your name, the address of your experience inventory and of both folders.
+2. **Configuration:** copy `application.example.toml` to `application.local.toml` (git-ignored) and fill in your name, the address of your experience inventory and of both folders. Optionally add `standard_attachments_folder`: a folder with your reference letters and certificates, each converted to A4 once, plus one combined file, so that every application bundle is put together without resizing.
 3. **Use:** ask Claude to draft an application for a posting. The skill asks for what is missing, asks you to confirm the core requirements of the role, lets a writer agent draft and a recruiter agent review before you see anything (ADR-0031), and checks the documents with `python -m klarflux.application_check`, including whether the CV can be read by machines and covers every must-have of the posting (#139). It never sends anything.
 
 ## 16. Role names and alert suggestions

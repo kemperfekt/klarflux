@@ -120,6 +120,11 @@ class Config(BaseModel):
     sent_applications_folder: str = Field(
         min_length=1, description="Folder of applications that were actually sent"
     )
+    standard_attachments_folder: str | None = Field(
+        default=None,
+        min_length=1,
+        description="Reference letters and certificates, already normalised to A4",
+    )
 
 
 class Claim(BaseModel):

@@ -26,6 +26,7 @@ Read the local configuration `application.local.toml` (git-ignored; see `applica
 | `experience_inventory` | The inventory sheet: entries with IDs, own contribution, result, figures, limits, verification status; plus the rules tab |
 | `applications_folder` | Where a new folder per application is created |
 | `sent_applications_folder` | Applications the candidate has actually sent |
+| `standard_attachments_folder` | Reference letters and certificates, each already normalised to A4, plus one combined file with all of them |
 
 ## Steps
 
@@ -33,7 +34,12 @@ Read the local configuration `application.local.toml` (git-ignored; see `applica
 
 1. **The posting.** Find the employer's original posting and the version the application refers to. Save the full text as a document in a new application folder (`<employer> – <role>`); never a summary from a fetch tool. If the page cannot be read, ask the candidate to paste it.
 2. **Employer check (ADR-0028).** Read the employer's entry in the employer check log *Klarflux – Arbeitgebercheck* and show its date and classification. If there is no entry or it is older than 90 days, run the check as described in `review-shortlist`, step 3, and record it. If the classification is *critical voices present* or worse and the candidate has not decided on it, he decides: go, no go, or raise it in the interview. Continue only on *go*.
-3. **Application route and form.** Find the official route (applicant tracking system, form, e-mail). Know every form field and free-text question before writing; if the form cannot be read, ask the candidate to paste it. Derive what must be produced (for example no cover letter if none is asked for, answers to form questions instead).
+3. **Application route and form.** Find the official route (applicant tracking system, form, e-mail). If the form cannot be read, ask the candidate for a screenshot or the pasted fields and wait; do not draft before the form is known. Then show the candidate a **form profile** in one message and get one confirmation before anything is drafted:
+   - every field and free-text question, and which are required;
+   - every upload slot with its label (for example cover letter or complete documents, CV, reference letters, further attachment) and whether one combined PDF is expected;
+   - where links (repository, website, profile) can go, if anywhere;
+   - the documents to produce, including attachments such as a link sheet, and which standard attachments go with them (only the latest reference letter, or all);
+   - what goes into the form rather than the letter. Anything the form asks for, such as salary, start date or location preference, never appears in the letter.
 4. **Open points.** Settle each open point from the candidate's verdict with him, one at a time: answered, address in the letter, keep for the interview, or accept.
 5. **Mapping.** Must-haves and nice-to-haves, each with the best inventory IDs and a strength; gaps named. Ask gap decisions one at a time.
 
@@ -80,7 +86,9 @@ The candidate sees no draft before this step is finished.
    ```
 
    Fix what fails; layout fixes are yours, wording fixes go back to the writer. If a rule cannot be met, say why.
-4. Store the run record and the briefing in the application folder.
+4. **Language check.** Read every line of letter and CV against the language check in [`recruiter.md`](recruiter.md). A line that fails goes back to the writer; it is not shown. Report in the handover that the check ran and what it changed.
+5. **Bundle.** If the form profile expects one combined PDF, merge letter, any link sheet, CV and the standard attachments chosen in the form profile, in that order. Take the attachments only from `standard_attachments_folder`, where they are already A4; do not resize or re-scan them per application. If a needed document is missing there, ask the candidate to add it there once.
+6. Store the run record and the briefing in the application folder.
 
 ### 6. Show the drafts
 
@@ -89,6 +97,8 @@ Send the candidate the two links, the recruiter's verdict in two or three lines 
 ### 7. Feedback
 
 Work in the candidate's feedback document by document, with the wording agreed first. If a draft misses the point, start a new writer round from an updated briefing rather than patching it.
+
+A change to a passage is a change to its whole paragraph. Do not insert sentences one by one: rewrite the paragraph so that it reads as one piece in the candidate's tone, keeping his wording where he gave it. Before showing it, run the language check from step 5 on the changed paragraph and the one before and after it. Several changes that arrive together go into one new version.
 
 ### 8. After sending
 
