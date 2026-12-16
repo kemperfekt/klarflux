@@ -1,6 +1,6 @@
 # ADR-0035: Field evaluation of every AI touchpoint every 14 days
 
-- **Status:** Proposed
+- **Status:** Accepted (by the owner on 2026-12-14)
 - **Date:** 2026-12-14
 
 ## Context
