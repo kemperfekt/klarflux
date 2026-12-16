@@ -1,4 +1,4 @@
-"""The shortlist step of the daily run: rewrites the tabs shortlist and sorted_out (#123, #257).
+"""The shortlist step of the daily run: rewrites shortlist, in_progress, sorted_out (#123, #280).
 
 The ranking itself lives in ``klarflux.shortlist``; this step reads its inputs,
 including the stored drive times for the ``presence`` no-go (#276), and never
@@ -12,10 +12,11 @@ from dataclasses import dataclass, field
 from klarflux.copies import CopyMatch
 from klarflux.drive_times import stored_nearby
 from klarflux.exclusions import Exclusion, sorted_out
-from klarflux.shortlist import build, select
+from klarflux.shortlist import build, select, split
 from klarflux.storage import Storage
 
 NOTICE_FAILED = "The shortlist could not be written; the next run tries again."
+NOTICE_IN_PROGRESS_FAILED = "The tab in_progress could not be written; the next run tries again."
 NOTICE_SORTED_OUT_FAILED = "The tab sorted_out could not be written; the next run tries again."
 
 
@@ -24,6 +25,7 @@ class ShortlistStep:
     """Outcome of the shortlist step: the number of entries written, copies left out."""
 
     entries: int = 0
+    in_progress: int = 0
     copies_by_link: int = 0
     copies_by_title: int = 0
     dealt_with: int = 0
@@ -56,11 +58,17 @@ def run_step(storage: Storage) -> ShortlistStep:
             no_gos,
             nearby,
         )
-        storage.replace_shortlist(items)
+        undecided, kept = split(items)
+        storage.replace_shortlist(undecided)
     except Exception:
         step.notices.append(NOTICE_FAILED)
         return step
-    step.entries = len(items)
+    step.entries = len(undecided)
+    try:
+        storage.replace_in_progress(kept)
+        step.in_progress = len(kept)
+    except Exception:
+        step.notices.append(NOTICE_IN_PROGRESS_FAILED)
     selection = select(postings, role_fits, verdicts, events, checks, no_gos, nearby)
     step.copies_by_link = selection.copies[CopyMatch.LINK]
     step.copies_by_title = selection.copies[CopyMatch.TITLE]

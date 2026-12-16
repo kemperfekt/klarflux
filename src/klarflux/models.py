@@ -468,6 +468,7 @@ class Run(Record):
     location_excluded: Count = 0
     alert_lookups_tried: Count = 0
     alert_lookups_found: Count = 0
+    in_progress_entries: Count = 0
 
     @model_validator(mode="after")
     def _check(self) -> Self:

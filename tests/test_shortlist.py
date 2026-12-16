@@ -17,7 +17,7 @@ from klarflux.models import (
 )
 from klarflux.sheets import SheetsStorage, columns
 from klarflux.shortlist import build, latest_role_fits
-from klarflux.shortlist_step import NOTICE_FAILED, run_step
+from klarflux.shortlist_step import NOTICE_FAILED, NOTICE_IN_PROGRESS_FAILED, run_step
 from klarflux.storage import InMemoryStorage, StorageError
 from tests.factories import posting
 from tests.fake_sheets import FakeSheetsApi
@@ -291,3 +291,36 @@ def test_entries_show_their_latest_must_have_check_or_none() -> None:
     )
     shown = {e.posting_key: e.must_have for e in ranked}
     assert shown == {key(1): CheckResult.UNCLEAR, key(2): None}
+
+
+def test_kept_postings_go_to_in_progress_and_both_tabs_rank_from_one() -> None:
+    store = InMemoryStorage(
+        postings=[item(1), item(2), item(3)],
+        role_fits=[fit(1, "fits", None), fit(2, "fits", None), fit(3, "unsure", None)],
+        stored_verdicts=[verdict(2, Verdict.KEEP)],
+    )
+    step = run_step(store)
+    assert [(e.rank, e.posting_key) for e in store.shortlist] == [(1, key(1)), (2, key(3))]
+    assert [(e.rank, e.posting_key) for e in store.in_progress] == [(1, key(2))]
+    assert (step.entries, step.in_progress) == (2, 1)
+
+
+def test_dismissed_postings_are_in_neither_tab() -> None:
+    store = InMemoryStorage(
+        postings=[item(1)],
+        role_fits=[fit(1, "fits", None)],
+        stored_verdicts=[verdict(1, Verdict.DISMISS)],
+    )
+    run_step(store)
+    assert store.shortlist == [] and store.in_progress == []
+
+
+def test_in_progress_failure_keeps_the_shortlist() -> None:
+    class Broken(InMemoryStorage):
+        def replace_in_progress(self, items: Any) -> None:
+            raise StorageError("unavailable")
+
+    store = Broken(postings=[item(1)], role_fits=[fit(1, "fits", 70)])
+    step = run_step(store)
+    assert step.entries == 1
+    assert step.notices == [NOTICE_IN_PROGRESS_FAILED]

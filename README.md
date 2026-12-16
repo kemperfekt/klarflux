@@ -35,7 +35,7 @@ flowchart LR
   sheet -- "shortlist" --> chat
 ```
 
-Each run rewrites the `shortlist` tab: the open postings, strictly ranked, without those left out by a no-go (listed in `sorted_out`). The candidate's verdicts and application status reach the sheet through the verdict inbox with the next run. The `review_queue` tab still records every posting that passed.
+Each run rewrites the `shortlist` tab: the open postings without a verdict, strictly ranked, without those left out by a no-go (listed in `sorted_out`). Postings the candidate kept are listed in the tab `in_progress` (#280). The candidate's verdicts and application status reach the sheet through the verdict inbox with the next run. The `review_queue` tab still records every posting that passed.
 
 The mailbox never leaves Google: the daily run can read only the alert buffer, authenticates without a stored key, and writes its results to the sheet (ADR-0017).
 
