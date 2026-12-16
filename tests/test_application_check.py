@@ -138,6 +138,20 @@ def test_run_record_lists_checklist_ids_and_new_facts() -> None:
     assert "Pilot customer renewed for three years" in record
 
 
+def test_config_accepts_optional_standard_attachments_folder(tmp_path: Path) -> None:
+    config = tmp_path / "application.local.toml"
+    base = (
+        'candidate_name = "Mara Beispiel"\n'
+        'experience_inventory = "inventory"\n'
+        'applications_folder = "applications"\n'
+        'sent_applications_folder = "sent"\n'
+    )
+    config.write_text(base, encoding="utf-8")
+    assert load_config(config).standard_attachments_folder is None
+    config.write_text(base + 'standard_attachments_folder = "attachments"\n', encoding="utf-8")
+    assert load_config(config).standard_attachments_folder == "attachments"
+
+
 def test_main_writes_record_and_fails_on_findings(tmp_path: Path) -> None:
     config = tmp_path / "application.local.toml"
     config.write_text(
