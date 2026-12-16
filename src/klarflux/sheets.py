@@ -121,6 +121,10 @@ SYSTEM_TABS = (
     "recall_probes",
     "evaluations",
 )
+READ_RETRIES = 6
+"""Reads retry on 429 and server errors with exponential backoff, up to about two
+minutes: a run's reads can exceed the per-minute read quota (#285). Writes are
+not retried, because a retried append could add its rows twice."""
 PROTECTION_NOTE = "Written by Klarflux. Edit only if you know why (sheet contract)."
 
 
@@ -509,7 +513,8 @@ class GoogleSheetsApi:
 
     def _meta(self) -> dict[str, Any]:
         fields = "sheets(properties(sheetId,title),protectedRanges(range(sheetId)))"
-        result: dict[str, Any] = self._sheets.get(spreadsheetId=self._id, fields=fields).execute()
+        request = self._sheets.get(spreadsheetId=self._id, fields=fields)
+        result: dict[str, Any] = request.execute(num_retries=READ_RETRIES)
         return result
 
     def tabs(self) -> dict[str, int]:
@@ -537,7 +542,7 @@ class GoogleSheetsApi:
                 valueRenderOption="UNFORMATTED_VALUE",
                 dateTimeRenderOption="FORMATTED_STRING",
             )
-            .execute()
+            .execute(num_retries=READ_RETRIES)
         )
         return [[str(cell) for cell in row] for row in reply.get("values", [])]
 

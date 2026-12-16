@@ -456,3 +456,19 @@ def test_recall_tabs_round_trip_through_the_sheet() -> None:
     assert len(rows) == step.evaluation_rows
     assert rows[0].final is True
     assert sheet.invalid_rows == 0
+
+
+def test_inbox_without_lines_reads_no_tab() -> None:
+    class CountingApi(FakeSheetsApi):
+        reads = 0
+
+        def read(self, tab: str) -> list[list[str]]:
+            CountingApi.reads += 1
+            return super().read(tab)
+
+    api = CountingApi()
+    sheet = SheetsStorage(api)
+    sheet.ensure_structure()
+    CountingApi.reads = 0
+    step = run_step(sheet, TODAY, ENV, inbox("# Klarflux recall inbox", ""))
+    assert (CountingApi.reads, step.notices, step.taken_over) == (0, [], 0)
