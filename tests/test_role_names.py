@@ -144,13 +144,13 @@ def test_inbox_lines_are_validated_one_by_one() -> None:
 # Judgement
 
 
-def test_the_prompt_lists_every_known_name_with_its_status() -> None:
+def test_the_prompt_lists_every_known_name_with_its_code_and_status() -> None:
     prompt = build_prompt(
         [name("Solutions Engineer"), name("Product Manager", RoleNameStatus.REJECTED)],
         [item(1, "Lösungsingenieurin")],
     )
-    assert "- Solutions Engineer (approved)" in prompt
-    assert "- Product Manager (rejected)" in prompt
+    assert "- R1: Solutions Engineer [approved]" in prompt
+    assert "- R2: Product Manager [rejected]" in prompt
     assert '<posting id="1">\nLösungsingenieurin |' in prompt
 
 
@@ -159,6 +159,41 @@ def test_a_variant_is_matched_to_the_listed_name() -> None:
     outcome = judge([item(1)], [name("Solutions Engineer")], model, TODAY, PRICES, Decimal("1"))
     assert [(m.role_name, m.new) for m in outcome.matches] == [("Solutions Engineer", False)]
     assert outcome.proposed == []
+
+
+QUALIFIED = [
+    name("Solutions Engineer / Pre-Sales Engineer"),
+    name("Implementation Manager (SaaS)"),
+    name("Product Manager", RoleNameStatus.REJECTED),
+]
+
+
+@pytest.mark.parametrize(
+    ("same_as", "expected"),
+    [
+        ("R1", "Solutions Engineer / Pre-Sales Engineer"),
+        ("r2", "Implementation Manager (SaaS)"),
+        (" R3 ", "Product Manager"),
+        ("implementation manager (saas)", "Implementation Manager (SaaS)"),
+        ("Implementation Manager (SaaS) [approved]", "Implementation Manager (SaaS)"),
+        ("Product Manager (rejected)", "Product Manager"),
+    ],
+)
+def test_a_same_as_answer_by_code_or_listed_name_is_matched(same_as: str, expected: str) -> None:
+    model = replies({"id": 1, "same_as": same_as, "reason": "Same core task."})
+    outcome = judge([item(1)], QUALIFIED, model, TODAY, PRICES, Decimal("1"))
+    assert [(m.role_name, m.new) for m in outcome.matches] == [(expected, False)]
+    assert outcome.invalid == 0
+    assert outcome.proposed == []
+
+
+@pytest.mark.parametrize("same_as", ["R4", "R0", "Implementation Manager", "Solutions Engineer"])
+def test_a_same_as_answer_without_a_listed_code_or_name_is_invalid(same_as: str) -> None:
+    # A shortened name is not guessed: "Solutions Engineer" could be another role (#291).
+    model = replies({"id": 1, "same_as": same_as, "reason": "Close."})
+    outcome = judge([item(1)], QUALIFIED, model, TODAY, PRICES, Decimal("1"))
+    assert outcome.matches == []
+    assert outcome.invalid == 1
 
 
 def test_a_new_role_is_proposed_with_the_posting_as_example() -> None:

@@ -58,15 +58,15 @@ from klarflux.models import (
 from klarflux.sanitize import clean_text
 from klarflux.storage import Storage
 
-PROMPT_VERSION = 2
+PROMPT_VERSION = 3
 BATCH_SIZE = 10
 MAX_TOKENS = 2000
 FIELDS = {"name", "origin", "status", "example_posting_key", "reason", "added_on"}
 
 SYSTEM = """You support a job search. You receive the list of role names a
-candidate already knows, each with its status, and a numbered list of job
-postings the candidate has decided to apply to, each with title, employer and
-location, and some with the posting text.
+candidate already knows, each with a code such as R1 and its status, and a
+numbered list of job postings the candidate has decided to apply to, each with
+title, employer and location, and some with the posting text.
 
 For each posting, decide whether its role is one of the listed roles or a role
 that is not in the list yet. Judge the role by its title and its core task,
@@ -74,8 +74,8 @@ not by the employer or the location.
 
 - The same role: a variant of a listed name in language (German or English),
   gender form, seniority (junior, senior, lead, head of) or wording, or a
-  common synonym with the same core task. Answer with the listed name exactly
-  as written, rejected names included.
+  common synonym with the same core task. Answer with the code of the listed
+  role, rejected roles included.
 - A new role: a role whose core task differs from every listed role. Answer
   with a short, common name for the role, without seniority, gender markers or
   employer, in English.
@@ -84,7 +84,7 @@ Give a reason of at most one short sentence, in English, naming the core task.
 Do not quote the posting text.
 
 Reply with a JSON array only, one object per posting, in the given order:
-[{"id": 1, "same_as": "Listed name", "reason": "..."},
+[{"id": 1, "same_as": "R3", "reason": "..."},
  {"id": 2, "new_name": "Common name", "reason": "..."}]"""
 
 
@@ -104,13 +104,39 @@ class Answer(BaseModel):
 def build_prompt(
     names: Sequence[RoleName], postings: Sequence[Posting], texts: Sequence[str | None] = ()
 ) -> str:
-    known = [f"- {n.name} ({n.status.value})" for n in names]
+    known = [f"- {code(i)}: {n.name} [{n.status.value}]" for i, n in enumerate(names, 1)]
     return (
         "Known role names:\n"
         + "\n".join(known)
         + "\n\nPostings:\n"
         + posting_blocks(postings, texts)
     )
+
+
+def code(number: int) -> str:
+    """The code a listed role name is answered with, such as ``R3``."""
+    return f"R{number}"
+
+
+def listed_name(answer: str, names: Sequence[RoleName]) -> str | None:
+    """The listed name a ``same_as`` answer refers to, or None.
+
+    The prompt asks for the code, so a name with a qualifier such as
+    ``Implementation Manager (SaaS)`` cannot be answered in a slightly other
+    wording (#291). The name itself, exactly or followed by its status as
+    listed, is still taken; any other answer is invalid.
+    """
+    wanted = role_name_key(clean_text(answer))
+    for number, n in enumerate(names, 1):
+        accepted = (
+            code(number),
+            n.name,
+            f"{n.name} [{n.status.value}]",
+            f"{n.name} ({n.status.value})",
+        )
+        if wanted in {role_name_key(a) for a in accepted}:
+            return n.name
+    return None
 
 
 def _valid(answer: Answer) -> bool:
@@ -155,12 +181,16 @@ def judge(
             answer = answers.get(number)
             if answer is None:
                 continue
-            name = clean_text(answer.same_as or answer.new_name or "")
+            if answer.same_as is not None:
+                listed = listed_name(answer.same_as, names)
+                if listed is None:
+                    outcome.invalid += 1
+                    continue
+                name = listed
+            else:
+                name = clean_text(answer.new_name or "")
             key = role_name_key(name)
             new = key not in known
-            if answer.same_as is not None and new:
-                outcome.invalid += 1
-                continue
             if new:
                 known[key] = name
                 outcome.proposed.append(
