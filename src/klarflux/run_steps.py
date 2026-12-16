@@ -23,6 +23,7 @@ from klarflux.career_sitemap import SitemapStep
 from klarflux.drive_times import DriveTimeStep
 from klarflux.must_have_step import MustHaveStep
 from klarflux.posting_texts import Reader
+from klarflux.recall_probe import RecallStep
 from klarflux.role_fit import Step
 from klarflux.role_names import RoleNameStep
 from klarflux.run_log import Report
@@ -121,6 +122,14 @@ def source_step(storage: Storage, today: date) -> SourceStep:
     return run_step(storage, today, os.environ, read_document)
 
 
+def recall_step(storage: Storage, today: date) -> RecallStep:
+    """Recall probe lines from the recall inbox, with their cause (ADR-0035, #285)."""
+    from klarflux.google_drive import read_document
+    from klarflux.recall_probe import run_step
+
+    return run_step(storage, today, os.environ, read_document)
+
+
 def sitemap_step(storage: Storage, today: date) -> SitemapStep:
     from klarflux.career_sitemap import run_step
 
@@ -155,6 +164,21 @@ def _sources(s: SourceStep) -> Report:
     return Report(
         fields={"sources_taken_over": s.taken_over},
         log={"taken_over": s.taken_over, "invalid": s.invalid, "notices": len(s.notices)},
+        notices=s.notices,
+        errors=s.errors,
+    )
+
+
+def _recall(s: RecallStep) -> Report:
+    return Report(
+        fields={"recall_lines_taken_over": s.taken_over, "recall_lines_invalid": s.invalid},
+        log={
+            "taken_over": s.taken_over,
+            "invalid": s.invalid,
+            "waiting": s.waiting,
+            "evaluation_rows": s.evaluation_rows,
+            "notices": len(s.notices),
+        },
         notices=s.notices,
         errors=s.errors,
     )
@@ -366,6 +390,7 @@ STEPS: tuple[StepEntry, ...] = (
         "work_models", "work_model", Phase.TEXTS, WorkModelStep, _work_model, work_model_step
     ),
     StepEntry("role_names", "role_names", Phase.TEXTS, RoleNameStep, _role_names, role_name_step),
+    StepEntry("recall", "recall_probe", Phase.ASSESS, RecallStep, _recall, recall_step),
     StepEntry("shortlist", "shortlist", Phase.FINAL, ShortlistStep, _shortlist),
     StepEntry("source_status", "source_status", Phase.FINAL, SourceStatusStep, _source_status),
 )
