@@ -52,15 +52,19 @@ class Parsed:
     invalid: int = 0
 
 
+def _is_line(raw: str) -> bool:
+    stripped = raw.strip()
+    return bool(stripped) and not stripped.startswith("#")
+
+
 def parse_inbox(text: str, today: date, place_ids: set[str]) -> Parsed:
     """Validate every line; a line is either kept whole or counted as invalid."""
     parsed = Parsed()
     for raw in text.lstrip("﻿").splitlines():
-        stripped = raw.strip()
-        if not stripped or stripped.startswith("#"):
+        if not _is_line(raw):
             continue
         try:
-            data = json.loads(stripped)
+            data = json.loads(raw.strip())
             if not isinstance(data, dict) or set(data) != FIELDS:
                 raise ValueError("unexpected shape")
             probe = RecallProbe.model_validate(
@@ -147,7 +151,11 @@ def run_step(
     env: Mapping[str, str],
     reader: Callable[[str], Document],
 ) -> RecallStep:
-    """Take over new, valid recall probe lines; never fails the run."""
+    """Take over new, valid recall probe lines; never fails the run.
+
+    An inbox without lines reads no tab, so that most runs spend nothing of the
+    sheet's read quota on the probe (#285).
+    """
     document_id = env.get(INBOX_SECRET, "")
     if not document_id:
         return RecallStep(notices=[NOTICE_NO_INBOX])
@@ -157,6 +165,8 @@ def run_step(
         return RecallStep(
             errors=Counter({"recall-inbox-unreadable": 1}), notices=[NOTICE_INBOX_UNREADABLE]
         )
+    if not any(_is_line(raw) for raw in document.text.lstrip("\ufeff").splitlines()):
+        return RecallStep()
     try:
         places = {p.place_id for p in storage.recall_places()}
         parsed = parse_inbox(document.text, today, places)

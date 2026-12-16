@@ -16,6 +16,7 @@ from klarflux.models import (
     Verdict,
 )
 from klarflux.sheets import (
+    READ_RETRIES,
     SYSTEM_TABS,
     TABS,
     GoogleSheetsApi,
@@ -336,3 +337,14 @@ def test_google_api_reads_numbers_unformatted_and_dates_as_shown() -> None:
     assert kwargs["valueRenderOption"] == "UNFORMATTED_VALUE"
     assert kwargs["dateTimeRenderOption"] == "FORMATTED_STRING"
     assert rows == [["a", "0.5", "3"]]
+
+
+def test_google_api_reads_retry_on_quota_errors() -> None:
+    service = MagicMock()
+    service.spreadsheets().values().get().execute.return_value = {"values": []}
+    service.spreadsheets().get().execute.return_value = {"sheets": []}
+    api = GoogleSheetsApi("sheet-id", service=service)
+    api.read("runs")
+    api.tabs()
+    service.spreadsheets().values().get().execute.assert_called_with(num_retries=READ_RETRIES)
+    service.spreadsheets().get().execute.assert_called_with(num_retries=READ_RETRIES)

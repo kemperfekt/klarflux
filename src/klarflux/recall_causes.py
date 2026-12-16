@@ -14,7 +14,7 @@ a role fit yet gives no result, so the line waits. An unmatched line is
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
 from urllib.parse import urlsplit, urlunsplit
@@ -87,9 +87,10 @@ class Context:
     board_slugs: frozenset[str]
 
 
-def posting_results(storage: Storage) -> dict[str, RecallResult | None]:
+def posting_results(
+    storage: Storage, postings: Sequence[Posting]
+) -> dict[str, RecallResult | None]:
     """How far each stored posting got, with the shortlist's own selection (#257)."""
-    postings = storage.all_postings()
     role_fits = storage.all_role_fits()
     verdicts = storage.verdicts()
     events = storage.application_events()
@@ -122,7 +123,8 @@ def posting_results(storage: Storage) -> dict[str, RecallResult | None]:
 def build_context(storage: Storage) -> Context:
     by_link: dict[str, list[Posting]] = {}
     by_title: dict[tuple[str, str], list[Posting]] = {}
-    for posting in storage.all_postings():
+    postings = storage.all_postings()
+    for posting in postings:
         by_link.setdefault(normalised_link(posting.url), []).append(posting)
         key = title_key(*employer_and_title(posting))
         if all(key):
@@ -131,7 +133,7 @@ def build_context(storage: Storage) -> Context:
     return Context(
         by_link,
         by_title,
-        posting_results(storage),
+        posting_results(storage, postings),
         frozenset(_employer(s) for s in sources if _employer(s)),
         frozenset(_slug(s) for s in sources if s.type is SourceType.ATS_BOARD),
     )
