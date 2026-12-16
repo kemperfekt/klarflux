@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- Recall probe (#285, ADR-0035): a new skill `recall-probe` searches the approved places of the new tab `recall_places` every 14 days for fitting open postings and appends them to the recall inbox (secret `KLARFLUX_RECALL_INBOX_ID`). Each run takes new lines over into the new tab `recall_probes` and assigns each posting in code whether Klarflux showed it or why not: sorted out by title rule, role fit, must-have check or location, not delivered by an active source, or not collected. Measures per probe date go to the new tab `evaluations` in the long form of ADR-0035, with the signal `miss` on postings a stage sorted out. Run log columns `recall_lines_taken_over` and `recall_lines_invalid`.
+
 ## [1.0.0-rc.2] - 2026-12-13
 
 ### Added

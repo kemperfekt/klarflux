@@ -54,6 +54,8 @@ def render(
         ("Verdicts taken over", str(run.verdicts_taken_over)),
         ("Application events taken over", str(run.application_events_taken_over)),
         ("Sources taken over", str(run.sources_taken_over)),
+        ("Recall probe lines taken over", str(run.recall_lines_taken_over)),
+        ("Recall probe lines invalid", str(run.recall_lines_invalid)),
         ("Pages fetched", str(run.pages_fetched)),
         ("Pages skipped early", str(run.pages_skipped)),
         ("Job board postings", str(run.board_postings)),
