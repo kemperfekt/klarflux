@@ -33,6 +33,9 @@ Every tab has exactly one writer.
 | `drive_times` | Coordinates of workplaces and the drive time by car from the home place of the `presence` no-go (#276, ADR-0034) | `DriveTime` | System | Candidate, Claude |
 | `verdict_rejects` | Lines of the verdict inbox that were not taken over, with the reason; rewritten whenever the inbox is read (#249) | `RejectedVerdictLine` | System | Candidate, Claude |
 | `application_events` | What happened after the candidate's apply decision, taken over from the verdict inbox (ADR-0030, #108) | `ApplicationEvent` | System | Candidate, Claude |
+| `recall_places` | The fixed places the recall probe searches (ADR-0035, #285) | `RecallPlace` | Candidate, after approving the list or a change to it | System, Claude |
+| `recall_probes` | Fitting postings the recall probe found, with the result assigned in code, taken over from the recall inbox (#285) | `RecallProbe` | System | Candidate, Claude |
+| `evaluations` | Field evaluation measures in long form, one row per measure (ADR-0035, section 6); written by the recall probe so far (#285) | `EvaluationRow` | System | Candidate, Claude, monitoring |
 
 ## Format rules
 
@@ -51,7 +54,7 @@ New columns are added by the story that needs them, together with the model chan
 ## Protection and validation
 
 - **Structure:** Klarflux creates missing tabs and header rows. A header that differs from this contract is updated only while the tab holds no data, or when the contract only appends columns at the end, which existing rows read as empty; otherwise the run stops, because existing rows would be misread. Tabs outside this contract are deleted when they hold no data, such as the default tab of a new sheet; tabs outside the contract that hold data are never changed, only counted in the log and the run summary.
-- **Write protection:** every tab Klarflux writes (all tabs except `rules` and `no_gos`) is protected with a warning on manual edits. Nobody is locked out, but accidental edits are noticed.
+- **Write protection:** every tab Klarflux writes (all tabs except `rules`, `no_gos` and `recall_places`) is protected with a warning on manual edits. Nobody is locked out, but accidental edits are noticed.
 - **No formulas:** values are written with `RAW` input, counts and amounts as numbers and everything else as plain text; Google Sheets never interprets them as formulas. This prevents formula injection through posting titles or employer names, which come from third parties.
 - **Clean input:** control and invisible format characters are removed, whitespace is collapsed, and text fields are limited to 500 characters.
 - **Validated reads:** every row read from the sheet is validated by its model. Invalid rows are counted and skipped, never used in part.
@@ -183,6 +186,8 @@ Every posting that passed coarse qualification is handed over exactly once. A ru
 | `alert_lookups_tried` | no | Alert postings looked up on their employer's public job board and written to `alert_lookups` (#216) |
 | `alert_lookups_found` | no | Of those, postings found there with exactly one matching posting (#216) |
 | `in_progress_entries` | no | Number of kept postings written to `in_progress` (#280) |
+| `recall_lines_taken_over` | no | Lines of the recall inbox taken over into `recall_probes` (#285) |
+| `recall_lines_invalid` | no | Lines of the recall inbox that are invalid and were not taken over (#285) |
 
 Every run that reaches the sheet appends exactly one row, also when it fails after it has started (`status` `failed`, with the counts and AI cost known up to the failure, then the workflow fails; #200). `partial` means some messages could not be read. If the sheet cannot be reached at all, no row is written and the failed workflow is the signal. `run_id` is `gh-<run>-<attempt>` for GitHub Actions runs.
 
@@ -466,3 +471,54 @@ Rewritten whenever the verdict inbox is read; empty when every line was taken ov
 | `taken_over_on` | yes | Date the run took the event over from the inbox |
 
 Append-only (ADR-0030). The candidate reports an event in the chat; Claude appends it to the verdict inbox as one JSON line with the fields `posting_key`, `given_on`, `status` and optionally `note`. The run validates it like a verdict line (stored posting or unique link, valid status, date not in the future); an invalid line is listed in `verdict_rejects`. The same event is stored once. The latest `given_on` per posting is its application status, and on the same day the event taken over last.
+
+### `recall_places`
+
+| Column | Required | Meaning |
+| --- | --- | --- |
+| `place_id` | yes | Stable identifier of the place, used in the recall inbox and as subject in `evaluations` |
+| `kind` | yes | `board_page` (a job board page the session reads) or `web_search` (a fixed query the session runs) |
+| `address` | yes | The page address or the query |
+| `status` | yes | `proposed`, `active` or `retired`; only `active` places are searched |
+| `added_on` | yes | Date the place was added |
+
+The candidate approves the list and every change to it, so that periods stay comparable (ADR-0035); the concrete list never enters the repository. Rows are updated in place but never deleted; a retired place keeps its row, and earlier lines naming it stay valid. The session reads pages at a person's pace; there is no scraping in code, and the BA job search is not used (terms of use, #216).
+
+### `recall_probes`
+
+| Column | Required | Meaning |
+| --- | --- | --- |
+| `probed_on` | yes | Date of the probe |
+| `place_id` | yes | Place in `recall_places` where the posting was found |
+| `url` | yes | Address of the posting as found |
+| `title` | yes | Title of the posting |
+| `employer` | yes | Employer of the posting |
+| `location` | no | Location as published |
+| `why_fit` | yes | Why the posting fits, in at most 200 characters |
+| `taken_over_on` | yes | Date the run took the line over |
+| `result` | yes | `shown`, `sorted_out_title_rule`, `sorted_out_role_fit`, `sorted_out_must_have`, `sorted_out_location`, `source_not_delivered` or `not_collected` |
+| `posting_key` | no | The stored posting the line was matched to; empty for `source_not_delivered` and `not_collected` |
+
+Append-only. The skill `recall-probe` appends one JSON line per posting to the recall inbox with the fields `probed_on`, `place_id`, `url`, `title`, `employer`, `location` (may be `null`) and `why_fit`; each run validates every line and takes new ones over once (same `probed_on`, `place_id` and `url`). A line with a missing or unexpected field, a `why_fit` over 200 characters, a `place_id` not in `recall_places` or a date in the future is counted as invalid and not stored.
+
+The result is assigned in code. A line is matched to stored postings by its link (without tracking parameters, fragment, `www.` and trailing slash), otherwise by employer and title normalised as in `alert_lookups`. A matched posting is `shown` when it has a verdict or an application status, or when the shortlist lists it or leaves it out only as a copy of a posting already judged or dealt with. Otherwise the stage that kept it away is the result: `sorted_out_title_rule` (filtered by a keyword rule), `sorted_out_must_have` or `sorted_out_location` (listed in `sorted_out`), or `sorted_out_role_fit` (latest role fit *does not fit*, no *keep*). Of several matched postings, the one that got furthest counts. A matched posting without a role fit yet gives no result: the line waits in the inbox and is taken over once it has one. An unmatched line is `source_not_delivered` when its employer is the name of an active `ats_board` or `career_sitemap` source, or an `ats_board` address names it; otherwise it is `not_collected`.
+
+### `evaluations`
+
+| Column | Required | Meaning |
+| --- | --- | --- |
+| `evaluated_on` | yes | Date the row was computed |
+| `period_start` | yes | First day of the period |
+| `period_end` | yes | Last day of the period; for the recall probe, the probe date |
+| `final` | yes | `True` when the period will not be computed again with other data; `False` while it is provisional |
+| `touchpoint` | yes | The touchpoint measured, such as `recall` |
+| `arm` | yes | `champion` or a challenger's identifier (ADR-0035, section 5) |
+| `subject` | yes | An identifier only, such as `all` or a place ID; never content |
+| `metric` | yes | Snake case with its unit, such as `probe_found_count` |
+| `value` | yes | The measured number |
+| `n` | yes | The number of items the measure is based on |
+| `signal` | no | A signal marking the row for attention (ADR-0035, section 7), such as `miss` |
+
+Append-only, one row per measure (ADR-0035, section 6). A period computed again appends new rows; the latest `evaluated_on` counts, and of the same day the row appended last. The rows hold numbers and identifiers only, so a monitoring system can read them unchanged.
+
+Recall probe (#285): for every probe date with lines taken over in a run, the run appends rows for touchpoint `recall`, arm `champion`, the subject `all` and every active place or place named by a line. The period is the 14 days up to the probe date; `final` is `False` while lines of that date still wait for a result. Metrics: `probe_found_count`, `probe_shown_count`, `probe_missed_count` and `probe_missed_<result>_count` for every result except `shown`; `n` is the number of postings found for the subject. The signal `miss` marks a `probe_missed_sorted_out_…_count` row whose value is at least 1. Few postings are expected per probe, so the measures are counts, not rates (H16).

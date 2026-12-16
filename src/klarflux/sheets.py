@@ -27,10 +27,13 @@ from klarflux.models import (
     ApplicationEvent,
     CoarseOutcome,
     DriveTime,
+    EvaluationRow,
     MustHaveCheck,
     NoGo,
     Posting,
     PostingVerdict,
+    RecallPlace,
+    RecallProbe,
     RejectedVerdictLine,
     ReviewItem,
     RoleFitResult,
@@ -53,6 +56,7 @@ from klarflux.storage import (
     check_new_alerts,
     check_new_application_events,
     check_new_must_have_checks,
+    check_new_recall_probes,
     check_new_role_fits,
     check_new_role_name_matches,
     check_new_role_names,
@@ -88,6 +92,9 @@ TABS: dict[str, type[BaseModel]] = {
     "drive_times": DriveTime,
     "verdict_rejects": RejectedVerdictLine,
     "application_events": ApplicationEvent,
+    "recall_places": RecallPlace,
+    "recall_probes": RecallProbe,
+    "evaluations": EvaluationRow,
 }
 SYSTEM_TABS = (
     "sources",
@@ -111,6 +118,8 @@ SYSTEM_TABS = (
     "drive_times",
     "verdict_rejects",
     "application_events",
+    "recall_probes",
+    "evaluations",
 )
 PROTECTION_NOTE = "Written by Klarflux. Edit only if you know why (sheet contract)."
 
@@ -446,6 +455,21 @@ class SheetsStorage:
         check_new_application_events(self.application_events(), events)
         if events:
             self.api.append("application_events", [to_row(e) for e in events])
+
+    def recall_places(self) -> list[RecallPlace]:
+        return self._records("recall_places", RecallPlace)
+
+    def recall_probes(self) -> list[RecallProbe]:
+        return self._records("recall_probes", RecallProbe)
+
+    def append_recall_probes(self, probes: Sequence[RecallProbe]) -> None:
+        check_new_recall_probes(self.recall_probes(), probes)
+        if probes:
+            self.api.append("recall_probes", [to_row(p) for p in probes])
+
+    def append_evaluations(self, rows: Sequence[EvaluationRow]) -> None:
+        if rows:
+            self.api.append("evaluations", [to_row(r) for r in rows])
 
     def replace_verdict_rejects(self, lines: Sequence[RejectedVerdictLine]) -> None:
         self.api.clear_rows("verdict_rejects")

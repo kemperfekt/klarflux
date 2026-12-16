@@ -182,6 +182,17 @@ The candidate goes through the shortlist in the chat with the skill `review-shor
 1. **Log:** Claude creates the Google Doc *Klarflux – Arbeitgebercheck* in the Klarflux folder at the first check; it may start with a comment line beginning with `#`. It is not shared with the service account; the run never reads it.
 2. **Use:** ask Claude to go through the shortlist. Decisions you confirm are appended to the verdict inbox (section 13).
 
+## 18. Recall probe
+
+Every 14 days, a session runs the skill `recall-probe`: it searches the fixed places of the tab `recall_places` for open postings that fit, and each run then records whether Klarflux showed them and, if not, why (ADR-0035, #285). Scheduling is not part of the run: start the skill yourself, or let a scheduled Claude task start it.
+
+1. **Places:** the run creates the tab `recall_places` empty. Enter the approved places, one per row (columns in `docs/sheet-contract.md`). The list stays in the sheet, never in the repository; every change needs your approval.
+2. **Inbox:** Claude creates the Google Doc *Klarflux – Recall-Eingang* in the Klarflux folder; it may start with a comment line beginning with `#`.
+3. **Sharing:** share the document with the service account as *Viewer*; the run never changes it.
+4. **Secret:** store its ID (the part of the document's address between `/d/` and `/edit`) as the GitHub secret `KLARFLUX_RECALL_INBOX_ID`.
+
+The run summary shows how many lines were taken over and how many were invalid, never their content. Results go to the tab `recall_probes`, measures to the tab `evaluations`.
+
 ## What the script can and cannot do
 
 The script's permissions are limited by its scopes, not only by its code: `gmail.readonly` allows reading mail but not deleting, moving, labelling or marking it as read; `drive.file` allows access only to files the script created itself. Alert messages therefore stay unchanged in the mailbox; only the copies in the alert buffer are deleted after three days.

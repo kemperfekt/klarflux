@@ -469,6 +469,8 @@ class Run(Record):
     alert_lookups_tried: Count = 0
     alert_lookups_found: Count = 0
     in_progress_entries: Count = 0
+    recall_lines_taken_over: Count = 0
+    recall_lines_invalid: Count = 0
 
     @model_validator(mode="after")
     def _check(self) -> Self:
@@ -842,3 +844,86 @@ class RejectedVerdictLine(Record):
     content: Text
     reason: RejectReason
     checked_on: date
+
+
+# Recall probe and field evaluation (ADR-0035, #285)
+
+
+class PlaceKind(StrEnum):
+    BOARD_PAGE = "board_page"
+    WEB_SEARCH = "web_search"
+
+
+class RecallPlace(Record):
+    """One place on the fixed list the recall probe searches (ADR-0035).
+
+    ``address`` is the page of a job board or the query of a web search. The
+    candidate approves the list and every change to it, so that periods stay
+    comparable; only ``active`` places are searched.
+    """
+
+    place_id: Identifier
+    kind: PlaceKind
+    address: Text
+    status: RuleStatus
+    added_on: date
+
+
+class RecallResult(StrEnum):
+    """Whether Klarflux showed a posting the recall probe found, or why not."""
+
+    SHOWN = "shown"
+    SORTED_OUT_TITLE_RULE = "sorted_out_title_rule"
+    SORTED_OUT_ROLE_FIT = "sorted_out_role_fit"
+    SORTED_OUT_MUST_HAVE = "sorted_out_must_have"
+    SORTED_OUT_LOCATION = "sorted_out_location"
+    SOURCE_NOT_DELIVERED = "source_not_delivered"
+    NOT_COLLECTED = "not_collected"
+
+
+WHY_FIT_MAX = 200
+
+
+class RecallProbe(Record):
+    """A fitting open posting the recall probe found, with the result assigned in code."""
+
+    probed_on: date
+    place_id: Identifier
+    url: Url
+    title: Text
+    employer: Text
+    location: Text | None = None
+    why_fit: Annotated[Text, StringConstraints(max_length=WHY_FIT_MAX)]
+    taken_over_on: date
+    result: RecallResult
+    posting_key: Text | None = None
+
+    @model_validator(mode="after")
+    def _check(self) -> Self:
+        stored = self.result not in (RecallResult.SOURCE_NOT_DELIVERED, RecallResult.NOT_COLLECTED)
+        if stored != (self.posting_key is not None):
+            raise ValueError("a matched result names the stored posting, and only that")
+        return self
+
+
+Metric = Annotated[str, StringConstraints(pattern=r"^[a-z][a-z0-9_]*$", max_length=64)]
+
+
+class EvaluationRow(Record):
+    """One measure of one touchpoint for one period, in long form (ADR-0035, section 6).
+
+    ``subject`` is an identifier only, such as ``all`` or a place ID, never
+    content. ``signal`` marks a row for attention (ADR-0035, section 7).
+    """
+
+    evaluated_on: date
+    period_start: date
+    period_end: date
+    final: bool
+    touchpoint: Identifier
+    arm: Identifier
+    subject: Identifier
+    metric: Metric
+    value: Decimal
+    n: Count
+    signal: Identifier | None = None

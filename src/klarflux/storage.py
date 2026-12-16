@@ -21,10 +21,13 @@ from klarflux.models import (
     ApplicationEvent,
     CoarseOutcome,
     DriveTime,
+    EvaluationRow,
     MustHaveCheck,
     NoGo,
     Posting,
     PostingVerdict,
+    RecallPlace,
+    RecallProbe,
     RejectedVerdictLine,
     ReviewItem,
     RoleFitResult,
@@ -209,6 +212,22 @@ class Storage(Protocol):
         """Replace the list of verdict inbox lines not taken over (#249)."""
         ...
 
+    def recall_places(self) -> list[RecallPlace]:
+        """Every valid place of the recall probe, of any status (ADR-0035, #285)."""
+        ...
+
+    def recall_probes(self) -> list[RecallProbe]:
+        """Every recall probe line taken over, in the order appended (#285)."""
+        ...
+
+    def append_recall_probes(self, probes: Sequence[RecallProbe]) -> None:
+        """Append recall probe lines; the same line is stored at most once."""
+        ...
+
+    def append_evaluations(self, rows: Sequence[EvaluationRow]) -> None:
+        """Append field evaluation rows (ADR-0035, section 6)."""
+        ...
+
     def append_run(self, run: Run) -> None:
         """Add an entry to the run log."""
         ...
@@ -245,6 +264,9 @@ class InMemoryStorage:
     drive_time_rows: list[DriveTime] = field(default_factory=list)
     verdict_rejects: list[RejectedVerdictLine] = field(default_factory=list)
     events: list[ApplicationEvent] = field(default_factory=list)
+    places: list[RecallPlace] = field(default_factory=list)
+    probes: list[RecallProbe] = field(default_factory=list)
+    evaluations: list[EvaluationRow] = field(default_factory=list)
 
     def active_sources(self) -> list[Source]:
         return [s for s in self.sources if s.status is SourceStatus.ACTIVE]
@@ -395,6 +417,19 @@ class InMemoryStorage:
     def replace_verdict_rejects(self, lines: Sequence[RejectedVerdictLine]) -> None:
         self.verdict_rejects = list(lines)
 
+    def recall_places(self) -> list[RecallPlace]:
+        return list(self.places)
+
+    def recall_probes(self) -> list[RecallProbe]:
+        return list(self.probes)
+
+    def append_recall_probes(self, probes: Sequence[RecallProbe]) -> None:
+        check_new_recall_probes(self.probes, probes)
+        self.probes.extend(probes)
+
+    def append_evaluations(self, rows: Sequence[EvaluationRow]) -> None:
+        self.evaluations.extend(rows)
+
     def run_costs(self) -> list[tuple[datetime, Decimal]]:
         return [(r.started_at, r.cost_eur) for r in self.runs]
 
@@ -500,3 +535,17 @@ def check_new_alert_lookups(stored: Sequence[AlertLookup], new: Sequence[AlertLo
     keys = [lookup.posting_key for lookup in new]
     if len(set(keys)) != len(keys) or {lookup.posting_key for lookup in stored}.intersection(keys):
         raise StorageError("posting already looked up")
+
+
+def probe_identity(probe: RecallProbe) -> tuple[object, ...]:
+    """What makes a recall probe line the same line: day, place and link."""
+    return (probe.probed_on, probe.place_id, probe.url)
+
+
+def check_new_recall_probes(stored: Sequence[RecallProbe], new: Sequence[RecallProbe]) -> None:
+    """Refuse a recall probe line that is already stored or twice in one write."""
+    identities = [probe_identity(p) for p in new]
+    if len(set(identities)) != len(identities):
+        raise StorageError("duplicate recall probe lines in one write")
+    if {probe_identity(p) for p in stored}.intersection(identities):
+        raise StorageError("recall probe line already stored")

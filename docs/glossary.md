@@ -160,7 +160,10 @@ Conditions are described on two sides: what a posting offers, and what the candi
 | **Evaluation set** | Evaluierungsset | Synthetic postings with expected results, used to verify assessment quality after prompt changes. |
 | **AI touchpoint** | KI-Berührungspunkt | A place where AI judges postings or drafts for the candidate, inside Klarflux or outside it, such as the search behind the LinkedIn alerts (ADR-0035). |
 | **Field evaluation** | Feldevaluierung | The evaluation of every AI touchpoint against the candidate's verdicts on real postings, every 14 days; a signal for the owner, never a gate (ADR-0035). |
-| **Recall probe** | Recall-Stichprobe | A search of fixed external places for open, fitting postings, checking for each whether Klarflux has it and, if not, why (ADR-0035). |
+| **Recall probe** | Recall-Stichprobe | A search of fixed external places for open, fitting postings, checking for each whether Klarflux has it and, if not, why (ADR-0035). A session runs it with the skill `recall-probe`; the run assigns the cause in code (#285). |
+| **Recall inbox** | Recall-Eingang | Google Doc in the candidate's Klarflux folder into which the recall probe appends one line per fitting posting found; each run takes new lines over into the tab `recall_probes` (#285). |
+| **Recall place** | Recall-Ort | A job board page or fixed web search on the list the recall probe searches; the candidate approves the list and every change to it (tab `recall_places`, #285). |
+| **Miss** | Fehlgänger | A fitting posting the recall probe found that Klarflux did not show, with its cause: sorted out by a stage, not delivered by an active source, or not collected at all (#285). |
 | **Champion, challenger** | Champion, Herausforderer | The current setup of a touchpoint and an alternative that runs next to it on the same input, measured against the same verdicts (ADR-0035). |
 
 ## Delivery
