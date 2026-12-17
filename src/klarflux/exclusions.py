@@ -46,6 +46,8 @@ class Exclusion(StrEnum):
     MUST_HAVE = "must_have"
     LEVEL = "level"
     LOCATION = "location"
+    ROLE_FIT = "role_fit"
+    """Role fit is *does not fit*; listed so that the sample can check it (#308)."""
     WAITING_FOR_TEXT = "waiting_for_text"
     """Not sure enough to sort out: the posting waits for its text (behaviour 5)."""
 

@@ -344,6 +344,7 @@ def _shortlist(s: ShortlistStep) -> Report:
             "location_excluded": s.location_excluded,
             "level_excluded": s.level_excluded,
             "waiting_for_text": s.waiting_for_text,
+            "role_fit_excluded": s.role_fit_excluded,
             "in_progress_entries": s.in_progress,
         },
         log={
@@ -357,6 +358,7 @@ def _shortlist(s: ShortlistStep) -> Report:
             "location_excluded": s.location_excluded,
             "level_excluded": s.level_excluded,
             "waiting_for_text": s.waiting_for_text,
+            "role_fit_excluded": s.role_fit_excluded,
             "notices": len(s.notices),
         },
         notices=s.notices,

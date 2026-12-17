@@ -475,6 +475,7 @@ class Run(Record):
     recall_lines_invalid: Count = 0
     level_excluded: Count = 0
     waiting_for_text: Count = 0
+    role_fit_excluded: Count = 0
 
     @model_validator(mode="after")
     def _check(self) -> Self:

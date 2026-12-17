@@ -34,6 +34,7 @@ class ShortlistStep:
     location_excluded: int = 0
     level_excluded: int = 0
     waiting_for_text: int = 0
+    role_fit_excluded: int = 0
     notices: list[str] = field(default_factory=list)
 
 
@@ -84,4 +85,5 @@ def run_step(storage: Storage) -> ShortlistStep:
     step.location_excluded = selection.excluded[Exclusion.LOCATION]
     step.level_excluded = selection.excluded[Exclusion.LEVEL]
     step.waiting_for_text = selection.excluded[Exclusion.WAITING_FOR_TEXT]
+    step.role_fit_excluded = selection.excluded[Exclusion.ROLE_FIT]
     return step

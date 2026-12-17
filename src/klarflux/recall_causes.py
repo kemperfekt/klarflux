@@ -50,6 +50,7 @@ EXCLUSION_RESULT = {
     Exclusion.MUST_HAVE: RecallResult.SORTED_OUT_MUST_HAVE,
     Exclusion.LOCATION: RecallResult.SORTED_OUT_LOCATION,
     Exclusion.LEVEL: RecallResult.SORTED_OUT_LEVEL,
+    Exclusion.ROLE_FIT: RecallResult.SORTED_OUT_ROLE_FIT,
     Exclusion.WAITING_FOR_TEXT: RecallResult.SORTED_OUT_WAITING_FOR_TEXT,
 }
 BOARD_TYPES = (SourceType.ATS_BOARD, SourceType.CAREER_SITEMAP)

@@ -19,7 +19,7 @@ Every tab has exactly one writer.
 | `verdicts` | The candidate's verdicts on postings, taken over from the verdict inbox (#94) | `PostingVerdict` | System | Candidate, Claude |
 | `shortlist` | Open postings without a verdict, strictly ranked: the candidate's working list; rewritten in every run (#123, #280) | `ShortlistItem` | System | Candidate, Claude |
 | `in_progress` | Open postings the candidate kept, same columns and order as `shortlist`; rewritten in every run (#280) | `ShortlistItem` | System | Candidate, Claude |
-| `sorted_out` | Open postings left out of the shortlist because of a no-go, with the reason; rewritten in every run (#257) | `SortedOutItem` | System | Candidate, Claude |
+| `sorted_out` | Postings without a verdict left out of the shortlist because the system is sure they do not fit (role fit, no-go, level) or because they wait for their text, with the reason; rewritten in every run (#257, #308) | `SortedOutItem` | System | Candidate, Claude |
 | `work_model` | Work model of postings the candidate decided to apply to, against the role profile (#128) | `WorkModelAssessment` | System | Candidate, Claude |
 | `role_names` | Role names the candidate knows or Klarflux discovered at an apply decision (#143) | `RoleName` | System, from entries Claude appends to the role name inbox after the candidate's approval, and from discovered names | Candidate, Claude |
 | `role_name_matches` | The role name each posting the candidate decided to apply to was matched to (#143) | `RoleNameMatch` | System | Candidate, Claude |
@@ -190,6 +190,7 @@ Every posting that passed coarse qualification is handed over exactly once. A ru
 | `recall_lines_invalid` | no | Lines of the recall inbox that are invalid and were not taken over (#285) |
 | `level_excluded` | no | Open postings left out of the shortlist because they are technical roles with Senior, Lead, Staff or Principal in the title (#308) |
 | `waiting_for_text` | no | Open forward deployed postings left out of the shortlist until their text has been checked (#308) |
+| `role_fit_excluded` | no | Postings without a verdict whose latest role fit is `does_not_fit`, listed in `sorted_out` (#308) |
 
 Every run that reaches the sheet appends exactly one row, also when it fails after it has started (`status` `failed`, with the counts and AI cost known up to the failure, then the workflow fails; #200). `partial` means some messages could not be read. If the sheet cannot be reached at all, no row is written and the failed workflow is the signal. `run_id` is `gh-<run>-<attempt>` for GitHub Actions runs.
 
@@ -290,7 +291,7 @@ Same columns as `shortlist`. Every run replaces all rows below the header with t
 | `url` | yes | Address of the posting |
 | `found_on` | yes | Date the posting was first found |
 | `posting_key` | yes | Posting the entry belongs to |
-| `exclusion` | yes | `must_have`, `level`, `location` or `waiting_for_text` (not sorted out for good: the posting returns once its text is checked) |
+| `exclusion` | yes | `role_fit`, `must_have`, `level`, `location` or `waiting_for_text` (not sorted out for good: the posting returns once its text is checked) |
 
 Every run replaces all rows below the header, newest found first. The candidate brings a posting back with the verdict `keep`; it is then listed in `in_progress` (P1, #280). Postings are never deleted from the posting inventory.
 

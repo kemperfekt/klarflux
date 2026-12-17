@@ -62,6 +62,7 @@ def render(
         ("Job board postings skipped early", str(run.board_postings_skipped)),
         ("Work models assessed", str(run.work_models_assessed)),
         ("Shortlist entries", str(run.shortlist_entries)),
+        ("Sorted out: role fit does not fit", str(run.role_fit_excluded)),
         ("Sorted out: must-have conflict", str(run.must_have_excluded)),
         ("Sorted out: technical role above entry level", str(run.level_excluded)),
         ("Sorted out: location", str(run.location_excluded)),

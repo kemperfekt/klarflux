@@ -134,11 +134,13 @@ def _open(
     for posting in postings:
         key = posting.posting_key
         verdict = latest[key].verdict if key in latest else None
-        if (
-            posting.outcome is CoarseOutcome.FILTERED
-            or key not in fits
-            or not is_open(fits[key], verdict)
-        ):
+        if posting.outcome is CoarseOutcome.FILTERED or key not in fits:
+            continue
+        if not is_open(fits[key], verdict):
+            if verdict is None:
+                why = Excluded(Exclusion.ROLE_FIT, fits[key].reason)
+                selection.excluded[why.kind] += 1
+                selection.sorted_out.append((posting, why))
             continue
         if key in exclusions and verdict is not Verdict.KEEP:
             selection.excluded[exclusions[key].kind] += 1
