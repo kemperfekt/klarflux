@@ -1,6 +1,6 @@
 # Spec: Approaching companies
 
-- **Status:** Proposed (awaiting the owner's approval)
+- **Status:** Approved by the owner on 2026-12-17 (#305)
 - **Date:** 2026-12-17
 - **Stage:** Approaching companies, a second channel next to [finding postings](finding-postings.md). It reuses the role profile, the sources, the employer check, the review page and the experience inventory; it adds no second application.
 
