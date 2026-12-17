@@ -179,9 +179,14 @@ def _sources(s: SourceStep) -> Report:
 
 def _recall(s: RecallStep) -> Report:
     return Report(
-        fields={"recall_lines_taken_over": s.taken_over, "recall_lines_invalid": s.invalid},
+        fields={
+            "recall_lines_taken_over": s.taken_over,
+            "recall_lines_invalid": s.invalid,
+            "sample_lines_taken_over": s.samples_taken_over,
+        },
         log={
             "taken_over": s.taken_over,
+            "samples_taken_over": s.samples_taken_over,
             "invalid": s.invalid,
             "waiting": s.waiting,
             "evaluation_rows": s.evaluation_rows,

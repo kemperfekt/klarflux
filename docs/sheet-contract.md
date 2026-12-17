@@ -191,6 +191,7 @@ Every posting that passed coarse qualification is handed over exactly once. A ru
 | `level_excluded` | no | Open postings left out of the shortlist because they are technical roles with Senior, Lead, Staff or Principal in the title (#308) |
 | `waiting_for_text` | no | Open forward deployed postings left out of the shortlist until their text has been checked (#308) |
 | `role_fit_excluded` | no | Postings without a verdict whose latest role fit is `does_not_fit`, listed in `sorted_out` (#308) |
+| `sample_lines_taken_over` | no | Weeks of the `sorted_out` sample whose checked result the run took over from the recall inbox (#308) |
 
 Every run that reaches the sheet appends exactly one row, also when it fails after it has started (`status` `failed`, with the counts and AI cost known up to the failure, then the workflow fails; #200). `partial` means some messages could not be read. If the sheet cannot be reached at all, no row is written and the failed workflow is the signal. `run_id` is `gh-<run>-<attempt>` for GitHub Actions runs.
 
@@ -292,8 +293,9 @@ Same columns as `shortlist`. Every run replaces all rows below the header with t
 | `found_on` | yes | Date the posting was first found |
 | `posting_key` | yes | Posting the entry belongs to |
 | `exclusion` | yes | `role_fit`, `must_have`, `level`, `location` or `waiting_for_text` (not sorted out for good: the posting returns once its text is checked) |
+| `sample_week` | no | ISO week, such as `2026-W51`, when the row is in that week's sample to check (#308) |
 
-Every run replaces all rows below the header, newest found first. The candidate brings a posting back with the verdict `keep`; it is then listed in `in_progress` (P1, #280). Postings are never deleted from the posting inventory.
+Every run replaces all rows below the header, newest found first. Every run also marks up to 20 rows sorted out for good (not `waiting_for_text`) with the current ISO week in `sample_week`: the rows with the smallest hash of week and posting key, so the sample stays the same within a week. The skill `check-sorted-out` checks them once a week (spec Finden, behaviour 9). The candidate brings a posting back with the verdict `keep`; it is then listed in `in_progress` (P1, #280). Postings are never deleted from the posting inventory.
 
 ### `work_model`
 
@@ -530,3 +532,5 @@ The result is assigned in code. A line is matched to stored postings by its link
 Append-only, one row per measure (ADR-0035, section 6). A period computed again appends new rows; the latest `evaluated_on` counts, and of the same day the row appended last. The rows hold numbers and identifiers only, so a monitoring system can read them unchanged.
 
 Recall probe (#285): for every probe date with lines taken over in a run, the run appends rows for touchpoint `recall`, arm `champion`, the subject `all` and every active place or place named by a line. The period is the 14 days up to the probe date; `final` is `False` while lines of that date still wait for a result. Metrics: `probe_found_count`, `probe_shown_count`, `probe_missed_count` and `probe_missed_<result>_count` for every result except `shown`; `n` is the number of postings found for the subject. The signal `miss` marks a `probe_missed_sorted_out_…_count` row whose value is at least 1. Few postings are expected per probe, so the measures are counts, not rates (H16).
+
+Sample of `sorted_out` (#308): the skill `check-sorted-out` appends one line per ISO week to the recall inbox, `{"sample_week": "2026-W51", "checked": 20, "wrong_exclusions": ["level"]}`, with the exclusion of every posting the candidate confirmed as wrongly sorted out. The run appends rows for touchpoint `sorted-out-sample`, arm `champion`, subject `all`; the period is the ISO week from Monday to Sunday, `n` is the number checked. Metrics: `sample_checked_count`, `sample_wrong_count` and `sample_wrong_<exclusion>_count` for every exclusion except `waiting_for_text`. The signal `miss` marks `sample_wrong_count` above 1 (spec Finden: at most 1 in 20). A line whose figures are already recorded for its week is not appended again; a corrected line of the same week is, and the latest counts.

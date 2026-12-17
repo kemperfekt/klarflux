@@ -56,6 +56,7 @@ def render(
         ("Sources taken over", str(run.sources_taken_over)),
         ("Recall probe lines taken over", str(run.recall_lines_taken_over)),
         ("Recall probe lines invalid", str(run.recall_lines_invalid)),
+        ("Sorted-out samples taken over", str(run.sample_lines_taken_over)),
         ("Pages fetched", str(run.pages_fetched)),
         ("Pages skipped early", str(run.pages_skipped)),
         ("Job board postings", str(run.board_postings)),

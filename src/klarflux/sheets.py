@@ -471,6 +471,9 @@ class SheetsStorage:
         if probes:
             self.api.append("recall_probes", [to_row(p) for p in probes])
 
+    def evaluations(self) -> list[EvaluationRow]:
+        return self._records("evaluations", EvaluationRow)
+
     def append_evaluations(self, rows: Sequence[EvaluationRow]) -> None:
         if rows:
             self.api.append("evaluations", [to_row(r) for r in rows])

@@ -226,6 +226,10 @@ class Storage(Protocol):
         """Append recall probe lines; the same line is stored at most once."""
         ...
 
+    def evaluations(self) -> list[EvaluationRow]:
+        """Every field evaluation row, in the order appended (ADR-0035, section 6)."""
+        ...
+
     def append_evaluations(self, rows: Sequence[EvaluationRow]) -> None:
         """Append field evaluation rows (ADR-0035, section 6)."""
         ...
@@ -268,7 +272,7 @@ class InMemoryStorage:
     events: list[ApplicationEvent] = field(default_factory=list)
     places: list[RecallPlace] = field(default_factory=list)
     probes: list[RecallProbe] = field(default_factory=list)
-    evaluations: list[EvaluationRow] = field(default_factory=list)
+    evaluation_rows: list[EvaluationRow] = field(default_factory=list)
 
     def active_sources(self) -> list[Source]:
         return [s for s in self.sources if s.status is SourceStatus.ACTIVE]
@@ -429,8 +433,11 @@ class InMemoryStorage:
         check_new_recall_probes(self.probes, probes)
         self.probes.extend(probes)
 
+    def evaluations(self) -> list[EvaluationRow]:
+        return list(self.evaluation_rows)
+
     def append_evaluations(self, rows: Sequence[EvaluationRow]) -> None:
-        self.evaluations.extend(rows)
+        self.evaluation_rows.extend(rows)
 
     def run_costs(self) -> list[tuple[datetime, Decimal]]:
         return [(r.started_at, r.cost_eur) for r in self.runs]

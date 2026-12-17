@@ -14,6 +14,9 @@ stores new lines in the tab ``recall_probes`` with the result that
 ``recall_causes`` assigns; a line whose matched posting has no role fit yet
 waits in the inbox until it has one.
 
+A line with the field ``sample_week`` is the result of the weekly sample of
+``sorted_out`` instead (``sorted_out_sample``, #308).
+
 Invalid lines are counted, never stored or logged (P8). Empty lines and lines
 starting with ``#`` are ignored. A line is taken over once. The step never
 fails the run; the measures per probe date follow in ``recall_measures``.
@@ -33,6 +36,8 @@ from klarflux.google_drive import Document
 from klarflux.models import RecallProbe, RecallResult
 from klarflux.recall_causes import Line, assign, build_context
 from klarflux.recall_measures import evaluate
+from klarflux.sorted_out_sample import SampleResult, is_sample_line, new_rows
+from klarflux.sorted_out_sample import parse as parse_sample
 from klarflux.storage import Storage, probe_identity
 
 FIELDS = frozenset({"probed_on", "place_id", "url", "title", "employer", "location", "why_fit"})
@@ -49,6 +54,7 @@ NOTICE_FAILED = "The recall probe could not be taken over; the next run tries ag
 @dataclass
 class Parsed:
     lines: list[Line] = field(default_factory=list)
+    samples: list[SampleResult] = field(default_factory=list)
     invalid: int = 0
 
 
@@ -65,6 +71,9 @@ def parse_inbox(text: str, today: date, place_ids: set[str]) -> Parsed:
             continue
         try:
             data = json.loads(raw.strip())
+            if is_sample_line(data):
+                parsed.samples.append(parse_sample(data, today))
+                continue
             if not isinstance(data, dict) or set(data) != FIELDS:
                 raise ValueError("unexpected shape")
             probe = RecallProbe.model_validate(
@@ -95,6 +104,7 @@ class RecallStep:
     """Outcome of the recall step: technical figures and notices only (P8)."""
 
     taken_over: int = 0
+    samples_taken_over: int = 0
     invalid: int = 0
     waiting: int = 0
     evaluation_rows: int = 0
@@ -170,7 +180,12 @@ def run_step(
     try:
         places = {p.place_id for p in storage.recall_places()}
         parsed = parse_inbox(document.text, today, places)
-        step = take_over(storage, parsed.lines, today)
+        step = take_over(storage, parsed.lines, today) if parsed.lines else RecallStep()
+        if parsed.samples:
+            rows = new_rows(parsed.samples, storage.evaluations(), today)
+            storage.append_evaluations(rows)
+            step.samples_taken_over = len({r.period_end for r in rows})
+            step.evaluation_rows += len(rows)
     except Exception:
         return RecallStep(errors=Counter({"recall-probe-failed": 1}), notices=[NOTICE_FAILED])
     step.invalid = parsed.invalid

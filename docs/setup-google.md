@@ -193,6 +193,8 @@ Every 14 days, a session runs the skill `recall-probe`: it searches the fixed pl
 
 The run summary shows how many lines were taken over and how many were invalid, never their content. Results go to the tab `recall_probes`, measures to the tab `evaluations`.
 
+The same inbox takes the weekly result of the skill `check-sorted-out` (#308): each run marks up to 20 rows of the tab `sorted_out` as this week's sample, a session checks them once a week and appends one line with the result; the run writes the measures to `evaluations`. Start the skill yourself, or let a scheduled Claude task start it.
+
 ## What the script can and cannot do
 
 The script's permissions are limited by its scopes, not only by its code: `gmail.readonly` allows reading mail but not deleting, moving, labelling or marking it as read; `drive.file` allows access only to files the script created itself. Alert messages therefore stay unchanged in the mailbox; only the copies in the alert buffer are deleted after three days.

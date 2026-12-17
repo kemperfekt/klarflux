@@ -8,11 +8,13 @@ fails the run.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from datetime import date
 
 from klarflux.copies import CopyMatch
 from klarflux.drive_times import stored_nearby
 from klarflux.exclusions import Exclusion, sorted_out
 from klarflux.shortlist import build, select, split
+from klarflux.sorted_out_sample import mark
 from klarflux.storage import Storage
 
 NOTICE_FAILED = "The shortlist could not be written; the next run tries again."
@@ -38,8 +40,11 @@ class ShortlistStep:
     notices: list[str] = field(default_factory=list)
 
 
-def run_step(storage: Storage) -> ShortlistStep:
-    """Rewrite the shortlist; never fails the run."""
+def run_step(storage: Storage, today: date | None = None) -> ShortlistStep:
+    """Rewrite the shortlist; never fails the run.
+
+    With ``today``, the rows of this week's sample of ``sorted_out`` are marked (#308).
+    """
     step = ShortlistStep()
     try:
         postings = storage.all_postings()
@@ -78,7 +83,8 @@ def run_step(storage: Storage) -> ShortlistStep:
     step.dealt_with = selection.dealt_with
     step.copies_merged = sum(item.copies or 0 for item in items)
     try:
-        storage.replace_sorted_out(sorted_out(selection.sorted_out))
+        rows = sorted_out(selection.sorted_out)
+        storage.replace_sorted_out(mark(rows, today) if today else rows)
     except Exception:
         step.notices.append(NOTICE_SORTED_OUT_FAILED)
     step.must_have_excluded = selection.excluded[Exclusion.MUST_HAVE]
