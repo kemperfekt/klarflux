@@ -784,6 +784,11 @@ class LookupResult(StrEnum):
     NO_BOARD = "no_board"
 
 
+LOOK_UP_AGAIN_BEFORE = date(2026, 12, 18)
+"""Personio and Recruitee boards were added this day (#308): a ``no_board`` lookup from
+before is made once more."""
+
+
 class AlertLookup(Record):
     """The search for an alert posting on its employer's public job board (#216, H15).
 
@@ -891,6 +896,8 @@ class RecallResult(StrEnum):
     SORTED_OUT_ROLE_FIT = "sorted_out_role_fit"
     SORTED_OUT_MUST_HAVE = "sorted_out_must_have"
     SORTED_OUT_LOCATION = "sorted_out_location"
+    SORTED_OUT_LEVEL = "sorted_out_level"
+    SORTED_OUT_WAITING_FOR_TEXT = "sorted_out_waiting_for_text"
     SOURCE_NOT_DELIVERED = "source_not_delivered"
     NOT_COLLECTED = "not_collected"
 

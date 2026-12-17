@@ -16,6 +16,7 @@ from klarflux.alert_texts import AlertTextStep, run_step
 from klarflux.fetching import FetchError
 from klarflux.google_drive import Document
 from klarflux.models import (
+    LOOK_UP_AGAIN_BEFORE,
     AlertLookup,
     CheckResult,
     LookupResult,
@@ -208,7 +209,7 @@ def test_employer_without_board_stays_as_today() -> None:
     step(storage, fetcher)
     assert storage.lookups[0].result is LookupResult.NO_BOARD
     assert storage.lookups[0].board is None
-    assert len(fetcher.requested) == 6  # two names on three providers
+    assert len(fetcher.requested) == 10  # two names on five providers
     assert len(storage.role_fits) == 1
     assert storage.checks == []
 
@@ -231,12 +232,24 @@ def test_board_is_read_once_per_employer() -> None:
 
 def test_posting_already_looked_up_is_not_looked_up_again() -> None:
     storage = store(alert_posting())
-    step(storage, FakeFetcher({}))
+    step(storage, FakeFetcher({}), today=LOOK_UP_AGAIN_BEFORE)
     fetcher = FakeFetcher({})
-    again = step(storage, fetcher, today=TODAY + timedelta(days=1))
+    again = step(storage, fetcher, today=LOOK_UP_AGAIN_BEFORE + timedelta(days=1))
     assert (again.tried, fetcher.requested, len(storage.lookups)) == (0, [], 1)
     with pytest.raises(StorageError):
         storage.append_alert_lookups(storage.lookups)
+
+
+def test_no_board_from_before_the_new_providers_is_looked_up_once_more() -> None:
+    """Personio and Recruitee came later (#308): earlier no_board results get one more try."""
+    storage = store(alert_posting())
+    step(storage, FakeFetcher({}))
+    assert storage.lookups[0].result is LookupResult.NO_BOARD
+    later = LOOK_UP_AGAIN_BEFORE
+    retried = step(storage, FakeFetcher({}), today=later)
+    assert retried.tried == 1
+    third = step(storage, FakeFetcher({}), today=later + timedelta(days=1))
+    assert third.tried == 0
 
 
 def test_does_not_fit_and_other_sources_are_not_looked_up() -> None:

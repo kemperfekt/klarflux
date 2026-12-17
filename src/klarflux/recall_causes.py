@@ -41,12 +41,16 @@ RANK = {
     RecallResult.SORTED_OUT_ROLE_FIT: 2,
     RecallResult.SORTED_OUT_MUST_HAVE: 3,
     RecallResult.SORTED_OUT_LOCATION: 3,
+    RecallResult.SORTED_OUT_LEVEL: 3,
+    RecallResult.SORTED_OUT_WAITING_FOR_TEXT: 3,
     RecallResult.SHOWN: 4,
 }
 """How far a matched posting got: the stage order of a run, shown last."""
 EXCLUSION_RESULT = {
     Exclusion.MUST_HAVE: RecallResult.SORTED_OUT_MUST_HAVE,
     Exclusion.LOCATION: RecallResult.SORTED_OUT_LOCATION,
+    Exclusion.LEVEL: RecallResult.SORTED_OUT_LEVEL,
+    Exclusion.WAITING_FOR_TEXT: RecallResult.SORTED_OUT_WAITING_FOR_TEXT,
 }
 BOARD_TYPES = (SourceType.ATS_BOARD, SourceType.CAREER_SITEMAP)
 

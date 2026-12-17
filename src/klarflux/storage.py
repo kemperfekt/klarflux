@@ -14,6 +14,7 @@ from decimal import Decimal
 from typing import Protocol
 
 from klarflux.models import (
+    LOOK_UP_AGAIN_BEFORE,
     Alert,
     AlertFinding,
     AlertLookup,
@@ -22,6 +23,7 @@ from klarflux.models import (
     CoarseOutcome,
     DriveTime,
     EvaluationRow,
+    LookupResult,
     MustHaveCheck,
     NoGo,
     Posting,
@@ -530,10 +532,16 @@ def check_new_must_have_checks(
         raise StorageError("posting already checked on that day")
 
 
+def _again(lookup: AlertLookup) -> bool:
+    """A ``no_board`` lookup from before further boards were added is made once more."""
+    return lookup.result is LookupResult.NO_BOARD and lookup.looked_up_on < LOOK_UP_AGAIN_BEFORE
+
+
 def check_new_alert_lookups(stored: Sequence[AlertLookup], new: Sequence[AlertLookup]) -> None:
     """A posting is looked up once (#216)."""
     keys = [lookup.posting_key for lookup in new]
-    if len(set(keys)) != len(keys) or {lookup.posting_key for lookup in stored}.intersection(keys):
+    done = {lookup.posting_key for lookup in stored if not _again(lookup)}
+    if len(set(keys)) != len(keys) or done.intersection(keys):
         raise StorageError("posting already looked up")
 
 

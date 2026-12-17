@@ -394,7 +394,7 @@ def test_measures_per_probe_date() -> None:
     )
     step = run_step(storage, TODAY, ENV, inbox(*lines))
     rows = {(r.subject, r.metric): r for r in storage.evaluations}
-    assert step.evaluation_rows == len(storage.evaluations) == 3 * 9
+    assert step.evaluation_rows == len(storage.evaluations) == 3 * 11
     found = rows[("all", "probe_found_count")]
     assert (found.value, found.n, found.touchpoint, found.arm) == (
         Decimal(3),
@@ -472,3 +472,12 @@ def test_inbox_without_lines_reads_no_tab() -> None:
     CountingApi.reads = 0
     step = run_step(sheet, TODAY, ENV, inbox("# Klarflux recall inbox", ""))
     assert (CountingApi.reads, step.notices, step.taken_over) == (0, [], 0)
+
+
+def test_every_exclusion_has_a_recall_result() -> None:
+    """A new exclusion kind must not break the recall step (#308)."""
+    from klarflux.exclusions import Exclusion
+    from klarflux.recall_causes import EXCLUSION_RESULT, RANK
+
+    assert set(EXCLUSION_RESULT) == set(Exclusion)
+    assert set(EXCLUSION_RESULT.values()) <= set(RANK)
