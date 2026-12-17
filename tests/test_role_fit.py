@@ -559,3 +559,43 @@ def test_a_failed_recheck_is_rechecked_again_the_same_day() -> None:
     assert step.rechecked == 1
     assert store.role_fits[-1].valid
     assert run_step(store, TODAY, env, lambda _: document(), lambda: FakeModel()).classified == 0
+
+
+# Wildcard (spec Finding postings, behaviour 6; #308)
+
+
+def test_prompt_takes_the_wildcard_from_the_role_profile() -> None:
+    assert "The role profile may define a wildcard" in SYSTEM
+    assert '"wildcard": false' in SYSTEM
+
+
+def test_a_wildcard_answer_is_stored_and_a_missing_one_is_false() -> None:
+    def reply(prompt: str) -> str:
+        return (
+            '[{"id": 1, "fit": "unsure", "wildcard": true, "reason": "Synthetic."},'
+            ' {"id": 2, "fit": "unsure", "reason": "Synthetic."}]'
+        )
+
+    outcome = run_classify(postings(2), FakeModel(reply=reply))
+    assert [r.wildcard for r in outcome.results] == [True, False]
+
+
+def test_the_shortlist_labels_a_wildcard() -> None:
+    from klarflux.models import RoleFitResult
+    from klarflux.shortlist import build
+
+    items = [p.model_copy(update={"title": f"Role {n}"}) for n, p in enumerate(postings(2))]
+    fits = [
+        RoleFitResult(
+            posting_key=p.posting_key,
+            classified_on=TODAY,
+            fit=RoleFit.UNSURE,
+            reason="Synthetic.",
+            model="fake-model",
+            profile_version="v1",
+            wildcard=number == 0,
+        )
+        for number, p in enumerate(items)
+    ]
+    shown = {i.posting_key: i.wildcard for i in build(items, fits, [])}
+    assert shown == {items[0].posting_key: True, items[1].posting_key: False}

@@ -1,5 +1,6 @@
 from collections.abc import Mapping, Sequence
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -220,3 +221,35 @@ def test_main_runs_every_step_writes_summary_and_fails_on_one_red_step(
     assert "| work_model | fail: step failed (ValueError) |" in text
     assert "| must_have | pass |" in text
     assert evaluate.main(["--runs", "1", "--steps", "role_fit,must_have"]) == 0
+
+
+def test_role_fit_cases_with_a_wildcard_score_the_mark(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A wildcard case agrees only when fit and wildcard mark both match (#308)."""
+    from klarflux import role_fit
+    from klarflux.models import RoleFit, RoleFitResult
+    from tools import eval_steps
+
+    step = eval_steps.role_fit_step()
+    items = eval_steps._load("role_fit_eval.json")["postings"]
+    marked = [i for i, item in enumerate(items) if "wildcard" in item]
+    assert marked
+
+    def classify(batch: Any, *args: Any, **kwargs: Any) -> Any:
+        results = [
+            RoleFitResult(
+                posting_key=p.posting_key,
+                classified_on=p.found_on,
+                fit=RoleFit(items[eval_steps._number(p.posting_key)]["expected"]),
+                reason="Synthetic.",
+                model="fake-model",
+                profile_version="eval",
+                wildcard=False,
+            )
+            for p in batch
+        ]
+        return role_fit.Classification(results=results)
+
+    monkeypatch.setattr(role_fit, "classify", classify)
+    answers = step.judge(lambda: None)(marked)  # type: ignore[arg-type,return-value]
+    expected = {i: not items[i]["wildcard"] for i in marked}
+    assert {i: a.agrees for i, a in answers.items()} == expected

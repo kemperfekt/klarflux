@@ -122,11 +122,16 @@ def role_fit_step() -> Step:
                     continue
                 item = items[_number(r.posting_key)]
                 expected = RoleFit(item["expected"])
+                # A case with "wildcard" also scores the wildcard mark (#308).
+                marked = "wildcard" not in item or r.wildcard is bool(item["wildcard"])
+                confusion = f"{expected.value}_as_{r.fit.value}"
+                if r.fit is expected and not marked:
+                    confusion = "wildcard_missed" if item["wildcard"] else "wildcard_wrong"
                 answers[_number(r.posting_key)] = _answer(
                     item,
-                    r.fit is expected,
+                    r.fit is expected and marked,
                     expected is RoleFit.FITS and r.fit is RoleFit.DOES_NOT_FIT,
-                    f"{expected.value}_as_{r.fit.value}",
+                    confusion,
                     r.fit.value,
                 )
             return answers

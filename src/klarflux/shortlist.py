@@ -245,6 +245,7 @@ def build(
             status=statuses.get(posting.posting_key),
             copies=copies[posting.posting_key] or None,
             must_have=getattr(checked.get(posting.posting_key), "result", None),
+            wildcard=fit.wildcard,
         )
         for rank, (posting, fit, verdict) in enumerate(entries, 1)
     ]
