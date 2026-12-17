@@ -271,7 +271,7 @@ Status: **open** (being tested), **confirmed**, **refuted**, **adapted** (change
 | **Origin** | The candidate's wish on 2026-12-17 to accept a technical entry role at AI companies, including start-ups. |
 | **Used in** | [Spec: Approaching companies](specs/approaching-companies.md), segment S3 |
 | **Signals for** | Calls with AI companies about entry roles; entry roles that ask for first experience rather than years. |
-| **Signals against** | Entry roles that expect a recent degree or years of production coding; pay below the floor. |
+| **Signals against** | Conversations end on a recent degree or years of production coding as a condition, or on pay the candidate cannot accept. |
 | **Review points** | After 5 approached AI companies in segment S3. |
 | **Status** | Open |
 | **Result** | — |

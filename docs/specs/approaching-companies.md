@@ -27,7 +27,7 @@ The company profile is a new section of the candidate's role profile document (A
 | --- | --- | --- |
 | **S1 Scale-up** | Own B2B software product (preferably AI or cloud), delivered to customers, Series A or later and now scaling. Regions: Europe (including France), USA, Israel, Canada. | Head of Customer Success, Delivery, Solutions or Operations; a founder at small size |
 | **S2 Established product company** | Small or mid-size company with its own B2B software, SaaS or AI product, or services around such products; existing business that can pay the candidate's salary band; agile development. | Head of Product, Delivery or Customer, managing director |
-| **S3 AI entry** | Company that builds AI products, where the candidate takes a technical entry role at lower pay to grow into it (H21). Scope open, see *Open points*. | Engineering or team lead |
+| **S3 AI entry** | Company that builds AI products, where the candidate would take a technical entry role at lower pay to grow into it (H21). Direct approach only: no postings are searched for S3, and the rules of the finding spec stay unchanged. The cut of the role and the pay are clarified in the conversation. | Engineering or team lead |
 
 Exclusions that apply to all segments:
 
@@ -69,13 +69,16 @@ Measured in a pilot of 20 approached companies, at most 4 weeks:
 - **Given** a company marked *approach*, **when** the message is drafted, **then** it has at most 120 words, one proof from the inventory, one question, no contact name stored, and nothing is sent by the system.
 - **Given** the pilot of 20 companies, **when** it ends, **then** the metrics are reported to the owner with a recommendation to keep, adapt or stop the channel.
 
+## Decisions
+
+- **S3 scope** (owner, 2026-12-17): segment S3 is served by direct approach only. The finding spec's wildcard and forward deployed rules stay unchanged; the cut of an entry role is clarified in the conversation.
+
 ## Order and freeze
 
 The pilot runs in sessions without code and without changes to the daily run, so it does not touch the stage under freeze. Code (register tab, source marker, signal counting) is built only after the pilot recommends the channel and the finding spec meets its metrics.
 
 ## Open points
 
-- **S3 scope.** The finding spec allows at AI product companies only roles without a coding core (wildcard), and forward deployed roles only without a production coding requirement. A junior technical entry with a coding core contradicts both. Needs the owner's decision, including a salary floor for S3.
 - **Network spike.** Spike 0012 (#296) becomes the entry route *contact exists* of this channel instead of a separate source channel.
 
 ## Out of scope
