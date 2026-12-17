@@ -40,6 +40,8 @@ from klarflux.models import (
 )
 from klarflux.must_have_facts import Facts, Nearby, compare
 
+NOT_STATED = "not_stated"
+"""Work mode of a checked text that names none (#308)."""
 PROMPT_VERSION = 2
 BATCH_SIZE = 10
 TOKENS_PER_ANSWER = 800
@@ -198,6 +200,7 @@ def check(
                     verdict=verdict_of(posting),
                     model=name,
                     prompt_version=PROMPT_VERSION,
+                    work_mode=facts.work_mode.value if facts.work_mode else NOT_STATED,
                 )
             )
 

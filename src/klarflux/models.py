@@ -475,6 +475,7 @@ class Run(Record):
     recall_lines_invalid: Count = 0
     level_excluded: Count = 0
     waiting_for_text: Count = 0
+    role_fit_excluded: Count = 0
 
     @model_validator(mode="after")
     def _check(self) -> Self:
@@ -763,6 +764,9 @@ class MustHaveCheck(Record):
     verdict: Verdict | None = None
     model: Identifier | None = None
     prompt_version: Count
+    work_mode: Text | None = None
+    """``on_site``, ``hybrid``, ``remote`` or ``not_stated`` as the text says; empty for
+    checks without text and for checks before #308."""
 
     @model_validator(mode="after")
     def _check(self) -> Self:
@@ -779,6 +783,11 @@ class LookupResult(StrEnum):
     NOT_FOUND = "not_found"
     AMBIGUOUS = "ambiguous"
     NO_BOARD = "no_board"
+
+
+LOOK_UP_AGAIN_BEFORE = date(2026, 12, 18)
+"""Personio and Recruitee boards were added this day (#308): a ``no_board`` lookup from
+before is made once more."""
 
 
 class AlertLookup(Record):
@@ -888,6 +897,8 @@ class RecallResult(StrEnum):
     SORTED_OUT_ROLE_FIT = "sorted_out_role_fit"
     SORTED_OUT_MUST_HAVE = "sorted_out_must_have"
     SORTED_OUT_LOCATION = "sorted_out_location"
+    SORTED_OUT_LEVEL = "sorted_out_level"
+    SORTED_OUT_WAITING_FOR_TEXT = "sorted_out_waiting_for_text"
     SOURCE_NOT_DELIVERED = "source_not_delivered"
     NOT_COLLECTED = "not_collected"
 

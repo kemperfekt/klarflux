@@ -117,3 +117,22 @@ def test_step_counts_level_and_waiting_and_lists_them_in_sorted_out() -> None:
     assert (step.entries, step.level_excluded, step.waiting_for_text) == (1, 1, 1)
     kinds = {s.posting_key: s.exclusion for s in store.sorted_out}
     assert kinds == {key(1): "level", key(2): "waiting_for_text"}
+
+
+def test_role_fit_does_not_fit_without_verdict_is_listed_in_sorted_out() -> None:
+    """Sure means sorted out, with its reason (spec behaviour 3, #308)."""
+    from klarflux.models import RoleFit
+
+    unfit = fit(1).model_copy(update={"fit": RoleFit.DOES_NOT_FIT, "reason": "Synthetic gap."})
+    dismissed = fit(2).model_copy(update={"fit": RoleFit.DOES_NOT_FIT})
+    store = InMemoryStorage(
+        postings=[item(1, "Role One"), item(2, "Role Two")],
+        role_fits=[unfit, dismissed],
+        stored_verdicts=[verdict(2, Verdict.DISMISS)],
+        no_gos=[presence()],
+    )
+    step = run_step(store)
+    assert (step.entries, step.role_fit_excluded) == (0, 1)
+    assert [(s.posting_key, s.exclusion, s.reason) for s in store.sorted_out] == [
+        (key(1), "role_fit", "Synthetic gap.")
+    ]

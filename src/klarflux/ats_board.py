@@ -12,8 +12,8 @@ API delivers is not stored; role fit reads it again at classification time
 (#105). Logs and summary carry counts only (P8). A failing board gives a
 notice and never fails the run.
 
-Supported providers: Ashby, Greenhouse and Lever (#120). Further providers are added
-as one parser each.
+Supported providers: Ashby, Greenhouse and Lever (#120), Personio and Recruitee
+(#308). Further providers are added as one parser each.
 """
 
 from __future__ import annotations
@@ -21,6 +21,7 @@ from __future__ import annotations
 import html
 import json
 import re
+import xml.etree.ElementTree as ElementTree
 from collections import Counter
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
@@ -45,6 +46,8 @@ from klarflux.storage import Storage
 ASHBY_API = "https://api.ashbyhq.com/posting-api/job-board/{board}"
 GREENHOUSE_API = "https://boards-api.greenhouse.io/v1/boards/{board}/jobs?content=true"
 LEVER_API = "https://api.lever.co/v0/postings/{board}?mode=json"
+PERSONIO_API = "https://{board}.jobs.personio.de/xml?language=de"
+RECRUITEE_API = "https://{board}.recruitee.com/api/offers/"
 TAG = re.compile(r"<[^>]+>")
 BOARD = re.compile(r"^(?P<provider>[a-z]+):(?P<board>[A-Za-z0-9._-]+)$")
 
@@ -189,10 +192,72 @@ def parse_lever(body: bytes) -> list[BoardPosting]:
     return postings
 
 
+def parse_personio(body: bytes, jobs_url: str = "") -> list[BoardPosting]:
+    """Postings of a Personio XML feed; raises ValueError on an unexpected reply.
+
+    The feed carries job IDs only; ``jobs_url`` is the board's job page address.
+    """
+    if b"<!DOCTYPE" in body[:2048].upper() or b"<!ENTITY" in body.upper():
+        raise ValueError("document type declarations are not accepted")
+    try:
+        root = ElementTree.fromstring(body)
+    except ElementTree.ParseError as error:
+        raise ValueError("no XML feed") from error
+    if root.tag != "workzag-jobs":
+        raise ValueError("no Personio feed")
+    postings: list[BoardPosting] = []
+    for job in root.iter("position"):
+        number, title = job.findtext("id"), job.findtext("name")
+        if not number or not title or not title.strip():
+            continue
+        parts = [_plain(d.findtext("value") or "") for d in job.iter("jobDescription")]
+        office = clean_text(job.findtext("office") or "") or None
+        postings.append(
+            BoardPosting(
+                url=f"{jobs_url}{number.strip()}",
+                title=clean_text(title),
+                location=office,
+                published_on=_date(job.findtext("createdAt")),
+                text=clean_text(" ".join(p for p in parts if p), MAX_POSTING_TEXT),
+            )
+        )
+    return postings
+
+
+def parse_recruitee(body: bytes) -> list[BoardPosting]:
+    """Postings of a Recruitee careers site; raises ValueError on an unexpected reply."""
+    document = json.loads(body)
+    offers = document.get("offers") if isinstance(document, dict) else None
+    if not isinstance(offers, list):
+        raise ValueError("no offer list in the reply")
+    postings: list[BoardPosting] = []
+    for offer in offers:
+        if not isinstance(offer, dict):
+            continue
+        url, title = offer.get("careers_url"), offer.get("title")
+        if not isinstance(url, str) or not isinstance(title, str) or not title.strip():
+            continue
+        parts = [offer.get("description"), offer.get("requirements")]
+        text = " ".join(_plain(p) for p in parts if isinstance(p, str))
+        place = offer.get("location")
+        postings.append(
+            BoardPosting(
+                url=canonical(url),
+                title=clean_text(title),
+                location=clean_text(place) or None if isinstance(place, str) else None,
+                published_on=_date(offer.get("published_at")),
+                text=clean_text(text, MAX_POSTING_TEXT),
+            )
+        )
+    return postings
+
+
 PROVIDERS: dict[str, tuple[str, Callable[[bytes], list[BoardPosting]]]] = {
     "ashby": (ASHBY_API, parse_ashby),
     "greenhouse": (GREENHOUSE_API, parse_greenhouse),
     "lever": (LEVER_API, parse_lever),
+    "personio": (PERSONIO_API, parse_personio),
+    "recruitee": (RECRUITEE_API, parse_recruitee),
 }
 
 
@@ -202,7 +267,11 @@ def board_url(address: str) -> tuple[str, Callable[[bytes], list[BoardPosting]]]
     if not match or match["provider"] not in PROVIDERS:
         return None
     template, parser = PROVIDERS[match["provider"]]
-    return template.format(board=quote(match["board"])), parser
+    board = quote(match["board"])
+    if match["provider"] == "personio":
+        jobs = f"https://{board}.jobs.personio.de/job/"
+        return template.format(board=board), lambda body: parse_personio(body, jobs)
+    return template.format(board=board), parser
 
 
 def read_board(fetcher: Fetcher, address: str) -> list[BoardPosting]:

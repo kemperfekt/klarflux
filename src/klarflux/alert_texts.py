@@ -31,6 +31,7 @@ from klarflux.drive_times import stored_nearby
 from klarflux.fetching import DEADLINE, Fetcher, TimeLimitReached, UrlFetcher
 from klarflux.google_drive import Document
 from klarflux.models import (
+    LOOK_UP_AGAIN_BEFORE,
     AlertLookup,
     CoarseOutcome,
     LookupResult,
@@ -108,7 +109,11 @@ def read_state(storage: Storage, today: date) -> State:
 
 def to_look_up(state: State) -> list[Posting]:
     """Alert postings not yet looked up whose role fit is *fits* or *unsure*, open first."""
-    done = {lookup.posting_key for lookup in state.lookups}
+    done = {
+        lookup.posting_key
+        for lookup in state.lookups
+        if lookup.result is not LookupResult.NO_BOARD or lookup.looked_up_on >= LOOK_UP_AGAIN_BEFORE
+    }
     todo = [
         p for p in state.postings if p.posting_key in state.candidates and p.posting_key not in done
     ]

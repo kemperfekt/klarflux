@@ -607,3 +607,13 @@ def test_evaluation_set_covers_every_no_go_type() -> None:
 
 def test_step_that_does_not_run_says_so() -> None:
     assert MustHaveStep().status.startswith("not run")
+
+
+def test_check_stores_the_work_mode_the_text_names() -> None:
+    """The listing filter trusts a clear text only when it names a work model (#308)."""
+    stated = run_check(postings(1), FakeModel(reply=reply_with(work_mode="remote")))
+    unstated = run_check(postings(1), FakeModel(reply=reply_with()))
+    without_text = run_check(postings(1), FakeModel(reply=reply_with()), text_for=lambda p: None)
+    assert stated.results[0].work_mode == "remote"
+    assert unstated.results[0].work_mode == "not_stated"
+    assert without_text.results[0].work_mode is None

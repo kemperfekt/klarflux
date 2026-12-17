@@ -7,8 +7,9 @@ module looks for it there, deterministically and without a model call (P4):
 
 - Board candidates come from the employer name only: lower case, legal forms
   such as GmbH, AG, SE or Inc. removed, words joined with nothing or a hyphen,
-  tried against the Ashby, Greenhouse and Lever board APIs. A board that answers
-  with at least one posting is the employer's board for the rest of the run.
+  tried against the Ashby, Greenhouse, Lever, Personio and Recruitee board APIs.
+  A board that answers with at least one posting is the employer's board for the
+  rest of the run.
 - A posting matches when exactly one board posting has the same normalised
   title: lower case, gender markers such as "(m/w/d)" and punctuation removed.
 
@@ -26,7 +27,7 @@ from klarflux.ats_board import BoardPosting, read_board
 from klarflux.fetching import Fetcher, FetchError, TimeLimitReached
 from klarflux.models import AlertLookup, LookupResult, Posting
 
-PROVIDERS = ("greenhouse", "ashby", "lever")
+PROVIDERS = ("greenhouse", "ashby", "lever", "personio", "recruitee")
 LEGAL_FORMS = frozenset(
     {
         *("gmbh", "ggmbh", "mbh", "ag", "se", "kg", "kgaa", "ug", "haftungsbeschraenkt"),

@@ -40,7 +40,7 @@ All in the candidate's Google Drive folder `Klarflux` (see `docs/setup-google.md
    `probed_on` is today, `place_id` comes from `recall_places`, `url` is the posting's own address at the employer or its applicant tracking system (for example `jobs.ashbyhq.com/...`, `join.com/companies/...`), never the address of the board or search result where you found it, because the run matches on the address first and on employer and title only as a fallback, `location` may be `null`, and `why_fit` has at most 200 characters. A line with another field, an unknown place or a longer reason is not taken over.
 5. **Take-over.** The next daily run takes the lines over. The candidate can start a run by hand; otherwise continue in the session after the next run. Lines whose posting Klarflux has stored but not yet judged wait for the following run.
 6. **Summary in German**, short, once the lines are in `recall_probes`:
-   - found, shown, missed in total, and missed per cause (`sorted_out_title_rule`, `sorted_out_role_fit`, `sorted_out_must_have`, `sorted_out_location`, `source_not_delivered`, `not_collected`);
+   - found, shown, missed in total, and missed per cause (`sorted_out_title_rule`, `sorted_out_role_fit`, `sorted_out_must_have`, `sorted_out_location`, `sorted_out_level`, `sorted_out_waiting_for_text`, `source_not_delivered`, `not_collected`);
    - for each miss: title, employer, link, cause, and one proposed lever: a new source for `not_collected`, a check of the source for `source_not_delivered`, a check of the stage (title rule, role fit prompt, no-go, drive time) for a `sorted_out_` cause; a LinkedIn alert where the employer posts only there;
    - places that found nothing this time, as information.
 

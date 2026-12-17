@@ -19,7 +19,7 @@ Every tab has exactly one writer.
 | `verdicts` | The candidate's verdicts on postings, taken over from the verdict inbox (#94) | `PostingVerdict` | System | Candidate, Claude |
 | `shortlist` | Open postings without a verdict, strictly ranked: the candidate's working list; rewritten in every run (#123, #280) | `ShortlistItem` | System | Candidate, Claude |
 | `in_progress` | Open postings the candidate kept, same columns and order as `shortlist`; rewritten in every run (#280) | `ShortlistItem` | System | Candidate, Claude |
-| `sorted_out` | Open postings left out of the shortlist because of a no-go, with the reason; rewritten in every run (#257) | `SortedOutItem` | System | Candidate, Claude |
+| `sorted_out` | Postings without a verdict left out of the shortlist because the system is sure they do not fit (role fit, no-go, level) or because they wait for their text, with the reason; rewritten in every run (#257, #308) | `SortedOutItem` | System | Candidate, Claude |
 | `work_model` | Work model of postings the candidate decided to apply to, against the role profile (#128) | `WorkModelAssessment` | System | Candidate, Claude |
 | `role_names` | Role names the candidate knows or Klarflux discovered at an apply decision (#143) | `RoleName` | System, from entries Claude appends to the role name inbox after the candidate's approval, and from discovered names | Candidate, Claude |
 | `role_name_matches` | The role name each posting the candidate decided to apply to was matched to (#143) | `RoleNameMatch` | System | Candidate, Claude |
@@ -190,6 +190,7 @@ Every posting that passed coarse qualification is handed over exactly once. A ru
 | `recall_lines_invalid` | no | Lines of the recall inbox that are invalid and were not taken over (#285) |
 | `level_excluded` | no | Open postings left out of the shortlist because they are technical roles with Senior, Lead, Staff or Principal in the title (#308) |
 | `waiting_for_text` | no | Open forward deployed postings left out of the shortlist until their text has been checked (#308) |
+| `role_fit_excluded` | no | Postings without a verdict whose latest role fit is `does_not_fit`, listed in `sorted_out` (#308) |
 
 Every run that reaches the sheet appends exactly one row, also when it fails after it has started (`status` `failed`, with the counts and AI cost known up to the failure, then the workflow fails; #200). `partial` means some messages could not be read. If the sheet cannot be reached at all, no row is written and the failed workflow is the signal. `run_id` is `gh-<run>-<attempt>` for GitHub Actions runs.
 
@@ -290,7 +291,7 @@ Same columns as `shortlist`. Every run replaces all rows below the header with t
 | `url` | yes | Address of the posting |
 | `found_on` | yes | Date the posting was first found |
 | `posting_key` | yes | Posting the entry belongs to |
-| `exclusion` | yes | `must_have`, `level`, `location` or `waiting_for_text` (not sorted out for good: the posting returns once its text is checked) |
+| `exclusion` | yes | `role_fit`, `must_have`, `level`, `location` or `waiting_for_text` (not sorted out for good: the posting returns once its text is checked) |
 
 Every run replaces all rows below the header, newest found first. The candidate brings a posting back with the verdict `keep`; it is then listed in `in_progress` (P1, #280). Postings are never deleted from the posting inventory.
 
@@ -426,6 +427,7 @@ Rows are updated in place but never deleted; a retired no-go keeps its row. Chan
 | `verdict` | no | The candidate's latest verdict when the posting was checked, for the validation against past verdicts |
 | `model` | no | Model that extracted the facts; empty when no posting text could be read |
 | `prompt_version` | yes | Version of the extraction prompt |
+| `work_mode` | no | Work model the text names: `on_site`, `hybrid`, `remote` or `not_stated`; empty without text and for checks before #308. A `clear` check whose text names no work model does not override a listing place beyond the drive time (#308) |
 
 Append-only; a posting is checked once, and once more with the text found for it in `alert_lookups` (#216); the latest check counts. Checked are postings that passed the keyword rules and can reach the shortlist first: postings found on or after `KLARFLUX_MUST_HAVE_SINCE` whose role fit is *fits* or *unsure*, or that have no role fit yet or a latest verdict *keep*, newest first; then older open postings, once each (#215). Postings with a verdict follow, so that the check can be validated against past verdicts; all within the limits per run. A posting whose role fit is *does not fit* without a *keep* is checked only when it has a verdict. A posting without readable text, or without a valid answer from the model, is `unclear` (P9). The validation found no kept posting with `conflict`, and the candidate approved leaving shadow mode on 2026-12-09: a posting whose latest check is `conflict` is left out of the shortlist unless its latest verdict is `keep` (#257). Role fit is not affected.
 
@@ -435,11 +437,11 @@ Append-only; a posting is checked once, and once more with the text found for it
 | --- | --- | --- |
 | `posting_key` | yes | Key of the LinkedIn or BA alert posting in `postings` |
 | `looked_up_on` | yes | Date of the lookup |
-| `result` | yes | `found` (exactly one board posting with the same normalised title), `not_found` (none), `ambiguous` (several) or `no_board` (no name derived from the employer answers on Ashby, Greenhouse or Lever) |
+| `result` | yes | `found` (exactly one board posting with the same normalised title), `not_found` (none), `ambiguous` (several) or `no_board` (no name derived from the employer answers on Ashby, Greenhouse, Lever, Personio or Recruitee) |
 | `board` | no | The board that answered, such as `greenhouse:example`; empty for `no_board` |
 | `url` | no | The board posting found; only for `found` |
 
-Append-only; a posting is looked up once. Looked up are alert postings whose latest role fit is *fits* or *unsure*, open postings first, newest first, at most `KLARFLUX_ALERT_LOOKUP_MAX_POSTINGS` (default 50) per run. Board names come from the employer only (lower case, legal forms removed, words joined with nothing or a hyphen); a BA title "Employer: Title" names its employer. Titles are compared without gender markers and punctuation. A board that gives no clear answer (server error, no connection) records nothing, and the posting is tried again in a later run. No model call is made for a lookup. A found posting's text is read again from the board when needed and never stored: the posting gets one role fit recheck and one must-have check with it, at most `KLARFLUX_ALERT_TEXTS_MAX_JUDGED` (default 5) per run, and not on a day it already has a role fit or check. The share of `found` among all rows measures hypothesis H15.
+Append-only; a posting is looked up once; a `no_board` result from before 2026-12-18, when Personio and Recruitee were added, is looked up once more (#308). Looked up are alert postings whose latest role fit is *fits* or *unsure*, open postings first, newest first, at most `KLARFLUX_ALERT_LOOKUP_MAX_POSTINGS` (default 50) per run. Board names come from the employer only (lower case, legal forms removed, words joined with nothing or a hyphen); a BA title "Employer: Title" names its employer. Titles are compared without gender markers and punctuation. A board that gives no clear answer (server error, no connection) records nothing, and the posting is tried again in a later run. No model call is made for a lookup. A found posting's text is read again from the board when needed and never stored: the posting gets one role fit recheck and one must-have check with it, at most `KLARFLUX_ALERT_TEXTS_MAX_JUDGED` (default 5) per run, and not on a day it already has a role fit or check. The share of `found` among all rows measures hypothesis H15.
 
 ### `drive_times`
 
@@ -502,12 +504,12 @@ The candidate approves the list and every change to it, so that periods stay com
 | `location` | no | Location as published |
 | `why_fit` | yes | Why the posting fits, in at most 200 characters |
 | `taken_over_on` | yes | Date the run took the line over |
-| `result` | yes | `shown`, `sorted_out_title_rule`, `sorted_out_role_fit`, `sorted_out_must_have`, `sorted_out_location`, `source_not_delivered` or `not_collected` |
+| `result` | yes | `shown`, `sorted_out_title_rule`, `sorted_out_role_fit`, `sorted_out_must_have`, `sorted_out_location`, `sorted_out_level`, `sorted_out_waiting_for_text`, `source_not_delivered` or `not_collected` |
 | `posting_key` | no | The stored posting the line was matched to; empty for `source_not_delivered` and `not_collected` |
 
 Append-only. The skill `recall-probe` appends one JSON line per posting to the recall inbox with the fields `probed_on`, `place_id`, `url`, `title`, `employer`, `location` (may be `null`) and `why_fit`; each run validates every line and takes new ones over once (same `probed_on`, `place_id` and `url`). A line with a missing or unexpected field, a `why_fit` over 200 characters, a `place_id` not in `recall_places` or a date in the future is counted as invalid and not stored.
 
-The result is assigned in code. A line is matched to stored postings by its link (without tracking parameters, fragment, `www.` and trailing slash), otherwise by employer and title normalised as in `alert_lookups`. A matched posting is `shown` when it has a verdict or an application status, or when the shortlist lists it or leaves it out only as a copy of a posting already judged or dealt with. Otherwise the stage that kept it away is the result: `sorted_out_title_rule` (filtered by a keyword rule), `sorted_out_must_have` or `sorted_out_location` (listed in `sorted_out`), or `sorted_out_role_fit` (latest role fit *does not fit*, no *keep*). Of several matched postings, the one that got furthest counts. A matched posting without a role fit yet gives no result: the line waits in the inbox and is taken over once it has one. An unmatched line is `source_not_delivered` when its employer is the name of an active `ats_board` or `career_sitemap` source, or an `ats_board` address names it; otherwise it is `not_collected`.
+The result is assigned in code. A line is matched to stored postings by its link (without tracking parameters, fragment, `www.` and trailing slash), otherwise by employer and title normalised as in `alert_lookups`. A matched posting is `shown` when it has a verdict or an application status, or when the shortlist lists it or leaves it out only as a copy of a posting already judged or dealt with. Otherwise the stage that kept it away is the result: `sorted_out_title_rule` (filtered by a keyword rule), `sorted_out_must_have`, `sorted_out_location`, `sorted_out_level` or `sorted_out_waiting_for_text` (listed in `sorted_out`), or `sorted_out_role_fit` (latest role fit *does not fit*, no *keep*). Of several matched postings, the one that got furthest counts. A matched posting without a role fit yet gives no result: the line waits in the inbox and is taken over once it has one. An unmatched line is `source_not_delivered` when its employer is the name of an active `ats_board` or `career_sitemap` source, or an `ats_board` address names it; otherwise it is `not_collected`.
 
 ### `evaluations`
 

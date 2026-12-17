@@ -19,7 +19,7 @@ Two exclusions, both deterministic (P4):
   country or a region ("Deutschland", "Europe", "verschiedene Arbeitsorte")
   stays unknown and never excludes (P9). Nor does a place whose posting text
   the must-have check has read and found clear: the text is better evidence
-  than the listing.
+  than the listing, unless the text names no work model at all (#308).
 
 - **Level and forward deployed roles (#308).** A technical role with a
   seniority marker in the title is sorted out; a forward deployed role whose
@@ -38,6 +38,7 @@ from enum import StrEnum
 
 from klarflux.level import LEVEL_REASON, WAITING_REASON, forward_deployed, senior_technical
 from klarflux.models import CheckResult, MustHaveCheck, NoGo, NoGoType, Posting, SortedOutItem
+from klarflux.must_have import NOT_STATED
 from klarflux.must_have_facts import Facts, Nearby, WorkMode, compare
 
 
@@ -45,6 +46,8 @@ class Exclusion(StrEnum):
     MUST_HAVE = "must_have"
     LEVEL = "level"
     LOCATION = "location"
+    ROLE_FIT = "role_fit"
+    """Role fit is *does not fit*; listed so that the sample can check it (#308)."""
     WAITING_FOR_TEXT = "waiting_for_text"
     """Not sure enough to sort out: the posting waits for its text (behaviour 5)."""
 
@@ -217,7 +220,9 @@ def excluded(
         elif why := location_conflict(
             posting,
             no_gos,
-            text_clear=check is not None and check.result is CheckResult.CLEAR,
+            text_clear=check is not None
+            and check.result is CheckResult.CLEAR
+            and check.work_mode != NOT_STATED,
             nearby=nearby,
         ):
             found[posting.posting_key] = Excluded(Exclusion.LOCATION, why)

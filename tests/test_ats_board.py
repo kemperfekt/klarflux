@@ -352,3 +352,76 @@ def test_postings_located_outside_the_region_are_skipped_early() -> None:
     step = collect([BOARD], set(), fetcher, TODAY, location_terms=("germany", "berlin"))
     assert [p.location for p in step.postings] == ["Berlin"]
     assert step.skipped == 2
+
+
+# Personio and Recruitee (#308): more employers' boards for alert posting texts
+
+
+PERSONIO_FEED = b"""<?xml version="1.0" encoding="UTF-8"?>
+<workzag-jobs>
+  <position>
+    <id>4711</id>
+    <office>Musterstadt</office>
+    <name>Product Manager (m/w/d)</name>
+    <jobDescriptions>
+      <jobDescription><name>Aufgaben</name>
+        <value><![CDATA[<p>Synthetic duties.</p>]]></value></jobDescription>
+      <jobDescription><name>Profil</name>
+        <value><![CDATA[<ul><li>Synthetic must.</li></ul>]]></value></jobDescription>
+    </jobDescriptions>
+    <createdAt>2026-12-01T09:00:00+00:00</createdAt>
+  </position>
+  <position><id>4712</id><name> </name></position>
+</workzag-jobs>"""
+
+
+def test_personio_feed_gives_postings_with_job_page_and_text() -> None:
+    from klarflux.ats_board import board_url
+
+    target = board_url("personio:example")
+    assert target is not None
+    url, parser = target
+    assert url == "https://example.jobs.personio.de/xml?language=de"
+    (found,) = parser(PERSONIO_FEED)
+    assert found.url == "https://example.jobs.personio.de/job/4711"
+    assert found.title == "Product Manager (m/w/d)"
+    assert found.location == "Musterstadt"
+    assert found.published_on == date(2026, 12, 1)
+    assert "Synthetic duties." in found.text and "Synthetic must." in found.text
+
+
+@pytest.mark.parametrize(
+    "body",
+    [b"<html></html>", b"not xml", b'<!DOCTYPE x [<!ENTITY a "b">]><workzag-jobs/>'],
+)
+def test_unexpected_personio_replies_are_errors(body: bytes) -> None:
+    from klarflux.ats_board import parse_personio
+
+    with pytest.raises(ValueError):
+        parse_personio(body)
+
+
+def test_recruitee_offers_give_postings_with_text() -> None:
+    from klarflux.ats_board import board_url, parse_recruitee
+
+    offers = {
+        "offers": [
+            {
+                "title": "Customer Success Manager",
+                "careers_url": "https://example.recruitee.com/o/customer-success-manager",
+                "location": "Remote",
+                "description": "<p>Synthetic duties.</p>",
+                "requirements": "<p>Synthetic must.</p>",
+                "published_at": "2026-12-02 10:00:00 UTC",
+            },
+            {"title": "", "careers_url": "https://example.recruitee.com/o/x"},
+        ]
+    }
+    assert board_url("recruitee:example") is not None
+    (found,) = parse_recruitee(json.dumps(offers).encode())
+    assert found.url == "https://example.recruitee.com/o/customer-success-manager"
+    assert found.location == "Remote"
+    assert found.published_on == date(2026, 12, 2)
+    assert found.text == "Synthetic duties. Synthetic must."
+    with pytest.raises(ValueError):
+        parse_recruitee(b"[]")
