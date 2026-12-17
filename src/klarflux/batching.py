@@ -23,6 +23,7 @@ from pydantic import ValidationError
 from klarflux.ai import Completion, Model, ModelError, Prices
 from klarflux.answer_array import answer_items
 from klarflux.budget import BUDGET
+from klarflux.invalid_batch import log_invalid_batch
 from klarflux.models import Posting, Source
 from klarflux.storage import Storage
 
@@ -285,5 +286,6 @@ def run_batches[Entry: Numbered](
         if len(answers) < len(batch):
             loop.invalid += len(batch) - len(answers)
             loop.failures[f"{call.step}-invalid-{invalid_kind(completion, answers)}"] += 1
+            log_invalid_batch(call.step, completion, len(batch), len(answers))
         handle(model, batch, texts, answers)
     return loop
