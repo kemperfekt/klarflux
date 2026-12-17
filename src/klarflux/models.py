@@ -763,6 +763,9 @@ class MustHaveCheck(Record):
     verdict: Verdict | None = None
     model: Identifier | None = None
     prompt_version: Count
+    work_mode: Text | None = None
+    """``on_site``, ``hybrid``, ``remote`` or ``not_stated`` as the text says; empty for
+    checks without text and for checks before #308."""
 
     @model_validator(mode="after")
     def _check(self) -> Self:

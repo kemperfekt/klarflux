@@ -278,3 +278,12 @@ def test_sheet_sorted_out_is_rewritten_below_the_header() -> None:
     rows = api.read("sorted_out")
     assert rows[0] == columns(SortedOutItem)
     assert len(rows) == 2
+
+
+def test_a_clear_text_without_work_model_does_not_override_the_listing_place() -> None:
+    """A text that names no work model is no evidence of remote work (#308)."""
+    posting_ = item(1, "Fernstadt")
+    silent = check(1, CheckResult.CLEAR).model_copy(update={"work_mode": "not_stated"})
+    remote = check(1, CheckResult.CLEAR).model_copy(update={"work_mode": "remote"})
+    assert excluded([posting_], [silent], [presence()])[key(1)].reason == PLACE_REASON
+    assert excluded([posting_], [remote], [presence()]) == {}

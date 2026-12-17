@@ -50,8 +50,10 @@ from klarflux.sanitize import clean_text
 from klarflux.shortlist import is_open, latest_role_fits
 from klarflux.storage import Storage
 
-PROMPT_VERSION = 7
-"""Version 7 adds the wildcard: a posting that fits only through a wildcard the role
+PROMPT_VERSION = 8
+"""Version 8 counts a stated must of years of experience the abilities section does
+not show as lacking, not only what it names as lacking (#308, slice 5).
+Version 7 adds the wildcard: a posting that fits only through a wildcard the role
 profile defines is marked ``wildcard`` (spec *Finding postings*, behaviour 6; #308).
 Version 6 judges ability as well as wish: the profile may carry an abilities
 section, a missing core requirement stated in the posting text is *does not fit*,
@@ -86,9 +88,12 @@ Answer for every posting with one of:
   the job. A posting without text is never "fits": a title alone does not show
   enough.
 - "does_not_fit": the role clearly conflicts with the role profile, or the posting
-  text makes a requirement mandatory and central to the role that the abilities
-  section names as lacking, such as years of professional experience in a skill,
-  platform or domain the candidate does not have, or a required degree. Without
+  text makes a requirement mandatory and central to the role that the candidate
+  lacks: the abilities section names it as lacking, or the text requires years of
+  professional experience in a skill, platform, industry, domain or role type that
+  the abilities section does not show, neither as an ability nor as being built
+  up; or a required degree. Such a stated must is a conflict, not something to
+  learn on the job. Without
   text, answer "does_not_fit" only when the title alone clearly conflicts with the
   role profile.
 - "unsure": the posting has no text and its title does not clearly conflict, or
