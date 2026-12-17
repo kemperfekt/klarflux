@@ -17,11 +17,12 @@ from typing import Any
 from klarflux import settings
 from klarflux.budget import BUDGET, CAP_REACHED, cap_reached_notice, month_to_date, warning
 from klarflux.fetching import DEADLINE, NOTICE_TIME_LIMIT
+from klarflux.health import Context, Finding, retrieval_findings, summary_row
 from klarflux.models import Run
 from klarflux.posting_texts import Reader, run_texts
 from klarflux.retrieval import Retrieval, retrieve
-from klarflux.run_log import Report, build_run, now
-from klarflux.run_steps import STEPS, Phase
+from klarflux.run_log import Report, build_run, now, run_trigger
+from klarflux.run_steps import STEPS, Phase, findings
 from klarflux.storage import Storage
 
 Factory = Callable[..., Any]
@@ -52,6 +53,8 @@ class Outcome:
     """True where the run's time limit for fetching skipped remaining fetches (#231)."""
     budget: list[str] = field(default_factory=list)
     """The notice on the month's AI cost from 80 % of the cap on, or that it is used up (#23)."""
+    health: list[Finding] = field(default_factory=list)
+    """Steps that delivered nothing they should have (#308)."""
 
     def reports(self, phases: Sequence[Phase] = tuple(Phase)) -> list[tuple[str, Report]]:
         return reports(self.steps, phases)
@@ -59,13 +62,15 @@ class Outcome:
     @property
     def summary_rows(self) -> dict[str, str]:
         """Status rows of the steps for the run summary (#249)."""
-        return {label: v for _, r in self.reports() for label, v in r.summary.items()}
+        rows = {label: v for _, r in self.reports() for label, v in r.summary.items()}
+        return {**summary_row(self.health), **rows}
 
     @property
     def notices(self) -> list[str]:
         limit = [NOTICE_TIME_LIMIT] if self.fetch_time_limit_reached else []
         steps = (n for _, r in self.reports() for n in r.notices)
-        return [*self.settings, *self.budget, *limit, *steps]
+        health = (f.notice for f in self.health)
+        return [*health, *self.settings, *self.budget, *limit, *steps]
 
 
 def _run_phase(
@@ -149,16 +154,24 @@ def run_and_log(
         run = build_run(retrieved, started_at, clock(), failure, reported, queried)
         storage.append_run(run)
         raise
+    context = Context(result, run_trigger(), bool(capped), DEADLINE.reached)
+    ran = {name for name, factory in factories.items() if factory}
+    health = [*retrieval_findings(context), *findings(steps, ran, context)]
     run = build_run(
         result,
         started_at,
         clock(),
-        reports=[*capped, *(r for _, r in reports(steps))],
+        reports=[*capped, *(r for _, r in reports(steps)), _health_report(health)],
         sources_queried=_sources_queried(result, steps),
     )
     storage.append_run(run)
     budget = [cap_reached_notice(spent, cap)] if capped else warning(spent + run.cost_eur, cap)
-    return Outcome(result, run, steps, settings.notices(env), DEADLINE.reached, budget)
+    return Outcome(result, run, steps, settings.notices(env), DEADLINE.reached, budget, health)
+
+
+def _health_report(health: Sequence[Finding]) -> Report:
+    """Each finding is an error type of the run, so the run is ``partial`` (#308)."""
+    return Report(errors={f.error_type: 1 for f in health})
 
 
 def _collectors(steps: Mapping[str, Any]) -> list[Any]:

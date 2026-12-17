@@ -11,7 +11,7 @@ only the run has.
 from __future__ import annotations
 
 import os
-from collections.abc import Callable
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
 from enum import StrEnum
@@ -21,7 +21,13 @@ from klarflux.alert_texts import AlertTextStep
 from klarflux.ats_board import BoardStep
 from klarflux.career_sitemap import SitemapStep
 from klarflux.drive_times import DriveTimeStep
-from klarflux.must_have_step import MustHaveStep
+from klarflux.health import Context, Finding
+from klarflux.must_have_step import (
+    STATUS_NO_GOS,
+    STATUS_NO_MODEL,
+    STATUS_NOT_STARTED,
+    MustHaveStep,
+)
 from klarflux.posting_texts import Reader
 from klarflux.recall_probe import RecallStep
 from klarflux.role_fit import Step
@@ -61,6 +67,8 @@ class StepEntry:
     report: Callable[[Any], Report]
     default: Callable[..., Any] | None = None
     """The factory a scheduled run uses."""
+    health: Callable[[Any, Context], Sequence[Finding]] | None = None
+    """The step's health rule (#308): what it should have delivered, given the run's inputs."""
 
     @property
     def event(self) -> str:
@@ -373,6 +381,71 @@ def _source_status(s: SourceStatusStep) -> Report:
     )
 
 
+def _role_fit_health(s: Step, c: Context) -> list[Finding]:
+    if c.retrieval.passed and not s.classified and not s.errors and not c.ai_capped:
+        return [
+            Finding(
+                "role-fit-nothing-classified",
+                f"Health check: role fit classified no posting although {c.retrieval.passed} "
+                "new postings passed the filters.",
+            )
+        ]
+    return []
+
+
+def _must_have_health(s: MustHaveStep, c: Context) -> list[Finding]:
+    if s.errors or c.ai_capped:
+        return []
+    if c.scheduled and s.status in (STATUS_NOT_STARTED, STATUS_NO_GOS, STATUS_NO_MODEL):
+        return [
+            Finding(
+                "must-have-skipped",
+                "Health check: the must-have check was skipped in a scheduled run, "
+                "so postings with a no-go can reach the shortlist.",
+            )
+        ]
+    if s.due and not s.checked:
+        return [
+            Finding(
+                "must-have-nothing-checked",
+                f"Health check: the must-have check checked no posting although {s.due} were due.",
+            )
+        ]
+    return []
+
+
+def _alert_text_health(s: AlertTextStep, c: Context) -> list[Finding]:
+    if s.errors:
+        return []
+    if c.alert_postings_found and not s.alert_postings:
+        return [
+            Finding(
+                "alert-texts-sees-no-alert-postings",
+                f"Health check: the alert text lookup sees no alert posting although today's "
+                f"alerts held {c.alert_postings_found}.",
+            )
+        ]
+    if s.due and not s.tried and not s.postponed and not c.time_limit:
+        return [
+            Finding(
+                "alert-texts-nothing-looked-up",
+                f"Health check: the alert text lookup looked up no posting although {s.due} "
+                "were due.",
+            )
+        ]
+    return []
+
+
+def findings(steps: Mapping[str, Any], ran: set[str], context: Context) -> list[Finding]:
+    """Health findings of every step that ran and has a rule, in running order."""
+    return [
+        finding
+        for entry in STEPS
+        if entry.health is not None and entry.name in ran and entry.name in steps
+        for finding in entry.health(steps[entry.name], context)
+    ]
+
+
 STEPS: tuple[StepEntry, ...] = (
     StepEntry("sources", "sources", Phase.INTAKE, SourceStep, _sources, source_step),
     StepEntry("sitemaps", "sitemaps", Phase.COLLECT, SitemapStep, _sitemaps, sitemap_step),
@@ -380,10 +453,26 @@ STEPS: tuple[StepEntry, ...] = (
     StepEntry(
         "drive_times", "drive_times", Phase.ASSESS, DriveTimeStep, _drive_times, drive_time_step
     ),
-    StepEntry("must_have", "must_have", Phase.TEXTS, MustHaveStep, _must_have, must_have_step),
-    StepEntry("role_fit", "role_fit", Phase.TEXTS, Step, _role_fit, role_fit_step),
     StepEntry(
-        "alert_texts", "alert_texts", Phase.ASSESS, AlertTextStep, _alert_texts, alert_text_step
+        "must_have",
+        "must_have",
+        Phase.TEXTS,
+        MustHaveStep,
+        _must_have,
+        must_have_step,
+        _must_have_health,
+    ),
+    StepEntry(
+        "role_fit", "role_fit", Phase.TEXTS, Step, _role_fit, role_fit_step, _role_fit_health
+    ),
+    StepEntry(
+        "alert_texts",
+        "alert_texts",
+        Phase.ASSESS,
+        AlertTextStep,
+        _alert_texts,
+        alert_text_step,
+        _alert_text_health,
     ),
     StepEntry("verdicts", "verdicts", Phase.ASSESS, VerdictStep, _verdicts, verdict_step),
     StepEntry(

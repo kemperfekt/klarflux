@@ -55,6 +55,10 @@ class AlertTextStep:
 
     tried: int = 0
     found: int = 0
+    alert_postings: int = 0
+    """Alert postings the step sees in the sheet, for the health check (#308)."""
+    due: int = 0
+    """Postings due for a lookup in this run, within its cap (#308)."""
     postponed: int = 0
     judged: int = 0
     cost_eur: Decimal = Decimal(0)
@@ -145,7 +149,10 @@ def run_step(
     boards = Boards(fetcher or UrlFetcher(delay_seconds=delay))
     new: list[AlertLookup] = []
     texts: dict[str, str] = {}
-    for posting in to_look_up(state)[: settings.value(env, settings.ALERT_LOOKUP_MAX_POSTINGS)]:
+    due = to_look_up(state)[: settings.value(env, settings.ALERT_LOOKUP_MAX_POSTINGS)]
+    step.alert_postings = len(state.postings)
+    step.due = len(due)
+    for posting in due:
         if DEADLINE.expired():
             break
         try:

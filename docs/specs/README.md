@@ -17,4 +17,4 @@ Each spec states goal, behaviour, metrics and acceptance criteria. A spec is app
 | Spec | Status |
 | --- | --- |
 | [Approaching companies](approaching-companies.md) | Approved 2026-12-17 |
-| [Finding postings](finding-postings.md) | Proposed |
+| [Finding postings](finding-postings.md) | Approved |

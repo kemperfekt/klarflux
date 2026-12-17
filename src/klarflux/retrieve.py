@@ -112,6 +112,7 @@ def main(
     report(outcome.result, invalid_rows=invalid_rows, foreign_tabs=foreign_tabs)
     for event, step_report in outcome.reports(AFTER_RETRIEVAL):
         log_event(event, **step_report.log)
+    log_event("postings.health", findings=len(outcome.health))
     write_summary(
         outcome.run,
         handed_over=outcome.result.handed_over,

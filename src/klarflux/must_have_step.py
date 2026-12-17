@@ -75,6 +75,8 @@ class MustHaveStep:
     checked: int = 0
     conflicts: int = 0
     without_text: int = 0
+    due: int = 0
+    """Postings due for a check in this run, within its cap (#308)."""
     cost_eur: Decimal = Decimal(0)
     max_output_tokens: int = 0
     """Largest answer of a batch in tokens; shows how close answers come to the limit."""
@@ -180,6 +182,7 @@ def run_step(
         return step
 
     limit = settings.value(env, settings.MUST_HAVE_MAX_POSTINGS)
+    step.due = len(todo[:limit])
     try:
         outcome = check(
             todo[:limit],
