@@ -236,3 +236,42 @@ Status: **open** (being tested), **confirmed**, **refuted**, **adapted** (change
 | **Review points** | After one final period with a keyword alert running next to the natural-language alerts. |
 | **Status** | Open |
 | **Result** | — |
+
+### H19 — A non-linear CV causes early rejections despite meeting the requirements
+
+| | |
+| --- | --- |
+| **Statement** | Applications are rejected in the first CV screen mainly because the candidate's career changes roles along one thread instead of climbing within one role, not because requirements are missing. |
+| **Origin** | The candidate's assessment on 2026-12-17: 8 of 13 applications since 2026-11-23 rejected without a reason, mostly 4 to 8 days after sending. |
+| **Used in** | [Spec: Approaching companies](specs/approaching-companies.md) |
+| **Signals for** | Early rejections for postings whose requirements the inventory covers; interviews where a stated problem, not a title, matched. |
+| **Signals against** | Rejections explained by other causes (missing must, gap in the CV, location, pay); the same share of rejections for postings that match his last titles. |
+| **Review points** | After 10 further rejections: share of rejections with a covered must and a title unlike his last stations. |
+| **Status** | Open |
+| **Result** | — |
+
+### H20 — Approaching the problem owner leads to conversations more often than applying to postings
+
+| | |
+| --- | --- |
+| **Statement** | A short message to the person who owns a problem the candidate solves, at a company with a dated signal of that problem, leads to a call more often than an application to a posting leads to an interview. |
+| **Origin** | Spec *Approaching companies*, 2026-12-17. |
+| **Used in** | [Spec: Approaching companies](specs/approaching-companies.md) |
+| **Signals for** | Replies and calls from approached companies; calls that lead to a role cut for the candidate. |
+| **Signals against** | Few replies; replies that point back to the posting process. |
+| **Review points** | After 20 approached companies. |
+| **Status** | Open |
+| **Result** | — |
+
+### H21 — A technical entry role at an AI company is a viable path in
+
+| | |
+| --- | --- |
+| **Statement** | AI companies hire the candidate into a technical entry role at lower pay because of his combination of abilities, and he can grow into it. |
+| **Origin** | The candidate's wish on 2026-12-17 to accept a technical entry role at AI companies, including start-ups. |
+| **Used in** | [Spec: Approaching companies](specs/approaching-companies.md), segment S3 |
+| **Signals for** | Calls with AI companies about entry roles; entry roles that ask for first experience rather than years. |
+| **Signals against** | Conversations end on a recent degree or years of production coding as a condition, or on pay the candidate cannot accept. |
+| **Review points** | After 5 approached AI companies in segment S3. |
+| **Status** | Open |
+| **Result** | — |

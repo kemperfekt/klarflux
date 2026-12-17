@@ -18,3 +18,16 @@ def fresh_run_limits() -> Iterator[None]:
     yield
     BUDGET.stop()
     DEADLINE.stop()
+
+
+@pytest.fixture(autouse=True)
+def no_network(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Keep the real fetcher off the network; tests that need answers patch it."""
+    import urllib.error
+
+    from klarflux import fetching
+
+    def offline(*args: object, **kwargs: object) -> object:
+        raise urllib.error.URLError("offline in tests")
+
+    monkeypatch.setattr(fetching.OPENER, "open", offline)
