@@ -19,6 +19,8 @@ ANTHROPIC_VERSION = "vertex-2023-10-16"
 ANTHROPIC_API_URL = "https://api.anthropic.com/v1/messages"
 ANTHROPIC_API_VERSION = "2023-06-01"
 DEFAULT_MODEL = "claude-haiku-5-5"
+REQUEST_TIMEOUT = 300
+"""Seconds; a batch with thinking can take longer than two minutes to answer."""
 DEFAULT_REGION = "eu"
 
 
@@ -146,7 +148,7 @@ class VertexClaude:
             "messages": [{"role": "user", "content": prompt}],
         }
         response = session.post(
-            endpoint(self.project, self.region, self.model), json=body, timeout=120
+            endpoint(self.project, self.region, self.model), json=body, timeout=REQUEST_TIMEOUT
         )
         if response.status_code != 200:
             raise ModelError(
@@ -190,7 +192,7 @@ class AnthropicClaude:
                 "system": system,
                 "messages": [{"role": "user", "content": prompt}],
             },
-            timeout=120,
+            timeout=REQUEST_TIMEOUT,
         )
         if response.status_code != 200:
             raise ModelError(

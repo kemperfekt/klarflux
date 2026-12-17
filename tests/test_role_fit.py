@@ -503,7 +503,7 @@ def test_a_cut_off_batch_keeps_the_answers_before_the_cut() -> None:
 
 
 def test_every_answer_of_a_full_batch_has_room() -> None:
-    assert MAX_TOKENS >= BATCH_SIZE * 400
+    assert MAX_TOKENS >= BATCH_SIZE * 1000  # thinking counts against the limit
 
 
 def test_postings_without_a_valid_answer_are_judged_again_the_same_day() -> None:

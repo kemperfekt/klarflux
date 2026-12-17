@@ -60,10 +60,13 @@ section, a missing core requirement stated in the posting text is *does not fit*
 and a posting without text is never *fits* (#215). Version 4 restored the prompt
 of version 2; version 3 asked for a priority and turned whole batches invalid (#125)."""
 BATCH_SIZE = 20
-TOKENS_PER_ANSWER = 400
-"""Room for one answer: about 60 tokens as compact JSON, more when the model
-indents fields or writes a longer reason, with headroom. With 200 tokens per
-answer, batches were cut off and lost (rc.2)."""
+TOKENS_PER_ANSWER = 1000
+"""Room for one answer, including the model's thinking: the default model thinks
+before it answers, and thinking counts against ``max_tokens``. The answer itself
+is about 60 tokens as compact JSON. With prompt version 8, a batch of 14 used all
+8,000 tokens for 2,454 characters of answer (``role_fit.invalid_batch``,
+2026-12-17), so 400 per answer cut batches off. With 200, batches were cut off
+in rc.2. Only the tokens written are paid."""
 MAX_TOKENS = BATCH_SIZE * TOKENS_PER_ANSWER
 """Only the tokens written are paid; a cut-off answer loses the postings after the cut."""
 
