@@ -72,6 +72,7 @@ Measured in a pilot of 20 approached companies, at most 4 weeks:
 ## Decisions
 
 - **S3 scope** (owner, 2026-12-17): segment S3 is served by direct approach only. The finding spec's wildcard and forward deployed rules stay unchanged; the cut of an entry role is clarified in the conversation.
+- **Network** (owner, 2026-12-17): the candidate's network belongs to this channel as a further source of companies, next to discovery. Spike 0012 (#296) is aligned with this spec; its method is open (see *Open points*).
 
 ## Order and freeze
 
@@ -79,7 +80,7 @@ The pilot runs in sessions without code and without changes to the daily run, so
 
 ## Open points
 
-- **Network spike.** Spike 0012 (#296) becomes the entry route *contact exists* of this channel instead of a separate source channel.
+- **Network data.** It is not yet known which data the candidate's LinkedIn network yields; today the employer of a contact is not visible to him. How network employers enter the register is decided after he has checked this.
 
 ## Out of scope
 
