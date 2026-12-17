@@ -211,6 +211,8 @@ class RoleFitResult(Record):
     profile_version: Text
     priority: Priority | None = None
     """Only written by prompt version 3 (#123) and no longer used (#125)."""
+    wildcard: bool = False
+    """Fits only through the wildcard of the role profile (prompt version 7, #308)."""
 
     @property
     def valid(self) -> bool:
@@ -554,6 +556,8 @@ class ShortlistItem(Record):
     copies: Annotated[int, Field(ge=1)] | None = None
     must_have: CheckResult | None = None
     """The latest must-have check; empty while no AI check of the posting exists."""
+    wildcard: bool = False
+    """Role fit marks the posting as a wildcard of the role profile (#308)."""
 
 
 # Role names (#143)

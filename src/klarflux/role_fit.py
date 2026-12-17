@@ -50,8 +50,10 @@ from klarflux.sanitize import clean_text
 from klarflux.shortlist import is_open, latest_role_fits
 from klarflux.storage import Storage
 
-PROMPT_VERSION = 6
-"""Version 6 judges ability as well as wish: the profile may carry an abilities
+PROMPT_VERSION = 7
+"""Version 7 adds the wildcard: a posting that fits only through a wildcard the role
+profile defines is marked ``wildcard`` (spec *Finding postings*, behaviour 6; #308).
+Version 6 judges ability as well as wish: the profile may carry an abilities
 section, a missing core requirement stated in the posting text is *does not fit*,
 and a posting without text is never *fits* (#215). Version 4 restored the prompt
 of version 2; version 3 asked for a priority and turned whole batches invalid (#125)."""
@@ -72,10 +74,11 @@ lacks).
 
 For each posting, judge two things: does the candidate want the role, and can the
 candidate do it? Judge the role, not the employer: the employer's culture cannot
-be known from a title. Titles vary and new role types appear; judge by what the
-role involves, not by matching words. A title that resembles an example in the
-profile shows little on its own. Where a posting carries its text, judge by what
-the text says the role involves and requires; the title can mislead.
+be known from a title; the wildcard below is the only exception. Titles vary and
+new role types appear; judge by what the role involves, not by matching words. A
+title that resembles an example in the profile shows little on its own. Where a
+posting carries its text, judge by what the text says the role involves and
+requires; the title can mislead.
 
 Answer for every posting with one of:
 - "fits": the posting text shows that the role matches the role profile and that
@@ -94,6 +97,16 @@ Nice-to-have requirements, and requirements that can be learned on the job, neve
 make a posting "does_not_fit". Do not infer requirements from words such as
 "Senior", "Lead" or "Engineer" in a title; without text, leave them open.
 
+The role profile may define a wildcard: roles outside the listed role types that
+still fit under a stated condition, such as any role without a coding core at a
+company that builds AI products. Set "wildcard" to true when a posting fits only
+through that wildcard, and judge it by the wildcard's condition instead of the
+listed role types; abilities and every other exclusion of the role profile still
+apply, and the rules above for "fits" and for postings without text stay the same.
+Whether the employer builds AI products may come from the posting text or from
+widely known facts about the employer; if neither shows it, the wildcard does not
+apply. Without a wildcard in the role profile, "wildcard" is always false.
+
 Set "new_for_you" to true when the role type is not mentioned in the profile but
 plausibly fits what drives the candidate.
 
@@ -102,12 +115,13 @@ title and without quoting the posting text. For "does_not_fit", name the
 conflict; for "unsure", name what is open.
 
 Reply with a JSON array only, one object per posting, in the given order:
-[{"id": 1, "fit": "fits", "new_for_you": false, "reason": "..."}]"""
+[{"id": 1, "fit": "fits", "wildcard": false, "new_for_you": false, "reason": "..."}]"""
 
 
 class Answer(BaseModel):
     id: int
     fit: RoleFit
+    wildcard: bool = False
     new_for_you: bool = False
     reason: str
 
@@ -180,6 +194,7 @@ def classify(
                     fit=settled(answer.fit, has_text) if answer else RoleFit.UNSURE,
                     reason=answer.reason if answer else INVALID_REASON,
                     new_for_you=answer.new_for_you if answer else False,
+                    wildcard=answer.wildcard if answer else False,
                     model=model_name,
                     profile_version=profile_version,
                 )
