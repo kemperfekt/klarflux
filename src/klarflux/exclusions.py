@@ -21,6 +21,10 @@ Two exclusions, both deterministic (P4):
   the must-have check has read and found clear: the text is better evidence
   than the listing.
 
+- **Level and forward deployed roles (#308).** A technical role with a
+  seniority marker in the title is sorted out; a forward deployed role whose
+  text has not been checked waits for its text (``klarflux.level``).
+
 The shortlist applies the exclusions only while the candidate's latest verdict
 is not *keep*: a decision of the candidate always wins (P1).
 """
@@ -32,13 +36,17 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from enum import StrEnum
 
+from klarflux.level import LEVEL_REASON, WAITING_REASON, forward_deployed, senior_technical
 from klarflux.models import CheckResult, MustHaveCheck, NoGo, NoGoType, Posting, SortedOutItem
 from klarflux.must_have_facts import Facts, Nearby, WorkMode, compare
 
 
 class Exclusion(StrEnum):
     MUST_HAVE = "must_have"
+    LEVEL = "level"
     LOCATION = "location"
+    WAITING_FOR_TEXT = "waiting_for_text"
+    """Not sure enough to sort out: the posting waits for its text (behaviour 5)."""
 
 
 LOCATION_REASON = "On-site or hybrid outside the home region, according to the listing."
@@ -196,7 +204,7 @@ def excluded(
     no_gos: Sequence[NoGo],
     nearby: Nearby | None = None,
 ) -> Mapping[str, Excluded]:
-    """Postings with a must-have conflict or a workplace conflict, by posting key."""
+    """Postings with a must-have, level or workplace conflict, or waiting for text, by key."""
     latest = latest_checks(checks)
     found: dict[str, Excluded] = {}
     for posting in postings:
@@ -204,6 +212,8 @@ def excluded(
         if check is not None and check.result is CheckResult.CONFLICT:
             reason = check.reason or "Conflict with a no-go."
             found[posting.posting_key] = Excluded(Exclusion.MUST_HAVE, reason)
+        elif senior_technical(posting.title):
+            found[posting.posting_key] = Excluded(Exclusion.LEVEL, LEVEL_REASON)
         elif why := location_conflict(
             posting,
             no_gos,
@@ -211,6 +221,8 @@ def excluded(
             nearby=nearby,
         ):
             found[posting.posting_key] = Excluded(Exclusion.LOCATION, why)
+        elif forward_deployed(posting.title) and (check is None or check.model is None):
+            found[posting.posting_key] = Excluded(Exclusion.WAITING_FOR_TEXT, WAITING_REASON)
     return found
 
 

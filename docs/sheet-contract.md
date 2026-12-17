@@ -188,6 +188,8 @@ Every posting that passed coarse qualification is handed over exactly once. A ru
 | `in_progress_entries` | no | Number of kept postings written to `in_progress` (#280) |
 | `recall_lines_taken_over` | no | Lines of the recall inbox taken over into `recall_probes` (#285) |
 | `recall_lines_invalid` | no | Lines of the recall inbox that are invalid and were not taken over (#285) |
+| `level_excluded` | no | Open postings left out of the shortlist because they are technical roles with Senior, Lead, Staff or Principal in the title (#308) |
+| `waiting_for_text` | no | Open forward deployed postings left out of the shortlist until their text has been checked (#308) |
 
 Every run that reaches the sheet appends exactly one row, also when it fails after it has started (`status` `failed`, with the counts and AI cost known up to the failure, then the workflow fails; #200). `partial` means some messages could not be read. If the sheet cannot be reached at all, no row is written and the failed workflow is the signal. `run_id` is `gh-<run>-<attempt>` for GitHub Actions runs.
 
@@ -285,7 +287,7 @@ Same columns as `shortlist`. Every run replaces all rows below the header with t
 | `url` | yes | Address of the posting |
 | `found_on` | yes | Date the posting was first found |
 | `posting_key` | yes | Posting the entry belongs to |
-| `exclusion` | yes | `must_have` or `location` |
+| `exclusion` | yes | `must_have`, `level`, `location` or `waiting_for_text` (not sorted out for good: the posting returns once its text is checked) |
 
 Every run replaces all rows below the header, newest found first. The candidate brings a posting back with the verdict `keep`; it is then listed in `in_progress` (P1, #280). Postings are never deleted from the posting inventory.
 

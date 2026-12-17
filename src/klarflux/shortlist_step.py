@@ -32,6 +32,8 @@ class ShortlistStep:
     copies_merged: int = 0
     must_have_excluded: int = 0
     location_excluded: int = 0
+    level_excluded: int = 0
+    waiting_for_text: int = 0
     notices: list[str] = field(default_factory=list)
 
 
@@ -80,4 +82,6 @@ def run_step(storage: Storage) -> ShortlistStep:
         step.notices.append(NOTICE_SORTED_OUT_FAILED)
     step.must_have_excluded = selection.excluded[Exclusion.MUST_HAVE]
     step.location_excluded = selection.excluded[Exclusion.LOCATION]
+    step.level_excluded = selection.excluded[Exclusion.LEVEL]
+    step.waiting_for_text = selection.excluded[Exclusion.WAITING_FOR_TEXT]
     return step
