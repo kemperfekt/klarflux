@@ -22,6 +22,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- Diagnosis of invalid batch answers: a batch that leaves postings without a valid answer now logs one line `<step>.invalid_batch` with counts only (batch size, answers, output tokens, whether the token limit was hit, characters before and after the JSON array). The manual run of 2026-12-17 with role fit prompt version 8 lost 13 answers to one cut-off batch; the cause cannot be seen from the log today.
 - The recall step had no result for the exclusions `level` and `waiting_for_text` added the same day and would have failed on such a posting; they now count as `sorted_out_level` and `sorted_out_waiting_for_text` (#308).
 - Alert posting texts (#216): the step `alert_texts` took its alert sources from the source register, where the LinkedIn and BA alert sources are not listed, so it never looked up a posting (`tried=0` since 2026-12-12) and alert postings stayed *unsure* without text. The step now takes the alert source IDs from the alert parsers in code.
 - A run failed with Google Sheets error 429 (read quota per minute) once the recall inbox was configured: the recall step read twelve tabs even for an inbox without lines. It now reads no tab while the inbox holds no lines, reads the postings once, and every sheet read retries on 429 and server errors with exponential backoff (#285).
