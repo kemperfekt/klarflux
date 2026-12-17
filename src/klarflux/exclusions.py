@@ -242,3 +242,25 @@ def sorted_out(entries: Iterable[tuple[Posting, Excluded]]) -> list[SortedOutIte
         for posting, why in entries
     ]
     return sorted(items, key=lambda i: (-i.found_on.toordinal(), i.posting_key))
+
+
+def workplaces(postings: Iterable[Posting]) -> list[str]:
+    """Places named by listings that may mean presence, newest found first, once each."""
+    found: dict[str, str] = {}
+    for posting in sorted(postings, key=lambda p: (-p.found_on.toordinal(), p.posting_key)):
+        location = posting.location
+        if not location or listing_work_mode(location) is WorkMode.REMOTE:
+            continue
+        if not names_place(location):
+            continue
+        place = listing_place(location)
+        if place:
+            found.setdefault(place_key(place), place)
+    return list(found.values())
+
+
+def place_key(place: str) -> str:
+    """The cache key of a place: without parentheses, spaces collapsed, case folded."""
+    plain = listing_place(place) or place
+    words = " ".join(plain.replace("(", " ").replace(")", " ").split())
+    return words.strip(" ,;.").casefold()
