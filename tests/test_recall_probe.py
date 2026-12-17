@@ -320,7 +320,8 @@ def test_paused_source_or_other_employer_is_not_collected() -> None:
 def test_posting_without_role_fit_waits() -> None:
     storage = store(postings=[stored(1)])
     step = run_step(storage, TODAY, ENV, inbox(line()))
-    assert (step.taken_over, step.waiting, storage.probes, storage.evaluations) == (0, 1, [], [])
+    assert (step.taken_over, step.waiting, storage.probes) == (0, 1, [])
+    assert storage.evaluation_rows == []
     storage.role_fits.append(fit(1))
     later = run_step(storage, TODAY, ENV, inbox(line()))
     assert later.taken_over == 1
@@ -393,8 +394,8 @@ def test_measures_per_probe_date() -> None:
         line(url="https://elsewhere.example.net/7", employer="Unknown Example"),
     )
     step = run_step(storage, TODAY, ENV, inbox(*lines))
-    rows = {(r.subject, r.metric): r for r in storage.evaluations}
-    assert step.evaluation_rows == len(storage.evaluations) == 3 * 11
+    rows = {(r.subject, r.metric): r for r in storage.evaluation_rows}
+    assert step.evaluation_rows == len(storage.evaluation_rows) == 3 * 11
     found = rows[("all", "probe_found_count")]
     assert (found.value, found.n, found.touchpoint, found.arm) == (
         Decimal(3),
@@ -423,8 +424,8 @@ def test_date_with_waiting_lines_is_not_final() -> None:
     storage = store(postings=[stored(1)])
     other = line(url="https://elsewhere.example.net/7", employer="Unknown Example")
     run_step(storage, TODAY, ENV, inbox(line(), other))
-    assert storage.evaluations
-    assert not any(r.final for r in storage.evaluations)
+    assert storage.evaluation_rows
+    assert not any(r.final for r in storage.evaluation_rows)
 
 
 # Run log
@@ -434,8 +435,19 @@ def test_run_log_fields() -> None:
     entry = next(e for e in STEPS if e.name == "recall")
     step = run_step(store(), TODAY, ENV, inbox(line(), "not json"))
     report = entry.report(step)
-    assert dict(report.fields) == {"recall_lines_taken_over": 1, "recall_lines_invalid": 1}
-    assert set(report.log) == {"taken_over", "invalid", "waiting", "evaluation_rows", "notices"}
+    assert dict(report.fields) == {
+        "recall_lines_taken_over": 1,
+        "recall_lines_invalid": 1,
+        "sample_lines_taken_over": 0,
+    }
+    assert set(report.log) == {
+        "taken_over",
+        "samples_taken_over",
+        "invalid",
+        "waiting",
+        "evaluation_rows",
+        "notices",
+    }
     assert "recall_lines_taken_over" in Run.model_fields
 
 

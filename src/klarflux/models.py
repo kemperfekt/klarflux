@@ -476,6 +476,7 @@ class Run(Record):
     level_excluded: Count = 0
     waiting_for_text: Count = 0
     role_fit_excluded: Count = 0
+    sample_lines_taken_over: Count = 0
 
     @model_validator(mode="after")
     def _check(self) -> Self:
@@ -529,6 +530,8 @@ class SortedOutItem(Record):
     found_on: date
     posting_key: Text
     exclusion: Text
+    sample_week: Text | None = None
+    """ISO week when the row is in that week's sample to check (#308)."""
 
 
 class ShortlistItem(Record):

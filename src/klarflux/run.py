@@ -101,7 +101,7 @@ def _final_steps(
     for c in collectors:
         failed.update(c.failed)
     return {
-        "shortlist": rank(storage),
+        "shortlist": rank(storage, today),
         "source_status": status(storage, today, known_before, attempted, failed),
     }
 
