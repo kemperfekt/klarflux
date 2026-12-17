@@ -4,11 +4,12 @@ This document describes how work flows from an idea to a merged change. It appli
 
 ## Workflow overview
 
+0. **Spec:** Work belongs to a stage spec in [`docs/specs/`](docs/specs/README.md) approved by the owner. Owner requests enter as `intake` issues and are assessed against the specs first.
 1. **Backlog:** Work starts as a GitHub issue — a user story, an enabler or a bug — using the issue templates.
 2. **Ready:** An issue is picked up only when it meets the Definition of Ready.
 3. **Branch:** Create a short-lived branch from `main`, named `<type>/<issue-number>-<short-description>`, e.g. `feat/12-extract-requirements`.
 4. **Pull request:** Open a pull request that references the issue (`Closes #12`) and completes the checklist from the PR template.
-5. **Review and merge:** The change is merged into `main` via squash merge once CI is green and the Definition of Done is met. Fixes and enablers without deviation or raised risk merge automatically; stories with user-facing behaviour, ADRs, rule changes and pull requests with a deviation or raised risk are merged by the owner (see CLAUDE.md, *Merging*). `main` is always releasable.
+5. **Review and merge:** The change is merged into `main` via squash merge once CI is green and the Definition of Done is met. Pull requests that implement an approved spec without deviation merge without the owner; specs, ADRs, rule changes and deviations from a spec wait for the owner (see CLAUDE.md, *Merging*). `main` is always releasable.
 
 ## Issue types
 
@@ -34,6 +35,7 @@ An issue is ready when:
 - [ ] Dependencies on other issues are known.
 - [ ] Open questions that would change the solution are answered.
 - [ ] It requires no real personal data for implementation or testing.
+- [ ] It traces to an approved spec, or is a fix for a failed run.
 
 ## Definition of Done
 
@@ -48,7 +50,7 @@ A change is done when:
 - [ ] Decisions that are hard to reverse are recorded as an ADR; other decisions are recorded in the issue or pull request.
 - [ ] README, glossary and affected docs are updated.
 - [ ] User-visible changes are recorded in `CHANGELOG.md`.
-- [ ] The owner has accepted the result for user stories with user-facing behaviour.
+- [ ] The stage's metrics are measured after the merge; the owner accepts stages, not single stories.
 
 ## Local development
 
