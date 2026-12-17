@@ -10,4 +10,6 @@ Stages:
 
 Each spec states goal, behaviour, metrics and acceptance criteria. A spec is approved by merging it with the owner's approval. Changes to an approved spec need the owner's approval too. Owner requests that are not yet in a spec are kept as issues with the label `intake`.
 
-No spec is approved yet.
+| Spec | Status |
+| --- | --- |
+| [Finding postings](finding-postings.md) | Proposed |
