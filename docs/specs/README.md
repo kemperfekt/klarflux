@@ -1,0 +1,13 @@
+# Specs
+
+Klarflux is developed spec-driven. The owner, as product owner, approves one spec per stage; the session, as development team, plans, builds, merges and operates within it (see CLAUDE.md, *Roles* and *Merging*).
+
+Stages:
+
+- **Finding postings:** collection, filters, AI judgement and shortlist.
+- **Application documents:** from posting requirements and the experience inventory to CV and cover letter.
+- **Operation:** daily run, health check and reporting.
+
+Each spec states goal, behaviour, metrics and acceptance criteria. A spec is approved by merging it with the owner's approval. Changes to an approved spec need the owner's approval too. Owner requests that are not yet in a spec are kept as issues with the label `intake`.
+
+No spec is approved yet.
