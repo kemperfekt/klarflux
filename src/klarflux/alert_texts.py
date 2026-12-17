@@ -26,6 +26,7 @@ from decimal import Decimal
 from klarflux import settings
 from klarflux.ai import Model, ModelError, Prices
 from klarflux.alert_lookup import Boards, Unreachable, look_up, text_of
+from klarflux.alerts import PARSERS
 from klarflux.drive_times import stored_nearby
 from klarflux.fetching import DEADLINE, Fetcher, TimeLimitReached, UrlFetcher
 from klarflux.google_drive import Document
@@ -35,7 +36,6 @@ from klarflux.models import (
     LookupResult,
     Posting,
     RoleFit,
-    SourceType,
     Verdict,
     latest_verdicts,
 )
@@ -75,7 +75,8 @@ class State:
 
 
 def read_state(storage: Storage, today: date) -> State:
-    sources = {s.source_id for s in storage.active_sources() if s.type is SourceType.EMAIL_ALERT}
+    # The alert sources are wired in code, not listed in the source register (#216 fix).
+    sources = {source_id for source_id, _ in PARSERS.values()}
     postings = [p for p in reversed(storage.all_postings()) if p.source_id in sources]
     postings = [p for p in postings if p.outcome is not CoarseOutcome.FILTERED]
     results = storage.all_role_fits()
