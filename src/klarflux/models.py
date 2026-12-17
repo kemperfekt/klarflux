@@ -701,7 +701,9 @@ class NoGo(Record):
     contract; the highest travel share in percent, the salary floor in EUR per
     year, or the office days per week allowed in the ``exception`` place.
     ``drive_minutes``, for presence only, is the longest drive time by car from
-    the first place of ``values``, the home place (#276).
+    the first place of ``values``, the home place (#276); it holds for hybrid
+    work, and for on-site work too unless ``drive_minutes_on_site`` sets its
+    own limit (#308).
     """
 
     no_go_id: Identifier
@@ -714,6 +716,7 @@ class NoGo(Record):
     added_on: date
     changed_on: date
     drive_minutes: Annotated[int, Field(ge=1)] | None = None
+    drive_minutes_on_site: Annotated[int, Field(ge=1)] | None = None
 
     @model_validator(mode="after")
     def _check(self) -> Self:
@@ -731,6 +734,8 @@ class NoGo(Record):
             raise ValueError("only a presence no-go has an exception place")
         if self.drive_minutes is not None and self.type is not NoGoType.PRESENCE:
             raise ValueError("only a presence no-go has a drive time")
+        if self.drive_minutes_on_site is not None and self.drive_minutes is None:
+            raise ValueError("an on-site drive time needs the drive time for hybrid work")
         return self
 
 

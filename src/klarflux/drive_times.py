@@ -1,16 +1,13 @@
-"""Drive times from the home place to workplaces (#276, ADR-0034).
+"""Drive times from the home place to workplaces (#276, ADR-0034, #308).
 
 The ``presence`` no-go can name the longest drive time by car from the home
-place, the first place of its ``values``. The step looks up workplaces with
-``klarflux.route_service`` and stores the result per place in the system tab
-``drive_times`` (P4); the comparison reads stored results only.
-
-- A place is looked up once; a place not found is tried again after
-  ``RETRY_NOT_FOUND_DAYS``. A failed request stores nothing and is tried again
-  in the next run.
-- A place whose straight-line distance already rules out the limit is not
-  routed: a car needs at least ``distance / FASTEST_KM_PER_MINUTE`` minutes.
-- A place that is not known never excludes (P9). Logs carry counts only (P8).
+place, the first place of its ``values``, and a separate one for on-site work.
+The step looks up workplaces with ``klarflux.route_service`` and stores the
+result per place in the system tab ``drive_times`` (P4); the comparison reads
+stored results only. A place is looked up once, one not found again after
+``RETRY_NOT_FOUND_DAYS``; a failed request stores nothing. A place whose
+straight line already rules out the longer limit is not routed. A place that is
+not known never excludes (P9). Logs carry counts only (P8).
 """
 
 from __future__ import annotations
@@ -22,10 +19,9 @@ from dataclasses import dataclass, field
 from datetime import date, timedelta
 
 from klarflux import settings
-from klarflux.exclusions import listing_place, listing_work_mode, names_place
+from klarflux.exclusions import place_key, workplaces
 from klarflux.fetching import FetchError
-from klarflux.models import DriveTime, LookupResult, NoGo, NoGoType, Posting
-from klarflux.must_have_facts import WorkMode
+from klarflux.models import DriveTime, LookupResult, NoGo, NoGoType
 from klarflux.route_service import RouteService, ServiceRefused, service_from_env
 from klarflux.rules import contains
 from klarflux.storage import Storage
@@ -42,13 +38,6 @@ NOTICE_NO_KEY = (
 NOTICE_HOME_NOT_FOUND = "Drive times not looked up: the home place was not found."
 NOTICE_STOPPED = "Drive time lookups stopped: the service refused the requests."
 NOTICE_WAITING = "Places are waiting for a drive time lookup; the next run continues."
-
-
-def place_key(place: str) -> str:
-    """The cache key of a place: without parentheses, spaces collapsed, case folded."""
-    plain = listing_place(place) or place
-    words = " ".join(plain.replace("(", " ").replace(")", " ").split())
-    return words.strip(" ,;.").casefold()
 
 
 def km(first: tuple[float, float], second: tuple[float, float]) -> float:
@@ -70,8 +59,14 @@ def too_far(home: tuple[float, float], place: tuple[float, float], limit: int) -
 class Limit:
     home: str
     minutes: int
+    """Hybrid limit, and on-site limit unless ``on_site`` sets its own (#308)."""
     known: tuple[str, ...]
     """Places named in the no-go: never looked up."""
+    on_site: int | None = None
+
+    @property
+    def widest(self) -> int:
+        return max(self.minutes, self.on_site or self.minutes)
 
 
 def presence_limit(no_gos: Iterable[NoGo]) -> Limit | None:
@@ -79,7 +74,7 @@ def presence_limit(no_gos: Iterable[NoGo]) -> Limit | None:
     for no_go in no_gos:
         if no_go.type is NoGoType.PRESENCE and no_go.drive_minutes and no_go.values:
             known = no_go.values + ((no_go.exception,) if no_go.exception else ())
-            return Limit(no_go.values[0], no_go.drive_minutes, known)
+            return Limit(no_go.values[0], no_go.drive_minutes, known, no_go.drive_minutes_on_site)
     return None
 
 
@@ -107,15 +102,16 @@ class Nearby:
         row = self.rows.get(self.origin)
         return _coordinates(row) if row else None
 
-    def __call__(self, place: str) -> bool | None:
+    def __call__(self, place: str, minutes: int | None = None) -> bool | None:
+        limit = minutes or self.limit.minutes
         key = place_key(place)
         row = self.rows.get(key) or self.rows.get(key.split(",", 1)[0].strip())
         if row is None or row.result is not LookupResult.FOUND:
             return None
         if row.minutes is not None:
-            return row.minutes <= self.limit.minutes
+            return row.minutes <= limit
         home, there = self.home, _coordinates(row)
-        if home and there and too_far(home, there, self.limit.minutes):
+        if home and there and too_far(home, there, limit):
             return False
         return None
 
@@ -126,7 +122,7 @@ class Nearby:
             return False
         if row.result is not LookupResult.FOUND:
             return today - row.looked_up_on < timedelta(days=RETRY_NOT_FOUND_DAYS)
-        return self(place) is not None
+        return self(place, self.limit.widest) is not None
 
 
 def nearby_for(no_gos: Sequence[NoGo], rows: Iterable[DriveTime]) -> Nearby | None:
@@ -143,24 +139,6 @@ def stored_nearby(storage: Storage, no_gos: Sequence[NoGo]) -> Nearby | None:
         return nearby_for(no_gos, storage.drive_times())
     except Exception:
         return None
-
-
-# Lookups
-
-
-def workplaces(postings: Iterable[Posting]) -> list[str]:
-    """Places named by listings that may mean presence, newest found first, once each."""
-    found: dict[str, str] = {}
-    for posting in sorted(postings, key=lambda p: (-p.found_on.toordinal(), p.posting_key)):
-        location = posting.location
-        if not location or listing_work_mode(location) is WorkMode.REMOTE:
-            continue
-        if not names_place(location):
-            continue
-        place = listing_place(location)
-        if place:
-            found.setdefault(place_key(place), place)
-    return list(found.values())
 
 
 @dataclass
@@ -208,7 +186,7 @@ class _Lookup:
             self.step.not_found += 1
             self.row(place, None)
             return
-        if too_far(home, there, self.nearby.limit.minutes):
+        if too_far(home, there, self.nearby.limit.widest):
             self.row(place, there)
             return
         minutes = self.service.minutes(home, there)

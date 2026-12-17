@@ -15,13 +15,11 @@ from klarflux.drive_times import (
     NOTICE_WAITING,
     Nearby,
     look_up,
-    place_key,
     presence_limit,
     run_step,
     too_far,
-    workplaces,
 )
-from klarflux.exclusions import location_conflict
+from klarflux.exclusions import location_conflict, place_key, workplaces
 from klarflux.fetching import FetchError
 from klarflux.models import CheckResult, DriveTime, LookupResult, NoGo
 from klarflux.must_have_facts import Facts, WorkMode, compare
@@ -369,3 +367,53 @@ def test_client_accepts_geojson_and_sends_key_as_header() -> None:
     headers = service.fetcher.headers  # type: ignore[attr-defined]
     assert "application/geo+json" in headers["Accept"]
     assert headers["Authorization"] == "test-key"
+
+
+# Separate limits for on-site and hybrid work (spec Finding postings, behaviour 8; #308)
+
+
+def test_on_site_limit_needs_the_hybrid_limit() -> None:
+    with pytest.raises(ValueError, match="on-site drive time"):
+        presence(drive_minutes=None, drive_minutes_on_site=30)
+
+
+def test_on_site_and_hybrid_postings_have_their_own_limit() -> None:
+    no_go = presence(drive_minutes=75, drive_minutes_on_site=30)
+    limit = presence_limit([no_go])
+    assert limit is not None
+    answer = Nearby(limit, [row(HOME, HOME_AT, 0), row("Nahstadt", NEAR_AT, 50)])
+    hybrid = compare(facts("Nahstadt"), [no_go], posting(), answer)
+    on_site = compare(facts("Nahstadt", WorkMode.ON_SITE), [no_go], posting(), answer)
+    assert hybrid.result is CheckResult.CLEAR
+    assert on_site.result is CheckResult.CONFLICT
+    assert on_site.reason == "on-site more than 30 minutes by car from home."
+
+
+def test_without_an_on_site_limit_on_site_uses_the_hybrid_limit() -> None:
+    answer = nearby(row("Nahstadt", NEAR_AT, 50))
+    found = compare(facts("Nahstadt", WorkMode.ON_SITE), [presence()], posting(), answer)
+    assert found.result is CheckResult.CLEAR
+
+
+def test_the_listing_marker_picks_the_limit() -> None:
+    no_go = presence(drive_minutes=75, drive_minutes_on_site=30)
+    limit = presence_limit([no_go])
+    assert limit is not None
+    answer = Nearby(limit, [row(HOME, HOME_AT, 0), row("Nahstadt", NEAR_AT, 50)])
+    on_site = posting(location="Nahstadt (Vor Ort)")
+    hybrid = posting(location="Nahstadt (Hybrid)")
+    assert location_conflict(on_site, [no_go], nearby=answer) is not None
+    assert location_conflict(hybrid, [no_go], nearby=answer) is None
+
+
+def test_lookups_route_up_to_the_longer_limit() -> None:
+    """A place beyond the shorter but within the longer limit is still routed."""
+    service = FakeService({HOME: HOME_AT, "Nahstadt": NEAR_AT})
+    limit = presence_limit([presence(drive_minutes=10, drive_minutes_on_site=60)])
+    assert limit is not None
+    assert limit.widest == 60
+    answer = Nearby(limit, [])
+    step, _ = look_up(service, answer, ["Nahstadt"], DAY, 10)
+    assert step.routed == 1
+    assert answer("Nahstadt") is False
+    assert answer("Nahstadt", 60) is True

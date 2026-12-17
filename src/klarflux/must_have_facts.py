@@ -11,28 +11,26 @@ from __future__ import annotations
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from enum import StrEnum
-from typing import Annotated
+from typing import Annotated, Protocol
 
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field
 
-from klarflux.models import (
-    CheckResult,
-    ContractForm,
-    NoGo,
-    NoGoType,
-    Posting,
-)
+from klarflux.models import CheckResult, ContractForm, NoGo, NoGoType, Posting
 from klarflux.rules import contains
 from klarflux.sanitize import clean_text
 
 MAX_GROWTH_ITEMS = 5
 DEFAULT_EXCEPTION_DAYS = 1
 
-Nearby = Callable[[str], bool | None]
-"""Whether a place lies within the drive time of the ``presence`` no-go (#276).
 
-``None`` means not known (not looked up yet, not found, or not routable).
-"""
+class Nearby(Protocol):
+    """Whether a place lies within the drive time of the ``presence`` no-go (#276).
+
+    ``minutes`` is the limit to compare with, by default the hybrid limit (#308).
+    ``None`` means not known (not looked up yet, not found, or not routable).
+    """
+
+    def __call__(self, place: str, minutes: int | None = None, /) -> bool | None: ...
 
 
 def _short(value: object) -> object:
@@ -174,16 +172,19 @@ def _presence(facts: Facts, no_go: NoGo, posting: Posting, nearby: Nearby | None
         return Finding(CheckResult.CONFLICT, f"{days} office days per week at the nearby place.")
     mode = facts.work_mode.value.replace("_", "-")
     if nearby is not None and no_go.drive_minutes is not None:
-        near = nearby(place)
+        minutes = no_go.drive_minutes
+        if facts.work_mode is WorkMode.ON_SITE and no_go.drive_minutes_on_site is not None:
+            minutes = no_go.drive_minutes_on_site
+        near = nearby(place, minutes)
         if near is None and posting.location and place != posting.location:
-            near = nearby(posting.location)
+            near = nearby(posting.location, minutes)
         if near is None:
             return Finding(CheckResult.UNCLEAR, "Drive time to the place of presence not known.")
         if near:
             return CLEAR
         return Finding(
             CheckResult.CONFLICT,
-            f"{mode} more than {no_go.drive_minutes} minutes by car from home.",
+            f"{mode} more than {minutes} minutes by car from home.",
         )
     return Finding(CheckResult.CONFLICT, f"{mode} outside the home region.")
 
