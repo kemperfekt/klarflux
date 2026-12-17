@@ -1,6 +1,6 @@
 # Spec: Finding postings
 
-- **Status:** Proposed (awaiting the owner's approval)
+- **Status:** Approved (2026-12-17, PR #304; implemented in #308)
 - **Date:** 2026-12-17
 - **Stage:** Finding postings (collection, filters, AI judgement, shortlist), including the operation checks for this stage
 
