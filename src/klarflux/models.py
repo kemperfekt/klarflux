@@ -471,6 +471,8 @@ class Run(Record):
     in_progress_entries: Count = 0
     recall_lines_taken_over: Count = 0
     recall_lines_invalid: Count = 0
+    level_excluded: Count = 0
+    waiting_for_text: Count = 0
 
     @model_validator(mode="after")
     def _check(self) -> Self:

@@ -342,6 +342,8 @@ def _shortlist(s: ShortlistStep) -> Report:
             "copies_merged": s.copies_merged,
             "must_have_excluded": s.must_have_excluded,
             "location_excluded": s.location_excluded,
+            "level_excluded": s.level_excluded,
+            "waiting_for_text": s.waiting_for_text,
             "in_progress_entries": s.in_progress,
         },
         log={
@@ -353,6 +355,8 @@ def _shortlist(s: ShortlistStep) -> Report:
             "copies_merged": s.copies_merged,
             "must_have_excluded": s.must_have_excluded,
             "location_excluded": s.location_excluded,
+            "level_excluded": s.level_excluded,
+            "waiting_for_text": s.waiting_for_text,
             "notices": len(s.notices),
         },
         notices=s.notices,
