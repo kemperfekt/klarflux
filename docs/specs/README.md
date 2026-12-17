@@ -8,6 +8,10 @@ Stages:
 - **Application documents:** from posting requirements and the experience inventory to CV and cover letter.
 - **Operation:** daily run, health check and reporting.
 
+Channels next to postings:
+
+- **Approaching companies:** companies whose situation needs the candidate's abilities, approached directly by the candidate ([proposed](approaching-companies.md)).
+
 Each spec states goal, behaviour, metrics and acceptance criteria. A spec is approved by merging it with the owner's approval. Changes to an approved spec need the owner's approval too. Owner requests that are not yet in a spec are kept as issues with the label `intake`.
 
 No spec is approved yet.
