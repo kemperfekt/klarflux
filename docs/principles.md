@@ -47,7 +47,7 @@ Code and personal data are strictly separated. The repository contains code, doc
 
 ## P9 — Learning without narrowing
 
-The system improves through feedback, but must not filter itself into silence. Hard exclusions are rare and explicit; soft weightings are preferred; deliberate outliers and drop-warnings keep the search open.
+The system improves through feedback, but must not filter itself into silence. A posting the system is sure does not fit, because it names a conflict with the search profile, the abilities or a no-go, is sorted out and not shown; it stays visible with its reason in the list of sorted-out postings. Borderline cases are shown. A weekly sample of sorted-out postings and the recall probe keep the search open; a wrongly sorted-out posting is traced to its cause.
 
 # Delivery principles
 

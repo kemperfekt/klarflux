@@ -14,4 +14,7 @@ Channels next to postings:
 
 Each spec states goal, behaviour, metrics and acceptance criteria. A spec is approved by merging it with the owner's approval. Changes to an approved spec need the owner's approval too. Owner requests that are not yet in a spec are kept as issues with the label `intake`.
 
-Approved: [Approaching companies](approaching-companies.md) (2026-12-17).
+| Spec | Status |
+| --- | --- |
+| [Approaching companies](approaching-companies.md) | Approved 2026-12-17 |
+| [Finding postings](finding-postings.md) | Proposed |
