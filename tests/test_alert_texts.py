@@ -90,11 +90,8 @@ def fit(key: str, value: RoleFit = RoleFit.UNSURE, on: date = TODAY) -> RoleFitR
 
 def store(*postings: Posting, value: RoleFit = RoleFit.UNSURE) -> InMemoryStorage:
     storage = InMemoryStorage(
-        sources=[
-            source(source_id="linkedin-alerts"),
-            source(source_id="ba-jobsuche-alerts"),
-            source(source_id="example-sitemap", type="career_sitemap", name="Example"),
-        ],
+        # Alert sources are not in the source register; they come from alerts.PARSERS.
+        sources=[source(source_id="example-sitemap", type="career_sitemap", name="Example")],
         no_gos=list(NO_GOS),
     )
     storage.postings.extend(postings)
@@ -249,6 +246,12 @@ def test_does_not_fit_and_other_sources_are_not_looked_up() -> None:
     sitemap = store(alert_posting(source_id="example-sitemap"))
     assert step(sitemap, fetcher).tried == 0
     assert fetcher.requested == []
+
+
+def test_alert_postings_are_looked_up_without_a_register_entry() -> None:
+    linkedin = alert_posting(1)
+    ba = alert_posting(2, source_id="ba-jobsuche-alerts", title="Example GmbH: Title")
+    assert step(store(linkedin, ba), FakeFetcher({})).tried == 2
 
 
 def test_ba_posting_uses_employer_from_title() -> None:

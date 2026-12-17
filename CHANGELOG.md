@@ -16,6 +16,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- Alert posting texts (#216): the step `alert_texts` took its alert sources from the source register, where the LinkedIn and BA alert sources are not listed, so it never looked up a posting (`tried=0` since 2026-12-12) and alert postings stayed *unsure* without text. The step now takes the alert source IDs from the alert parsers in code.
 - A run failed with Google Sheets error 429 (read quota per minute) once the recall inbox was configured: the recall step read twelve tabs even for an inbox without lines. It now reads no tab while the inbox holds no lines, reads the postings once, and every sheet read retries on 429 and server errors with exponential backoff (#285).
 - Role names: the prompt lists each known role name with a code (`R1`, `R2`, …) and the model answers a match with the code, so a name with a qualifier, such as a slash or parentheses, can no longer be answered in a reworded form that counted as `role-names-invalid-answer` and turned the run `partial`. An answer with the exact listed name is still taken. Prompt version 3 (#291).
 

@@ -253,7 +253,10 @@ def test_main_writes_summary_of_successful_run(step_summary: Path) -> None:
         assert content not in text
 
 
-def test_role_fit_step_is_recorded_in_run_and_summary(step_summary: Path) -> None:
+def test_role_fit_step_is_recorded_in_run_and_summary(
+    step_summary: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("KLARFLUX_SITEMAP_DELAY_SECONDS", "0")
     store = InMemoryStorage()
     model = FakeModel()
 
