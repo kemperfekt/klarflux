@@ -275,3 +275,29 @@ Status: **open** (being tested), **confirmed**, **refuted**, **adapted** (change
 | **Review points** | After 5 approached AI companies in segment S3. |
 | **Status** | Open |
 | **Result** | — |
+
+### H22 — Several proofs for important requirements make a CV more convincing
+
+| | |
+| --- | --- |
+| **Statement** | A CV that proves each must and core requirement with at least two concrete experiences is judged a better fit than one that proves each requirement once. |
+| **Origin** | The candidate's assumption on 2026-12-18; [spike 0014](spikes/0014-cv-and-cover-letter-standards.md) found it consistent with recruiter surveys but not tested. |
+| **Used in** | [Spec: Application documents](specs/application-documents.md), [Standard: Application documents](standards/application-documents.md), CV rule 2 |
+| **Signals for** | Drafts that meet the relevance check's coverage are used as a base; the candidate's edits rarely add proofs; interviews refer to proven requirements. |
+| **Signals against** | The candidate cuts proofs as redundant; the CV grows past 3 pages to meet coverage; no difference in responses. |
+| **Review points** | After the spec's three applications; again after 10 applications. |
+| **Status** | Open |
+| **Result** | — |
+
+### H23 — A story-led cover letter in the candidate's voice works better than a plain structured letter
+
+| | |
+| --- | --- |
+| **Statement** | A letter that tells two or three CV highlights as short stories in the candidate's voice needs less rework and gets more responses than a plainly structured letter with the same facts. |
+| **Origin** | The candidate's assumption on 2026-12-18; spike 0014: structure supported by the Bundesagentur guide, story form not tested. |
+| **Used in** | [Spec: Application documents](specs/application-documents.md), [Standard: Application documents](standards/application-documents.md), cover letter |
+| **Signals for** | Letter rework stays a personal note, not a rewrite; recruiters mention the letter. |
+| **Signals against** | The candidate rewrites the letter's middle part; responses do not differ. |
+| **Review points** | After the spec's three applications. |
+| **Status** | Open |
+| **Result** | — |
