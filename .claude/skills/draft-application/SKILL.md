@@ -5,6 +5,8 @@ description: Draft a cover letter and CV for one job posting with a writer agent
 
 # Draft an application
 
+**Version:** 1 (2026-12-18). Raise the version with every change to this file, `writer.md` or `recruiter.md` that changes behaviour, and note it in `CHANGELOG.md`.
+
 You are the **coordinator**. You gather the inputs, weight the posting's requirements, map each to proofs from the experience inventory, settle gaps with the candidate, let a writer agent draft CV and cover letter, let a recruiter agent apply the relevance check, freeze the draft and only then show it. The binding rules are the [spec *Application documents*](../../../docs/specs/application-documents.md) and the [Standard: Application documents](../../../docs/standards/application-documents.md); this skill is how they are carried out. The candidate decides and sends (ADR-0025, ADR-0031).
 
 ## Rules that always apply
@@ -100,7 +102,7 @@ The candidate sees no draft before this step is finished.
 4. **Language check.** Read every line of letter and CV against the language check in [`recruiter.md`](recruiter.md). A line that fails goes back to the writer; it is not shown.
 5. **Bundle.** If the form profile expects one combined PDF, merge letter, any link sheet, CV and the standard attachments chosen in the form profile, in that order. Take the attachments only from `standard_attachments_folder`.
 6. **Freeze the draft.** Before the candidate sees it, save a copy of CV and letter (document and PDF) named `… – Entwurf eingefroren <date>` in the application folder. It is never edited; the learning loop compares the sent version with it.
-7. Store the run record, the briefing and the source list (line → inventory ID or posting) in the application folder.
+7. Store the run record, the briefing and the source list (line → inventory ID or posting) in the application folder. The run record starts with one line naming every version used: `Versions: skill <n>, writer <n>, recruiter <n>, standard <n>, editor prompt <vN or none>`. The editor prompt is the candidate's versioned style prompt for the external model, kept in the private pipeline repository; the same line goes into the application's pipeline issue.
 
 ### 7. Show the drafts
 
