@@ -24,6 +24,7 @@ The documentation follows three standards: [Diátaxis](https://diataxis.fr/) (ea
 | [Principles](product/principles.md) | Explanation | Principles every change is measured against |
 | [Glossary](product/glossary.md) | Reference | Domain terms used in code, docs and the sheets |
 | [Hypotheses](product/hypotheses.md) | Reference | Unproven ideas behind features and how they are tested |
+| [Outcome KPIs](product/outcome-kpis.md) | Reference | What Klarflux achieves, as daily figures for the project page |
 | [Story map](product/story-map.md) | Reference | Story map of the MVP (closed record) |
 
 ## Specs
