@@ -8,10 +8,12 @@ Klarflux is an AI-assisted job search system. It analyses job postings against a
 
 Read the documents below when the task touches them, not all of them up front. The hard rules in this file always apply.
 
-- [`docs/vision.md`](docs/vision.md) — goals, MVP scope, non-goals
-- [`docs/principles.md`](docs/principles.md) — principles every change is measured against
-- [`docs/adr/README.md`](docs/adr/README.md) — accepted architecture decisions
-- [`docs/glossary.md`](docs/glossary.md) — domain terms; use them consistently in code and docs
+- [`docs/README.md`](docs/README.md) — documentation map: what is documented where
+- [`docs/product/vision.md`](docs/product/vision.md) — goals, MVP scope, non-goals
+- [`docs/product/principles.md`](docs/product/principles.md) — principles every change is measured against
+- [`docs/architecture/adr/README.md`](docs/architecture/adr/README.md) — accepted architecture decisions
+- [`docs/product/glossary.md`](docs/product/glossary.md) — domain terms; use them consistently in code and docs
+- [`docs/operations/runbook.md`](docs/operations/runbook.md) — daily check of the run and weekly report (see *Operation*)
 - [`CONTRIBUTING.md`](CONTRIBUTING.md) — workflow, Definition of Ready and Definition of Done
 
 ## Hard rules
@@ -46,7 +48,7 @@ If a task seems to require breaking one of these rules, stop and ask.
 - **One step at a time** for tasks the owner does himself; check each step before giving the next.
 - **No changes to ADRs, principles or project rules without agreement.** Show the proposed wording first. Other docs are kept current as part of the work.
 - **Honest assessments**, no flattery.
-- **Mark hypotheses.** Ideas that are plausible but not proven are recorded in [`docs/hypotheses.md`](docs/hypotheses.md) with signals for and against and a review point, referenced by ID where they are used, and tested in the owner's own use.
+- **Mark hypotheses.** Ideas that are plausible but not proven are recorded in [`docs/product/hypotheses.md`](docs/product/hypotheses.md) with signals for and against and a review point, referenced by ID where they are used, and tested in the owner's own use.
 - **Guard the scope.** Ideas outside the current increment become coarse backlog items (label `later`), not stories. Stories are refined just in time.
 - **Verify before recommending.** Establish the cause of a problem with a test before proposing a fix. After a fix, check every affected place: files, commits, issues and pull requests.
 - **State lives in the repository, not in the chat.** After every merge, check that the board, issues, CHANGELOG and docs are current, so that a new session can continue from the repository alone.
