@@ -8,7 +8,7 @@ from pydantic import BaseModel
 
 from klarflux.sheets import TABS as SHEET_TABS
 
-CONTRACT = Path(__file__).resolve().parent.parent / "docs" / "sheet-contract.md"
+CONTRACT = Path(__file__).resolve().parent.parent / "docs" / "architecture" / "sheet-contract.md"
 TABS: dict[str, type[BaseModel]] = dict(SHEET_TABS)
 
 

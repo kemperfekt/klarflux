@@ -52,7 +52,7 @@ def test_failed_run_shows_error_type_and_next_step(monkeypatch: pytest.MonkeyPat
     assert "Handed over" not in text
     assert (
         "[Troubleshooting](https://github.com/owner/repo/blob/main/"
-        "docs/setup-google.md#troubleshooting)"
+        "docs/operations/setup-google.md#troubleshooting)"
     ) in text
 
 
@@ -69,7 +69,7 @@ def test_notices_are_listed() -> None:
 
 def test_link_falls_back_to_repository_path(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("GITHUB_REPOSITORY", raising=False)
-    assert troubleshooting_link() == "docs/setup-google.md#troubleshooting"
+    assert troubleshooting_link() == "docs/operations/setup-google.md#troubleshooting"
 
 
 def test_write_appends_to_step_summary(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

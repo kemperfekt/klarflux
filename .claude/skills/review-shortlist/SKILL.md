@@ -18,17 +18,17 @@ You go through the shortlist with the candidate, one posting at a time, so that 
 
 ## Where things are
 
-All in the candidate's Google Drive folder `Klarflux` (see `docs/setup-google.md`):
+All in the candidate's Google Drive folder `Klarflux` (see `docs/operations/setup-google.md`):
 
 | What | Name | Use |
 | --- | --- | --- |
-| Klarflux sheet | e.g. *Klarflux Daten* | Read the tabs `verdict_rejects`, `shortlist` and `in_progress` (see `docs/sheet-contract.md`) |
+| Klarflux sheet | e.g. *Klarflux Daten* | Read the tabs `verdict_rejects`, `shortlist` and `in_progress` (see `docs/architecture/sheet-contract.md`) |
 | Verdict inbox | *Klarflux – Urteile* | Append one JSON line per confirmed decision or application event |
 | Employer check log | *Klarflux – Arbeitgebercheck* | Read before every check; append one entry per employer check. Create it if it does not exist, starting with a comment line beginning with `#`. |
 
 ## Steps
 
-1. Read the tab `verdict_rejects` first. If it lists lines, tell the candidate which earlier verdicts were not taken over and why (`reason`, see `docs/sheet-contract.md`), and offer to correct them in the inbox after his confirmation (#249). Ask whether anything happened since the last review with postings already decided: a question sent, an answer received, an application sent, an interview, an offer, a rejection or a withdrawal; record each as in step 7. Then read the tab `shortlist`: since #280 it lists only postings without a verdict; take them in rank order. Kept postings, with their decision and status, are in the tab `in_progress`. Read the employer check log. Tell the candidate how many postings are open and start with the first.
+1. Read the tab `verdict_rejects` first. If it lists lines, tell the candidate which earlier verdicts were not taken over and why (`reason`, see `docs/architecture/sheet-contract.md`), and offer to correct them in the inbox after his confirmation (#249). Ask whether anything happened since the last review with postings already decided: a question sent, an answer received, an application sent, an interview, an offer, a rejection or a withdrawal; record each as in step 7. Then read the tab `shortlist`: since #280 it lists only postings without a verdict; take them in rank order. Kept postings, with their decision and status, are in the tab `in_progress`. Read the employer check log. Tell the candidate how many postings are open and start with the first.
 2. **For each posting**, show: title, employer, location, role fit and its reason, found on, link, and the employer check (step 3). Where the shortlist column `wildcard` is `true`, label the posting *Wildcard*: it fits only through the wildcard of the role profile (#308).
 3. **Employer check, once per employer.** If the log has an entry for this employer that is at most 90 days old, show it with its date and reuse it. Otherwise, or when the candidate asks, check:
    1. Search the web for the employer on kununu, Glassdoor and Indeed.

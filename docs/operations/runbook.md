@@ -1,0 +1,42 @@
+# Runbook: daily run and health check
+
+- **Purpose:** How the session checks the daily run, reads its health findings and reports deviations; the routine behind CLAUDE.md, *Operation*.
+- **Status:** Current
+- **Date:** 2026-12-18 (last change)
+
+This runbook says what to do and in which order. It does not repeat reference content: error types and their causes are in [Google setup, *Troubleshooting*](setup-google.md#troubleshooting), the columns of the run log in the [sheet contract](../architecture/sheet-contract.md#runs), and the metrics in the [specs](../specs/README.md).
+
+## Schedule
+
+| When | What | Who |
+| --- | --- | --- |
+| Every day, after the run (usually 07:00–08:00 German time) | [Daily check](#daily-check) | Session |
+| Once a week | [Weekly report](#weekly-report) and the skill `check-sorted-out` | Session |
+| Every 14 days | Skill `recall-probe` | Session |
+| When a finding needs it | [Fix a failed or partial run](#fix-a-failed-or-partial-run) | Session |
+
+How the run is started, paused and resumed is in [Google setup, step 11](setup-google.md#11-daily-run).
+
+## Daily check
+
+1. **Did a run start today?** *Actions → Retrieve postings* shows a run with trigger `scheduled`. If there is none by 09:00 German time, the start failed: check the export script's *Executions* ([Google setup, step 11](setup-google.md#11-daily-run)) and start the run by hand, because today's postings are time-critical.
+2. **What is its status?** Read the run's status, not only the workflow colour: a green workflow can be `partial`. The status and error types are in the run summary on the run page and in the last row of the tab `runs`.
+   - `succeeded`: go to step 4.
+   - `partial`: go to step 3.
+   - `failed`: [fix the run](#fix-a-failed-or-partial-run) the same day.
+3. **Read the error types.** Look up each error type in [Troubleshooting](setup-google.md#troubleshooting). Error types beginning with `health-` are findings of the health check (spec [*Finding postings*](../specs/finding-postings.md), behaviour 10): a step finished without an error but delivered less than its inputs make expectable. A health finding is always a deviation to report.
+4. **Check the counts.** Compare the counts of the summary with the previous runs in `runs`: new postings, passed postings, classified postings, AI cost. A count that drops to zero without an error type is reported as a deviation and traced to its step.
+5. **Report the same day.** Report to the owner in German: run status, deviations found and what is being done about them. A run without deviations needs one line only.
+
+## Fix a failed or partial run
+
+Fixes for a failed or partial run are built at once, also during a freeze (CLAUDE.md, *Idea intake* and *Freeze*).
+
+1. Establish the cause with a test before changing code (CLAUDE.md, *Verify before recommending*).
+2. Fix it in its own branch and pull request, referencing the run ID (`gh-<run>-<attempt>`).
+3. After the merge, start the run by hand if today's postings are still missing, and check its status again with the [daily check](#daily-check).
+4. If the failure revealed a gap in the process rather than in the code, write a post-mortem in [`postmortems/`](postmortems/).
+
+## Weekly report
+
+Once a week, the session reports the metrics of each approved spec against their targets (CLAUDE.md, *Operation*), with the measured value, the target and the trend. The metrics and their targets are defined in the specs only; this runbook does not repeat them.

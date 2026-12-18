@@ -1,4 +1,4 @@
-"""Loader for the synthetic test candidate (docs/synthetic-candidate.md)."""
+"""Loader for the synthetic test candidate (docs/development/synthetic-candidate.md)."""
 
 from __future__ import annotations
 

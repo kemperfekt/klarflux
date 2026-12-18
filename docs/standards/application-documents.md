@@ -2,7 +2,7 @@
 
 - **Purpose:** How a CV and a cover letter for one posting are built and checked. Binding for the [spec *Application documents*](../specs/application-documents.md).
 - **Version:** 1 (2026-12-18)
-- **Basis:** [Spike 0014](../spikes/0014-cv-and-cover-letter-standards.md) (#317): sources, findings and the candidate's assumptions rated against them.
+- **Basis:** [Spike 0014](../research/spikes/0014-cv-and-cover-letter-standards.md) (#317): sources, findings and the candidate's assumptions rated against them.
 - **Changes:** only through the learning loop below; each change raises the version and is recorded in `CHANGELOG.md`.
 
 ## CV

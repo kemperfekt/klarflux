@@ -1,6 +1,6 @@
 """Data models for the records Klarflux reads and writes.
 
-Each model corresponds to one tab of the sheet contract (docs/sheet-contract.md).
+Each model corresponds to one tab of the sheet contract (docs/architecture/sheet-contract.md).
 Field order is column order. Models validate at the boundary: a record that does
 not satisfy its model is rejected rather than stored.
 """
@@ -699,7 +699,7 @@ class NoGo(Record):
 
     Only no-gos with status ``active`` are applied; a no-go becomes active only
     after the candidate's approval (ADR-0008). The meaning of ``values``,
-    ``limit`` and ``exception`` depends on the type (docs/sheet-contract.md):
+    ``limit`` and ``exception`` depends on the type (docs/architecture/sheet-contract.md):
     places of the home region for travel and presence, excluded places for
     region, accepted languages for language, excluded contract forms for
     contract; the highest travel share in percent, the salary floor in EUR per

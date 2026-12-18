@@ -7,7 +7,7 @@ MAX_LINES = 300
 
 # Modules beyond the limit when the check was introduced. Each is a
 # candidate for an enabler that splits it; take a module off this list
-# once it is below the limit (docs/quality.md).
+# once it is below the limit (docs/development/quality.md).
 EXCEPTIONS = frozenset(
     {
         "src/klarflux/application_check.py",

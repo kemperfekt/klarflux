@@ -18,11 +18,11 @@ Every 14 days you search a fixed list of places for open postings that fit the c
 
 ## Where things are
 
-All in the candidate's Google Drive folder `Klarflux` (see `docs/setup-google.md`, section 18):
+All in the candidate's Google Drive folder `Klarflux` (see `docs/operations/setup-google.md`, section 18):
 
 | What | Name | Use |
 | --- | --- | --- |
-| Klarflux sheet | e.g. *Klarflux Daten* | Read `recall_places`, `no_gos`, and after the run `recall_probes` and `evaluations` (see `docs/sheet-contract.md`) |
+| Klarflux sheet | e.g. *Klarflux Daten* | Read `recall_places`, `no_gos`, and after the run `recall_probes` and `evaluations` (see `docs/architecture/sheet-contract.md`) |
 | Target picture | *Klarflux – Zielbild* | Role profile and abilities section: what fits |
 | Recall inbox | *Klarflux – Recall-Eingang* | Append one JSON line per fitting posting found |
 

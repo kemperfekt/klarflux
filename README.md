@@ -4,7 +4,7 @@
 
 An AI-assisted job search system that analyses job postings against a structured experience inventory, explains its assessment, and learns from the candidate's feedback — while every decision stays with the human.
 
-> **Status:** release candidate 1.0.0-rc.2: retrieval and coarse qualification run daily, the shortlist is reviewed and applications are drafted in the chat. The [MVP review](docs/mvp-review.md) lists what follows after the release.
+> **Status:** release candidate 1.0.0-rc.2: retrieval and coarse qualification run daily, the shortlist is reviewed and applications are drafted in the chat. The [MVP review](docs/research/mvp-review.md) lists what follows after the release.
 
 ## Why
 
@@ -14,7 +14,7 @@ Klarflux aims to make this process **transparent, verifiable and cost-efficient*
 
 ## How it works
 
-Job postings go through three stages: **retrieval** finds new postings, **coarse qualification** sorts out what does not fit — a few transparent keyword rules for hard exclusions, and role fit judged against a role profile derived from the candidate's drivers — and **fine qualification** assesses the remaining ones in dialogue with the candidate (ADR-0013, ADR-0020). The first increment covers retrieval and coarse qualification. Fine qualification starts from the ranked shortlist: the candidate reviews it with Claude in the chat and drafts applications with the application skill; the assessment core follows later (see [vision](docs/vision.md#next-increment-fine-qualification-assessment-core)).
+Job postings go through three stages: **retrieval** finds new postings, **coarse qualification** sorts out what does not fit — a few transparent keyword rules for hard exclusions, and role fit judged against a role profile derived from the candidate's drivers — and **fine qualification** assesses the remaining ones in dialogue with the candidate (ADR-0013, ADR-0020). The first increment covers retrieval and coarse qualification. Fine qualification starts from the ranked shortlist: the candidate reviews it with Claude in the chat and drafts applications with the application skill; the assessment core follows later (see [vision](docs/product/vision.md#next-increment-fine-qualification-assessment-core)).
 
 ```mermaid
 flowchart LR
@@ -75,7 +75,7 @@ The mailbox never leaves Google: the daily run can read only the alert buffer, a
 | Monthly AI budget cap (#23) | Done; at the cap, runs continue without AI |
 | Must-have check against approved no-gos (#212) | Done; conflicts and on-site or hybrid work outside the home region are left out of the shortlist and listed in `sorted_out` (#257); the stricter pre-sort follows (#215) |
 
-Retrieval runs every morning between 07:00 and 08:00 German time, started by the alert export (ADR-0026), and can be started by hand; the [setup guide](docs/setup-google.md#11-daily-run) explains how to pause it and how to troubleshoot a failed run.
+Retrieval runs every morning between 07:00 and 08:00 German time, started by the alert export (ADR-0026), and can be started by hand; the [setup guide](docs/operations/setup-google.md#11-daily-run) explains how to pause it and how to troubleshoot a failed run.
 
 Application documents are drafted with the agent skill `draft-application` in three roles (ADR-0031). From the candidate's side:
 
@@ -88,9 +88,9 @@ Application documents are drafted with the agent skill `draft-application` in th
 7. Give feedback; documents change only after the wording is agreed.
 8. After sending: confirm or reject the learnings the skill proposes and state the rework time (H14).
 
-Several features rest on hypotheses that are tested in use; see the [hypothesis register](docs/hypotheses.md).
+Several features rest on hypotheses that are tested in use; see the [hypothesis register](docs/product/hypotheses.md).
 
-The [board](https://github.com/users/kemperfekt/projects/6) shows the current work; the [story map](docs/story-map.md) shows the plan.
+The [board](https://github.com/users/kemperfekt/projects/6) shows the current work; the [specs](docs/specs/README.md) say what each stage must do.
 
 ## Privacy and safety by design
 
@@ -106,26 +106,13 @@ src/klarflux/   Python package: models, storage interface, logging
 apps-script/    Alert export script (Google Apps Script) and its tests
 tests/          Tests and synthetic fixtures
 tools/          CI guardrails: commit hygiene, personal data scan, PR titles
-docs/           Vision, principles, ADRs, glossary, contracts, setup guide
+docs/           Documentation; start with docs/README.md
 .github/        CI workflows, Dependabot, issue and PR templates
 ```
 
 ## Documentation
 
-| Document | Purpose |
-| --- | --- |
-| [Vision](docs/vision.md) | Problem, goals, MVP scope and non-goals |
-| [Principles](docs/principles.md) | Architecture and product principles every change is measured against |
-| [Quality goals](docs/quality.md) | Prioritised quality goals with measure, threshold and check |
-| [Architecture Decision Records](docs/adr/README.md) | Why the system is built the way it is |
-| [Hypotheses](docs/hypotheses.md) | Unproven ideas behind features and how they are tested in use |
-| [Glossary](docs/glossary.md) | Domain terms used throughout the project |
-| [Sheet contract](docs/sheet-contract.md) | Tabs, columns and owners of the Klarflux sheet |
-| [Synthetic test candidate](docs/synthetic-candidate.md) | Fictional candidate and fixtures used by tests and examples |
-| [Onboarding](docs/onboarding.md) | Steps to start using Klarflux and where everything lives |
-| [Google setup](docs/setup-google.md) | One-time setup for reading job alerts without mailbox access |
-| [Security](docs/security.md) | Main threats and how Klarflux mitigates them |
-| [Contributing](CONTRIBUTING.md) | Workflow, Definition of Ready, Definition of Done |
+The [documentation map](docs/README.md) lists every document by folder and purpose: product, specs, standards, architecture, operations, development and research.
 
 ## Development
 
@@ -140,4 +127,4 @@ Python 3.12 with uv (ADR-0015). See [CONTRIBUTING.md](CONTRIBUTING.md#local-deve
 
 ## License
 
-Klarflux is licensed under the MIT License; see [`LICENSE`](LICENSE) and [ADR-0029](docs/adr/0029-repository-made-public-after-readiness-review.md).
+Klarflux is licensed under the MIT License; see [`LICENSE`](LICENSE) and [ADR-0029](docs/architecture/adr/0029-repository-made-public-after-readiness-review.md).
