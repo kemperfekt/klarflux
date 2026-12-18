@@ -1,7 +1,7 @@
 # Spec: Application documents
 
 - **Purpose:** Spec for the stage *Application documents*.
-- **Status:** Proposed (awaiting the owner's approval)
+- **Status:** Approved (2026-12-18)
 - **Date:** 2026-12-18
 - **Stage:** Application documents, from a kept posting to the CV and cover letter the candidate sends
 
