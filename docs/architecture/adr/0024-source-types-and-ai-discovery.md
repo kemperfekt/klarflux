@@ -7,7 +7,7 @@
 
 Klarflux reads LinkedIn alerts and one employer career sitemap (ADR-0023). Relevant postings that reach neither stay invisible, and a posting that is never found cannot lead to an application. Coverage in breadth matters more than depth in single sources.
 
-The spike #111 (`docs/spikes/0002-source-coverage.md`) found:
+The spike #111 (`docs/research/spikes/0002-source-coverage.md`) found:
 
 - Most employers publish through an applicant tracking system (ATS) with a public interface; employers without one often publish structured posting data (schema.org `JobPosting`).
 - Aggregators such as Adzuna and Arbeitnow offer interfaces whose terms permit personal job search.

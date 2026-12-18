@@ -4,9 +4,9 @@
 - **Status:** Current
 - **Date:** 2026-12-16 (last change)
 
-We record significant decisions using a short form of [MADR](https://adr.github.io/madr/). Each record states the context, the decision, and its consequences. Records are immutable once accepted; a changed decision gets a new record that supersedes the old one.
+We record significant decisions using a short form of [MADR](https://adr.github.io/madr/). Each record states the context, the decision, and its consequences. Records are immutable in content once accepted; a changed decision gets a new record that supersedes the old one. When a referenced document moves, only paths and links in a record are corrected.
 
-The records moved from `docs/adr/` to `docs/architecture/adr/` on 2026-12-18 (#319). Accepted records are not edited, so paths written inside them may still name the old folders (`docs/adr/`, `docs/spikes/`).
+The records moved from `docs/adr/` to `docs/architecture/adr/` on 2026-12-18 (#319); paths inside them were corrected in #323.
 
 New records: copy [`template.md`](template.md), use the next free number, and submit it in the pull request that implements the decision.
 

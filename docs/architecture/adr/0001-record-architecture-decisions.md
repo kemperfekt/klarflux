@@ -9,7 +9,7 @@ The project is intended as a reference for professional, AI-assisted software de
 
 ## Decision
 
-We record significant architecture decisions as ADRs in `docs/adr/`, using a short MADR format, from the first commit onwards.
+We record significant architecture decisions as ADRs in `docs/architecture/adr/`, using a short MADR format, from the first commit onwards.
 
 ## Alternatives considered
 
