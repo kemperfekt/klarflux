@@ -1,6 +1,6 @@
 # ADR-0036: Candidate-run editor step with ChatGPT for application documents
 
-- **Status:** Proposed
+- **Status:** Accepted (2026-12-18)
 - **Date:** 2026-12-18
 
 ## Context
