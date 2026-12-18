@@ -7,7 +7,7 @@
 
 Klarflux so far reads LinkedIn job alerts. They carry title, employer and location only, so role fit judges titles, and the posting text needs origin resolution first (ADR-0019, #83, #84). The AI cannot use its main strength, understanding the posting.
 
-The spike #101 compared sources by coverage, full text, permitted access, effort and operating risk (`docs/spikes/0001-first-full-text-source.md`):
+The spike #101 compared sources by coverage, full text, permitted access, effort and operating risk (`docs/research/spikes/0001-first-full-text-source.md`):
 
 - Job search of the Bundesagentur für Arbeit: full text, but its terms of use forbid robots and reading content for data collection.
 - StepStone (and, unverified, Indeed): e-mail alerts are permitted, reading posting pages is not; the same limits as LinkedIn.
