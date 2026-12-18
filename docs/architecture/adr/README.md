@@ -47,4 +47,4 @@ New records: copy [`template.md`](template.md), use the next free number, and su
 | [0033](0033-role-fit-judges-ability.md) | Role fit judges ability as well as wish | Accepted |
 | [0034](0034-drive-time-with-openrouteservice.md) | Presence by drive time with openrouteservice | Accepted |
 | [0035](0035-field-evaluation-of-ai-touchpoints.md) | Field evaluation of every AI touchpoint every 14 days | Accepted |
-| [0036](0036-candidate-run-editor-step-with-chatgpt.md) | Candidate-run editor step with ChatGPT for application documents | Proposed |
+| [0036](0036-candidate-run-editor-step-with-chatgpt.md) | Candidate-run editor step with ChatGPT for application documents | Accepted |
