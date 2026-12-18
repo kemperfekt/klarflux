@@ -2,7 +2,7 @@
 
 - **Purpose:** Spec for the stage *Application documents*.
 - **Status:** Approved (2026-12-18)
-- **Date:** 2026-12-18
+- **Date:** 2026-12-18 (change proposed 2026-12-18: editor step, ADR-0036)
 - **Stage:** Application documents, from a kept posting to the CV and cover letter the candidate sends
 
 ## Goal
@@ -20,8 +20,8 @@ For one posting, the system produces a CV and a cover letter that the candidate 
 2. **Proofs by weight.** Each must and core requirement is proven by at least two concrete inventory entries, across stations or within one; a nice requirement by at most one. The more important a requirement, the more visible its proofs. Gaps are named and asked, not covered up. ([CV standard](../standards/application-documents.md#cv), rule 2; hypothesis H22)
 3. **Craft draft.** The CV follows the CV standard: relevance order within each station, the posting's terms where true, a plausible progression, up to 3 pages. Every CV line comes from an inventory entry or a fact of the posting, and its source is recorded. A previous application supplies the layout only, never content. The cover letter follows the [cover letter standard](../standards/application-documents.md#cover-letter): a bridge between posting and CV, in prose and the candidate's voice; motivation for this task, two or three CV highlights as short stories tied to must or core requirements, perspective, closing in his words; one page; no fact that is not in the CV or the posting.
 4. **Relevance and coherence check.** Before the candidate sees the draft, the [relevance check](../standards/application-documents.md#relevance-check) is applied (coverage, weight, order, progression, sources, letter, form). Within a station and across stations the chosen experiences form a thread toward the posting's core. Findings are resolved or named in the handover.
-5. **Style.** Text is checked against one binding style guide: the owner's tone-of-voice guide (by reference, CLAUDE.md *Tone of voice*) plus the application rules in the writer instructions (form of address as in the posting, no paraphrasing opening, one line = context → output → outcome, no dictation remnants). A second model for this step (spike 0011, #290) is added only if measurement shows style is still the main reason for rework.
-6. **Frozen draft, then the candidate.** The draft is saved as its own file before the candidate edits, so that his changes can be measured.
+5. **Style and editor step.** The craft draft is checked against one binding style guide: the owner's tone-of-voice guide (by reference, CLAUDE.md *Tone of voice*) plus the application rules in the writer instructions (form of address as in the posting, no paraphrasing opening, one line = context → output → outcome, no dictation remnants). After the draft is frozen, the candidate has it revised by ChatGPT with his versioned editor prompt, for style and content consistency together ([ADR-0036](../architecture/adr/0036-candidate-run-editor-step-with-chatgpt.md)). The system does not call ChatGPT. Before sending, the session checks the edited version against the inventory and the posting: every statement without a source is asked, one at a time, and enters the inventory in standard form or is reverted; page limits are checked on the exported PDF.
+6. **Frozen draft, then the candidate.** The draft is saved as its own file before the editor step and before the candidate edits, so that the changes of each can be measured. Each application keeps three versions: frozen draft, edited version, sent version; its run record names the versions of skill, writer, recruiter, standard and editor prompt.
 7. **Inventory in standard form.** Each entry describes one experience as context → output → outcome, without reference to a specific application, freely combinable. Entries are brought into this form per application, as needed, and confirmed by the candidate with the draft. New facts enter the inventory only in this form and only after his confirmation.
 
 ## Metrics
@@ -44,13 +44,14 @@ Measured over the next three applications:
 - **Given** a must or core requirement with fewer than two proofs in the inventory, **when** the draft is prepared, **then** the candidate is asked about the gap before the draft is handed over.
 - **Given** three applications, **when** the candidate has sent them, **then** his edits are sorted by kind and any kind found in two of three becomes an `intake` proposal to the standard (learning loop).
 - **Given** a draft, **when** the candidate starts editing, **then** the frozen draft exists as its own file.
-- **Given** three applications, **when** the metrics are measured, **then** they meet the targets, or the deviation and its cause are reported to the owner, including whether style is the main reason for rework (decision on spike 0011).
+- **Given** a version edited by the editor step, **when** it is prepared for sending, **then** every statement without a source in the inventory or the posting has been confirmed by the candidate and entered into the inventory, or reverted, and the run record names the editor prompt version.
+- **Given** three applications, **when** the metrics are measured, **then** they meet the targets, or the deviation and its cause are reported to the owner, including which kinds of change the editor step and the candidate made.
 
 ## Relation to spikes
 
 - Spike 0014 (#317): research basis for [Standard: Application documents](../standards/application-documents.md) (CV, cover letter, relevance check, learning loop), which this spec refers to.
 - Spike 0013 (#301): its audit rubric is used for the per-application rewrite; the planned rebuild on three past postings is replaced by the next three real applications.
-- Spike 0011 (#290): decides on a second model for step 5 after the three applications, with *usable as a base* as primary metric.
+- Spike 0011 (#290): its question (a second model for step 5) is answered for now by the candidate's decision of 2026-12-18 (ADR-0036); the kept versions allow a later comparison with *usable as a base* as primary metric.
 
 ## Out of scope
 
