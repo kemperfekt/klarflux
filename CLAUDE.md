@@ -26,6 +26,7 @@ These rules are never broken, regardless of the task.
 4. **No secrets in code.** Configuration comes from environment variables or git-ignored local files.
 5. **Procedures are code, not prompts.** Deterministic steps (fetching, pagination, deduplication, storage) are implemented in code. Prompts are used for judgement only. (P4)
 6. **No tool attribution.** Do not add co-author trailers, session links or "generated with" footers to commits, pull requests, issues or files. Authorship is the owner's.
+7. **No open weaknesses in public places.** This repository is public. Never write an open, unmitigated weakness with a concrete attack path (hosts, ports, users, credential handling, configuration gaps) into issues, pull requests, commits, comments or files. Track it privately in kemperfekt/Attention-Matters and refer to it publicly only as "open risk, tracked privately" (Attention-Matters `docs/security/threat-modeling.md`). The hook `tools/public_write_guard.py` holds public writes with security terms for the owner's decision.
 
 If a task seems to require breaking one of these rules, stop and ask.
 
