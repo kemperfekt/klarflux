@@ -1,5 +1,6 @@
 # Spec: Finding postings
 
+- **Purpose:** Spec for the stage *Finding postings*.
 - **Status:** Approved (2026-12-17, PR #304; implemented in #308)
 - **Date:** 2026-12-17
 - **Stage:** Finding postings (collection, filters, AI judgement, shortlist), including the operation checks for this stage

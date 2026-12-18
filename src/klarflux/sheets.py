@@ -1,6 +1,6 @@
 """Google Sheets implementation of the storage interface (ADR-0002, sheet contract).
 
-The sheet follows docs/sheet-contract.md: one tab per model, row 1 holds the
+The sheet follows docs/architecture/sheet-contract.md: one tab per model, row 1 holds the
 column names, one record per row. Klarflux creates missing tabs and headers,
 changes an existing header only as the contract allows, writes values with
 ``RAW`` input (counts and amounts as numbers, all else as text), appends to

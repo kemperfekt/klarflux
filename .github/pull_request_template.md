@@ -26,7 +26,7 @@ Closes #
 
 ## Quality goals
 
-<!-- "Quality goals: none" or "Quality goals: Q1, Q3 checked", see docs/quality.md. -->
+<!-- "Quality goals: none" or "Quality goals: Q1, Q3 checked", see docs/development/quality.md. -->
 
 Quality goals: none
 

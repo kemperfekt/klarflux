@@ -13,7 +13,7 @@ from collections.abc import Mapping, Sequence
 
 from klarflux.models import Run, RunStatus
 
-TROUBLESHOOTING = "docs/setup-google.md#troubleshooting"
+TROUBLESHOOTING = "docs/operations/setup-google.md#troubleshooting"
 
 
 def troubleshooting_link() -> str:

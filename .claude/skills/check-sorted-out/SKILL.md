@@ -17,7 +17,7 @@ Once a week you check whether Klarflux sorted out a posting that fits the candid
 
 ## Where things are
 
-All in the candidate's Google Drive folder `Klarflux` (see `docs/setup-google.md`):
+All in the candidate's Google Drive folder `Klarflux` (see `docs/operations/setup-google.md`):
 
 | What | Name | Use |
 | --- | --- | --- |
