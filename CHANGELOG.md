@@ -19,6 +19,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- Application skill (`draft-application`) follows the approved spec *Application documents* and its standard (#320, slice 1): requirements are weighted must, core or nice; each must and core requirement needs at least two proofs from the inventory, and gaps are asked before drafting; every CV line and letter fact records its source; earlier applications supply layout only, through blank layout templates (new optional configuration keys `cv_layout_template` and `letter_layout_template`), and are no longer a tone model; the cover letter is a bridge with a motivation opening and two or three highlights; the recruiter step applies the relevance check; the draft is frozen before the candidate edits, and after sending his changes are sorted by kind and the spec's metrics recorded. The spec's status is *Approved*.
 - Application skill (`draft-application`): before anything is drafted, the candidate confirms a form profile with every field, upload slot and link field and what goes into the form rather than the letter; every line of letter and CV passes a language check before it is shown; a requested change to a passage rewrites its whole paragraph and is checked again; the application bundle takes reference letters and certificates from a folder where they are already A4. New optional configuration key `standard_attachments_folder`.
 
 ### Fixed
