@@ -168,6 +168,7 @@ Conditions are described on two sides: what a posting offers, and what the candi
 | **Recall inbox** | Recall-Eingang | Google Doc in the candidate's Klarflux folder into which the recall probe appends one line per fitting posting found; each run takes new lines over into the tab `recall_probes` (#285). |
 | **Recall place** | Recall-Ort | A job board page or fixed web search on the list the recall probe searches; the candidate approves the list and every change to it (tab `recall_places`, #285). |
 | **Miss** | Fehlgänger | A fitting posting the recall probe found that Klarflux did not show, with its cause: sorted out by a stage, not delivered by an active source, or not collected at all (#285). |
+| **Title triage** | Titelsichtung | The daily list of open postings without text that no deterministic rule sorted out (tab `title_triage`); the candidate dismisses each one or moves it to the review, before the review cards. No AI judges a posting from its title alone (spec Finden, behaviour 7, #331). |
 | **Sorted-out sample** | Stichprobe Aussortierte | Up to 20 rows of the tab `sorted_out` that each run marks for the current ISO week; a session checks them with the skill `check-sorted-out` to find postings sorted out wrongly (spec Finden, behaviour 9, #308). |
 | **Champion, challenger** | Champion, Herausforderer | The current setup of a touchpoint and an alternative that runs next to it on the same input, measured against the same verdicts (ADR-0035). |
 

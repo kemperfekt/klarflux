@@ -477,6 +477,10 @@ class Run(Record):
     waiting_for_text: Count = 0
     role_fit_excluded: Count = 0
     sample_lines_taken_over: Count = 0
+    title_triage: Count = 0
+    """Open postings without text in the tab ``title_triage`` (#331)."""
+    judged_without_text: Count = 0
+    """Postings the role fit step judged without text; the spec's target is 0 (#331)."""
 
     @model_validator(mode="after")
     def _check(self) -> Self:
@@ -532,6 +536,22 @@ class SortedOutItem(Record):
     exclusion: Text
     sample_week: Text | None = None
     """ISO week when the row is in that week's sample to check (#308)."""
+
+
+class TriageItem(Record):
+    """An open posting without text, for the candidate's title triage (#331).
+
+    Rewritten in every run; the candidate dismisses it or moves it to the review
+    (spec *Finding postings*, behaviour 7). ``copies`` counts its other copies.
+    """
+
+    title: Text
+    employer: Text
+    location: Text | None = None
+    url: Url
+    found_on: date
+    posting_key: Text
+    copies: Count | None = None
 
 
 class ShortlistItem(Record):

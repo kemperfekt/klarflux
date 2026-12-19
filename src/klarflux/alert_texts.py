@@ -1,10 +1,10 @@
 """Step of the daily run: posting texts for LinkedIn and BA alert postings (#216, H15).
 
-Runs after role fit. Alert postings whose latest role fit is *fits* or *unsure*
-are looked up once on their employer's public job board (``alert_lookup``),
-open postings first, newest first, at most ``KLARFLUX_ALERT_LOOKUP_MAX_POSTINGS``
-per run; every result goes to the tab ``alert_lookups``. Lookups make no model
-call.
+Runs after role fit. Alert postings whose latest role fit is *fits* or *unsure*,
+or that have none since the title triage (#331), are looked up once on their
+employer's public job board (``alert_lookup``), open postings first, newest
+first, at most ``KLARFLUX_ALERT_LOOKUP_MAX_POSTINGS`` per run; every result goes
+to the tab ``alert_lookups``. Lookups make no model call.
 
 A found text is used like a board text: the posting gets one role fit recheck
 and a must-have check with it. To keep the cost bound, at most
@@ -30,6 +30,7 @@ from klarflux.alerts import PARSERS
 from klarflux.drive_times import stored_nearby
 from klarflux.fetching import DEADLINE, Fetcher, TimeLimitReached, UrlFetcher
 from klarflux.google_drive import Document
+from klarflux.level import senior_technical
 from klarflux.models import (
     LOOK_UP_AGAIN_BEFORE,
     AlertLookup,
@@ -45,6 +46,7 @@ from klarflux.role_fit import Step as RoleFitStep
 from klarflux.role_fit import classify, profile_and_model
 from klarflux.shortlist import is_open, latest_role_fits
 from klarflux.storage import Storage
+from klarflux.title_triage import Texts, found_texts, from_text, in_window
 
 NOTICE_POSTPONED = "Some job boards did not answer; those alert postings are looked up later."
 NOTICE_WAITING = "More alert posting texts found than judged; the rest follow in the next runs."
@@ -74,7 +76,7 @@ class State:
     lookups: list[AlertLookup]
     open_keys: set[str]
     candidates: set[str]
-    """Postings whose latest role fit is *fits* or *unsure*."""
+    """Postings whose latest role fit is *fits* or *unsure*, or without one since the triage."""
     busy_today: set[str]
     """Postings with a valid role fit or a must-have check from today."""
 
@@ -85,23 +87,36 @@ def read_state(storage: Storage, today: date) -> State:
     postings = [p for p in reversed(storage.all_postings()) if p.source_id in sources]
     postings = [p for p in postings if p.outcome is not CoarseOutcome.FILTERED]
     results = storage.all_role_fits()
-    fits = latest_role_fits(results)
+    lookups = storage.alert_lookups()
+    fits = latest_role_fits(from_text(postings, results, Texts(found=found_texts(lookups))))
     checks = storage.must_have_checks()
     verdicts = latest_verdicts(storage.verdicts())
 
     def verdict(key: str) -> Verdict | None:
         return verdicts[key].verdict if key in verdicts else None
 
+    def in_triage(p: Posting) -> bool:
+        """No role fit from text yet: the title triage shows it until a text is found (#331)."""
+        return p.posting_key not in fits and in_window(p) and verdict(p.posting_key) is None
+
     return State(
         postings=postings,
         alert_sources=sources,
-        lookups=storage.alert_lookups(),
+        lookups=lookups,
         open_keys={
             p.posting_key
             for p in postings
-            if is_open(fits.get(p.posting_key), verdict(p.posting_key))
+            if is_open(fits.get(p.posting_key), verdict(p.posting_key)) or in_triage(p)
         },
-        candidates={k for k, r in fits.items() if r.fit in (RoleFit.FITS, RoleFit.UNSURE)},
+        candidates={k for k, r in fits.items() if r.fit in (RoleFit.FITS, RoleFit.UNSURE)}
+        | {
+            p.posting_key
+            for p in postings
+            if p.posting_key not in fits
+            and in_window(p)
+            and verdict(p.posting_key) is not Verdict.DISMISS
+            and not senior_technical(p.title)
+        },
         busy_today={r.posting_key for r in results if r.classified_on == today and r.valid}
         | {c.posting_key for c in checks if c.checked_on == today},
     )

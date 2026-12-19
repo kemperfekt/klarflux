@@ -257,12 +257,17 @@ def _must_have(s: MustHaveStep) -> Report:
 
 def _role_fit(s: Step) -> Report:
     return Report(
-        fields={"postings_classified": s.classified, "postings_with_text": s.with_text},
+        fields={
+            "postings_classified": s.classified,
+            "postings_with_text": s.with_text,
+            "judged_without_text": s.classified - s.with_text,
+        },
         log={
             "classified": s.classified,
             "rechecked": s.rechecked,
             "with_text": s.with_text,
             "title_only": s.classified - s.with_text,
+            "left_without_text": s.without_text,
             "max_output_tokens": s.max_output_tokens,
             "notices": len(s.notices),
         },
@@ -351,6 +356,7 @@ def _shortlist(s: ShortlistStep) -> Report:
             "waiting_for_text": s.waiting_for_text,
             "role_fit_excluded": s.role_fit_excluded,
             "in_progress_entries": s.in_progress,
+            "title_triage": s.title_triage,
         },
         log={
             "entries": s.entries,
@@ -364,6 +370,7 @@ def _shortlist(s: ShortlistStep) -> Report:
             "level_excluded": s.level_excluded,
             "waiting_for_text": s.waiting_for_text,
             "role_fit_excluded": s.role_fit_excluded,
+            "title_triage": s.title_triage,
             "notices": len(s.notices),
         },
         notices=s.notices,
@@ -393,15 +400,25 @@ def _source_status(s: SourceStatusStep) -> Report:
 
 
 def _role_fit_health(s: Step, c: Context) -> list[Finding]:
-    if c.retrieval.passed and not s.classified and not s.errors and not c.ai_capped:
-        return [
+    found: list[Finding] = []
+    if s.classified > s.with_text:
+        found.append(
+            Finding(
+                "role-fit-without-text",
+                f"Health check: role fit judged {s.classified - s.with_text} postings without "
+                "text; such postings belong in the title triage (#331).",
+            )
+        )
+    quiet = not s.classified and not s.without_text
+    if c.retrieval.passed and quiet and not s.errors and not c.ai_capped:
+        found.append(
             Finding(
                 "role-fit-nothing-classified",
                 f"Health check: role fit classified no posting although {c.retrieval.passed} "
                 "new postings passed the filters.",
             )
-        ]
-    return []
+        )
+    return found
 
 
 def _must_have_health(s: MustHaveStep, c: Context) -> list[Finding]:

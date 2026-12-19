@@ -2,7 +2,7 @@
 
 - **Purpose:** How the session checks the daily run, reads its health findings and reports deviations; the routine behind CLAUDE.md, *Operation*.
 - **Status:** Current
-- **Date:** 2026-12-18 (last change)
+- **Date:** 2026-12-19 (last change)
 
 This runbook says what to do and in which order. It does not repeat reference content: error types and their causes are in [Google setup, *Troubleshooting*](setup-google.md#troubleshooting), the columns of the run log in the [sheet contract](../architecture/sheet-contract.md#runs), and the metrics in the [specs](../specs/README.md).
 
@@ -11,7 +11,9 @@ This runbook says what to do and in which order. It does not repeat reference co
 | When | What | Who |
 | --- | --- | --- |
 | Every day, after the run (usually 07:00–08:00 German time) | [Daily check](#daily-check) | Session |
+| Every day, after the daily check | [Title triage](#title-triage) on the review page | Session prepares, candidate decides |
 | Once a week | [Weekly report](#weekly-report) and the skill `check-sorted-out` | Session |
+| Once a month, with the weekly report | [Triage pattern report](#triage-pattern-report) | Session |
 | Every 14 days | Skill `recall-probe` | Session |
 | When a finding needs it | [Fix a failed or partial run](#fix-a-failed-or-partial-run) | Session |
 
@@ -25,7 +27,7 @@ How the run is started, paused and resumed is in [Google setup, step 11](setup-g
    - `partial`: go to step 3.
    - `failed`: [fix the run](#fix-a-failed-or-partial-run) the same day.
 3. **Read the error types.** Look up each error type in [Troubleshooting](setup-google.md#troubleshooting). Error types beginning with `health-` are findings of the health check (spec [*Finding postings*](../specs/finding-postings.md), behaviour 10): a step finished without an error but delivered less than its inputs make expectable. A health finding is always a deviation to report.
-4. **Check the counts.** Compare the counts of the summary with the previous runs in `runs`: new postings, passed postings, classified postings, AI cost. A count that drops to zero without an error type is reported as a deviation and traced to its step.
+4. **Check the counts.** Compare the counts of the summary with the previous runs in `runs`: new postings, passed postings, classified postings, title triage, AI cost. A count that drops to zero without an error type is reported as a deviation and traced to its step. *Role fit from title only* (`judged_without_text`) must be 0 (spec [*Finding postings*](../specs/finding-postings.md), behaviour 7); anything else is the health finding `health-role-fit-without-text`.
 5. **Report the same day.** Report to the owner in German: run status, deviations found and what is being done about them. A run without deviations needs one line only.
 
 ## Fix a failed or partial run
@@ -36,6 +38,14 @@ Fixes for a failed or partial run are built at once, also during a freeze (CLAUD
 2. Fix it in its own branch and pull request, referencing the run ID (`gh-<run>-<attempt>`).
 3. After the merge, start the run by hand if today's postings are still missing, and check its status again with the [daily check](#daily-check).
 4. If the failure revealed a gap in the process rather than in the code, write a post-mortem in [`postmortems/`](postmortems/).
+
+## Title triage
+
+The same day, the session puts the rows of the tab `title_triage` on the review page, before the review cards (skill `review-shortlist`, step 0). Only postings that are not yet on the page get an entry. When the candidate is done, the session writes one verdict line per *dismiss* to the verdict inbox, with the reason `title triage`, and prepares a review card for every posting he moved to the review, looking for its text first. The run takes the verdicts over; dismissed postings leave the tab.
+
+## Triage pattern report
+
+Once a month, the session reads the verdicts with the reason `title triage` of the last month from the tab `verdicts`, with title and employer from `postings`. It lists title words and employers the candidate dismissed at least three times and never moved to the review, and proposes each as a keyword rule or a change to the search profile, with the number of dismissals. Nothing applies before the candidate's approval (spec [*Finding postings*](../specs/finding-postings.md), behaviour 9; ADR-0008). Titles and employers stay in the chat and the candidate's storage, never in the repository or logs (P8).
 
 ## Weekly report
 

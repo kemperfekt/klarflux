@@ -32,7 +32,7 @@ from klarflux.sheets import SheetsStorage, columns
 from klarflux.shortlist import build
 from klarflux.shortlist_step import NOTICE_SORTED_OUT_FAILED, run_step
 from klarflux.storage import InMemoryStorage, StorageError
-from tests.factories import posting
+from tests.factories import TEXT_SOURCE, posting
 from tests.fake_sheets import FakeSheetsApi
 
 DAY = date(2026, 12, 9)
@@ -61,7 +61,11 @@ def key(number: int) -> str:
 
 def item(number: int, location: str | None = None) -> Any:
     return posting(
-        posting_key=key(number), url=key(number), found_on=DAY, title=f"Role {number}"
+        posting_key=key(number),
+        url=key(number),
+        found_on=DAY,
+        title=f"Role {number}",
+        source_id=TEXT_SOURCE.source_id,
     ).model_copy(update={"location": location})
 
 
@@ -223,6 +227,7 @@ def test_shortlist_leaves_out_conflicts_unless_kept() -> None:
 
 def test_step_writes_sorted_out_and_counts() -> None:
     store = InMemoryStorage(
+        sources=[TEXT_SOURCE],
         postings=[item(1), item(2, "Fernstadt (Hybrid)"), item(3)],
         role_fits=[fit(1), fit(2), fit(3)],
         checks=[check(1, CheckResult.CONFLICT)],
@@ -253,7 +258,7 @@ def test_failing_sorted_out_tab_keeps_the_shortlist() -> None:
         def replace_sorted_out(self, items: Any) -> None:
             raise StorageError("unavailable")
 
-    store = Broken(postings=[item(1)], role_fits=[fit(1)])
+    store = Broken(sources=[TEXT_SOURCE], postings=[item(1)], role_fits=[fit(1)])
     step = run_step(store)
     assert step.entries == 1
     assert step.notices == [NOTICE_SORTED_OUT_FAILED]

@@ -59,3 +59,17 @@ def run(**overrides: Any) -> Run:
         "status": "succeeded",
     }
     return Run.model_validate(values | overrides)
+
+
+TEXT_SOURCE = Source.model_validate(
+    {
+        "source_id": "example-careers",
+        "type": "career_sitemap",
+        "address": "https://careers.example.com/sitemap.xml",
+        "name": "Example Careers GmbH",
+        "status": "active",
+        "added_on": DAY,
+        "changed_on": DAY,
+    }
+)
+"""A source the run reads texts for: its postings get a role fit from text (#331)."""

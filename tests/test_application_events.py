@@ -26,7 +26,7 @@ from klarflux.shortlist import build
 from klarflux.shortlist_step import run_step as rank
 from klarflux.storage import InMemoryStorage, StorageError
 from klarflux.verdicts import parse_inbox, run_step
-from tests.factories import posting
+from tests.factories import TEXT_SOURCE, posting
 from tests.fake_sheets import FakeSheetsApi
 
 TODAY = date(2026, 12, 8)
@@ -69,6 +69,7 @@ def fit(number: int, value: str = "fits") -> RoleFitResult:
 
 def item(number: int, **overrides: Any) -> Any:
     values: dict[str, Any] = {"url": key(number), "title": f"Synthetic role {number}"}
+    values["source_id"] = TEXT_SOURCE.source_id
     return posting(posting_key=key(number), found_on=TODAY, **(values | overrides))
 
 
@@ -216,6 +217,7 @@ def test_copy_with_a_status_of_its_own_keeps_it() -> None:
 
 def test_step_counts_postings_dealt_with() -> None:
     storage = InMemoryStorage(
+        sources=[TEXT_SOURCE],
         postings=[item(1), item(2, title="Other synthetic role"), item(3, url=key(1))],
         role_fits=[fit(1), fit(2), fit(3)],
         events=[event(1, "applied")],

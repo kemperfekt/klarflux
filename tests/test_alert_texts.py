@@ -29,6 +29,7 @@ from klarflux.models import (
 )
 from klarflux.run_steps import STEPS
 from klarflux.storage import InMemoryStorage, StorageError
+from klarflux.title_triage import TRIAGE_SINCE
 from tests.factories import posting, source
 from tests.fake_model import FakeModel, answer_all
 from tests.test_must_have import NO_GOS, reply_with
@@ -253,12 +254,27 @@ def test_no_board_from_before_the_new_providers_is_looked_up_once_more() -> None
 
 
 def test_does_not_fit_and_other_sources_are_not_looked_up() -> None:
-    unfit = store(alert_posting(), value=RoleFit.DOES_NOT_FIT)
+    older = alert_posting(found_on=TRIAGE_SINCE - timedelta(days=1))
+    unfit = store(older, value=RoleFit.DOES_NOT_FIT)
     fetcher = FakeFetcher(board("exampleanalytics", "Product Manager"))
     assert step(unfit, fetcher).tried == 0
     sitemap = store(alert_posting(source_id="example-sitemap"))
     assert step(sitemap, fetcher).tried == 0
     assert fetcher.requested == []
+
+
+def test_a_judgement_from_the_title_alone_does_not_stop_the_lookup() -> None:
+    """Since the title triage, only a role fit from text counts (#331)."""
+    unfit = store(alert_posting(), value=RoleFit.DOES_NOT_FIT)
+    assert step(unfit, FakeFetcher({})).tried == 1
+
+
+def test_postings_without_role_fit_are_looked_up_except_senior_technical_ones() -> None:
+    plain = alert_posting(1)
+    senior = alert_posting(2, title="Senior Backend Engineer")
+    storage = InMemoryStorage(postings=[plain, senior])
+    assert step(storage, FakeFetcher({})).tried == 1
+    assert [lookup.posting_key for lookup in storage.lookups] == [plain.posting_key]
 
 
 def test_alert_postings_are_looked_up_without_a_register_entry() -> None:

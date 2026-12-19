@@ -37,13 +37,28 @@ from tests.fake_model import FakeModel, answer_all
 TODAY = date(2026, 11, 27)
 PRICES = Prices(input_eur=Decimal("1.0"), output_eur=Decimal("5.0"))
 PROFILE = "Synthetic role profile: interface of people, process and software."
+SITEMAP_SOURCE = source(
+    source_id="example-careers",
+    type="career_sitemap",
+    address="https://careers.example.com/sitemap.xml",
+    name="Example Careers GmbH",
+)
 
 
 def postings(count: int) -> list[Posting]:
+    """Postings of a source with texts: the daily run judges no posting without text (#331)."""
     return [
-        posting(posting_key=f"https://jobs.example.com/{i}", url=f"https://jobs.example.com/{i}")
+        posting(
+            posting_key=f"https://jobs.example.com/{i}",
+            url=f"https://jobs.example.com/{i}",
+            source_id="example-careers",
+        )
         for i in range(count)
     ]
+
+
+def text(_: Source, url: str) -> str:
+    return "Synthetic posting text for " + url
 
 
 def run_classify(
@@ -171,12 +186,12 @@ ENV = {"KLARFLUX_ROLE_PROFILE_ID": "synthetic-document-id"}
 
 
 def test_step_classifies_unclassified_postings_newest_first() -> None:
-    store = InMemoryStorage(postings=postings(3))
+    store = InMemoryStorage(sources=[SITEMAP_SOURCE], postings=postings(3))
     model = FakeModel()
-    step = run_step(store, TODAY, ENV, lambda _: document(), lambda: model)
+    step = run_step(store, TODAY, ENV, lambda _: document(), lambda: model, text)
     assert step.classified == 3
     assert store.role_fits[0].posting_key == "https://jobs.example.com/2"
-    again = run_step(store, TODAY, ENV, lambda _: document(), lambda: model)
+    again = run_step(store, TODAY, ENV, lambda _: document(), lambda: model, text)
     assert again.classified == 0
 
 
@@ -189,14 +204,14 @@ def test_step_never_classifies_postings_filtered_by_a_rule() -> None:
             "reason": "Synthetic rule statement.",
         }
     )
-    store = InMemoryStorage(postings=[kept, filtered])
-    step = run_step(store, TODAY, ENV, lambda _: document(), lambda: FakeModel())
+    store = InMemoryStorage(sources=[SITEMAP_SOURCE], postings=[kept, filtered])
+    step = run_step(store, TODAY, ENV, lambda _: document(), lambda: FakeModel(), text)
     assert step.classified == 1
     assert [r.posting_key for r in store.role_fits] == [kept.posting_key]
 
 
 def test_step_reports_what_is_missing() -> None:
-    store = InMemoryStorage(postings=postings(1))
+    store = InMemoryStorage(sources=[SITEMAP_SOURCE], postings=postings(1))
     model = FakeModel()
 
     def unreadable(_: str) -> Document:
@@ -205,40 +220,34 @@ def test_step_reports_what_is_missing() -> None:
     def no_model() -> FakeModel:
         raise ModelError("no project")
 
-    assert run_step(store, TODAY, {}, lambda _: document(), lambda: model).notices == [
+    assert run_step(store, TODAY, {}, lambda _: document(), lambda: model, text).notices == [
         NOTICE_NO_PROFILE
     ]
-    step = run_step(store, TODAY, ENV, unreadable, lambda: model)
+    step = run_step(store, TODAY, ENV, unreadable, lambda: model, text)
     assert step.notices == [NOTICE_PROFILE_UNREADABLE]
     assert step.errors["role-profile-unreadable"] == 1
-    assert run_step(store, TODAY, ENV, lambda _: document(" "), lambda: model).notices == [
+    assert run_step(store, TODAY, ENV, lambda _: document(" "), lambda: model, text).notices == [
         NOTICE_PROFILE_EMPTY
     ]
-    assert run_step(store, TODAY, ENV, lambda _: document(), no_model).notices == [NOTICE_NO_MODEL]
+    assert run_step(store, TODAY, ENV, lambda _: document(), no_model, text).notices == [
+        NOTICE_NO_MODEL
+    ]
     assert store.role_fits == []
 
 
 def test_step_counts_errors_and_cap() -> None:
-    store = InMemoryStorage(postings=postings(5))
+    store = InMemoryStorage(sources=[SITEMAP_SOURCE], postings=postings(5))
     env = ENV | {"KLARFLUX_ROLE_FIT_MAX_POSTINGS": "2"}
-    step = run_step(store, TODAY, env, lambda _: document(), lambda: FakeModel(fail=True))
+    step = run_step(store, TODAY, env, lambda _: document(), lambda: FakeModel(fail=True), text)
     assert step.errors["role-fit-model-error"] == 1
     assert NOTICE_CAP in step.notices
 
 
 def test_failed_calls_record_the_http_status() -> None:
-    store = InMemoryStorage(postings=postings(2))
+    store = InMemoryStorage(sources=[SITEMAP_SOURCE], postings=postings(2))
     model = FakeModel(fail=True, fail_status=403)
-    step = run_step(store, TODAY, ENV, lambda _: document(), lambda: model)
+    step = run_step(store, TODAY, ENV, lambda _: document(), lambda: model, text)
     assert step.errors == {"role-fit-model-error-403": 1}
-
-
-SITEMAP_SOURCE = source(
-    source_id="example-careers",
-    type="career_sitemap",
-    address="https://careers.example.com/sitemap.xml",
-    name="Example Careers GmbH",
-)
 
 
 def test_step_reads_texts_only_for_career_sitemap_postings() -> None:
@@ -266,17 +275,20 @@ def test_step_reads_texts_only_for_career_sitemap_postings() -> None:
 
     model = FakeModel()
     step = run_step(store, TODAY, ENV, lambda _: document(), lambda: model, reader)
-    assert step.classified == 3
+    assert step.classified == 1  # a posting without text is never judged (#331)
     assert step.with_text == 1
+    assert step.without_text == 2
+    assert store.role_fit_keys() == {from_sitemap.posting_key}
     assert sorted(read) == [from_sitemap.url, missing_text.url]
     assert model.prompts[0].count("Text: Own the product roadmap.") == 1
 
 
-def test_step_without_reader_classifies_from_titles() -> None:
+def test_step_without_reader_judges_nothing_from_titles() -> None:
     store = InMemoryStorage(sources=[SITEMAP_SOURCE], postings=postings(2))
     step = run_step(store, TODAY, ENV, lambda _: document(), lambda: FakeModel())
-    assert step.classified == 2
-    assert step.with_text == 0
+    assert step.classified == 0
+    assert step.without_text == 2
+    assert store.role_fits == []
 
 
 def test_job_board_postings_outside_the_region_are_not_classified() -> None:
@@ -291,9 +303,9 @@ def test_job_board_postings_outside_the_region_are_not_classified() -> None:
     )
     from_alert = posting(posting_key="https://jobs.example.com/alert", location="Example City")
     store = InMemoryStorage(sources=[board, source()], postings=[abroad, at_home, from_alert])
-    step = run_step(store, TODAY, ENV, lambda _: document(), lambda: FakeModel())
-    assert step.classified == 2
-    assert store.role_fit_keys() == {at_home.posting_key, from_alert.posting_key}
+    step = run_step(store, TODAY, ENV, lambda _: document(), lambda: FakeModel(), text)
+    assert step.classified == 1  # the alert posting has no text and goes to the triage
+    assert store.role_fit_keys() == {at_home.posting_key}
 
 
 def test_unsure_remote_board_results_are_rechecked_once_before_the_date() -> None:
@@ -334,15 +346,15 @@ def test_unsure_remote_board_results_are_rechecked_once_before_the_date() -> Non
         ],
     )
     future = ENV | {"KLARFLUX_ROLE_FIT_RECHECK_BEFORE": "2026-12-01"}
-    first = run_step(store, TODAY, future, lambda _: document(), lambda: FakeModel())
+    first = run_step(store, TODAY, future, lambda _: document(), lambda: FakeModel(), text)
     assert first.rechecked == 0
     store.role_fits = store.role_fits[:4]
     env = ENV | {"KLARFLUX_ROLE_FIT_RECHECK_BEFORE": TODAY.isoformat()}
-    step = run_step(store, TODAY, env, lambda _: document(), lambda: FakeModel())
+    step = run_step(store, TODAY, env, lambda _: document(), lambda: FakeModel(), text)
     assert step.classified == 2
     assert step.rechecked == 1
     assert [r.posting_key for r in store.role_fits[4:]] == [unsure.posting_key, new.posting_key]
-    again = run_step(store, TODAY, env, lambda _: document(), lambda: FakeModel())
+    again = run_step(store, TODAY, env, lambda _: document(), lambda: FakeModel(), text)
     assert again.classified == 0
     assert (
         run_step(
@@ -351,6 +363,7 @@ def test_unsure_remote_board_results_are_rechecked_once_before_the_date() -> Non
             ENV | {"KLARFLUX_ROLE_FIT_RECHECK_BEFORE": "soon"},
             lambda _: document(),
             lambda: FakeModel(),
+            text,
         ).classified
         == 0
     )
@@ -435,7 +448,7 @@ def test_a_changed_profile_judges_open_postings_once_more() -> None:
     current = document().version
     old_open, old_unfit, old_dismissed, current_open = postings(4)
     store = InMemoryStorage(
-        sources=[source()],
+        sources=[SITEMAP_SOURCE],
         postings=[old_open, old_unfit, old_dismissed, current_open],
         role_fits=[
             result(old_open, RoleFit.FITS, "earlier"),
@@ -452,13 +465,13 @@ def test_a_changed_profile_judges_open_postings_once_more() -> None:
             )
         ],
     )
-    first = run_step(store, TODAY, ENV, lambda _: document(), lambda: FakeModel())
+    first = run_step(store, TODAY, ENV, lambda _: document(), lambda: FakeModel(), text)
     assert first.rechecked == 1
     assert store.role_fits[-1].posting_key == old_open.posting_key
-    again = run_step(store, TODAY, ENV, lambda _: document(), lambda: FakeModel())
+    again = run_step(store, TODAY, ENV, lambda _: document(), lambda: FakeModel(), text)
     assert again.rechecked == 0
     newer = Document(text=PROFILE, version="2026-12-10T08:00:00Z")
-    changed = run_step(store, TODAY, ENV, lambda _: newer, lambda: FakeModel())
+    changed = run_step(store, TODAY, ENV, lambda _: newer, lambda: FakeModel(), text)
     assert changed.rechecked == 1  # current_open; old_open was classified today
 
 
@@ -467,7 +480,7 @@ def test_open_postings_are_judged_once_more_before_new_ones_within_the_cap() -> 
 
     old_open, *new = postings(3)
     store = InMemoryStorage(
-        sources=[source()],
+        sources=[SITEMAP_SOURCE],
         postings=[old_open, *new],
         role_fits=[
             RoleFitResult(
@@ -481,7 +494,7 @@ def test_open_postings_are_judged_once_more_before_new_ones_within_the_cap() -> 
         ],
     )
     capped = ENV | {"KLARFLUX_ROLE_FIT_MAX_POSTINGS": "1"}
-    step = run_step(store, TODAY, capped, lambda _: document(), lambda: FakeModel())
+    step = run_step(store, TODAY, capped, lambda _: document(), lambda: FakeModel(), text)
     assert step.rechecked == 1
     assert [r.posting_key for r in store.role_fits[1:]] == [old_open.posting_key]
 
@@ -511,7 +524,7 @@ def test_postings_without_a_valid_answer_are_judged_again_the_same_day() -> None
 
     failed, judged = postings(2)
     store = InMemoryStorage(
-        sources=[source()],
+        sources=[SITEMAP_SOURCE],
         postings=[failed, judged],
         role_fits=[
             RoleFitResult(
@@ -525,11 +538,11 @@ def test_postings_without_a_valid_answer_are_judged_again_the_same_day() -> None
             for p, reason in ((failed, INVALID_REASON), (judged, "Synthetic reason."))
         ],
     )
-    same_day = run_step(store, TODAY, ENV, lambda _: document(), lambda: FakeModel())
+    same_day = run_step(store, TODAY, ENV, lambda _: document(), lambda: FakeModel(), text)
     assert same_day.rechecked == 1
     assert store.role_fits[-1].posting_key == failed.posting_key
     assert store.role_fits[-1].valid
-    again = run_step(store, TODAY, ENV, lambda _: document(), lambda: FakeModel())
+    again = run_step(store, TODAY, ENV, lambda _: document(), lambda: FakeModel(), text)
     assert again.classified == 0
 
 
@@ -555,10 +568,12 @@ def test_a_failed_recheck_is_rechecked_again_the_same_day() -> None:
         role_fits=[result(date(2026, 11, 20), "Synthetic reason."), result(TODAY, INVALID_REASON)],
     )
     env = ENV | {"KLARFLUX_ROLE_FIT_RECHECK_BEFORE": "2026-11-25"}
-    step = run_step(store, TODAY, env, lambda _: document(), lambda: FakeModel())
+    step = run_step(store, TODAY, env, lambda _: document(), lambda: FakeModel(), text)
     assert step.rechecked == 1
     assert store.role_fits[-1].valid
-    assert run_step(store, TODAY, env, lambda _: document(), lambda: FakeModel()).classified == 0
+    assert (
+        run_step(store, TODAY, env, lambda _: document(), lambda: FakeModel(), text).classified == 0
+    )
 
 
 # Wildcard (spec Finding postings, behaviour 6; #308)

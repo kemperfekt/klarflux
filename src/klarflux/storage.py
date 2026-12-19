@@ -43,6 +43,7 @@ from klarflux.models import (
     Source,
     SourceActivity,
     SourceStatus,
+    TriageItem,
     WorkModelAssessment,
 )
 
@@ -112,6 +113,10 @@ class Storage(Protocol):
 
     def replace_sorted_out(self, items: Sequence[SortedOutItem]) -> None:
         """Replace the tab of postings sorted out by a no-go (#257)."""
+        ...
+
+    def replace_title_triage(self, items: Sequence[TriageItem]) -> None:
+        """Replace the tab of postings without text for the title triage (#331)."""
         ...
 
     def all_work_models(self) -> list[WorkModelAssessment]:
@@ -257,6 +262,7 @@ class InMemoryStorage:
     shortlist: list[ShortlistItem] = field(default_factory=list)
     in_progress: list[ShortlistItem] = field(default_factory=list)
     sorted_out: list[SortedOutItem] = field(default_factory=list)
+    title_triage: list[TriageItem] = field(default_factory=list)
     work_models: list[WorkModelAssessment] = field(default_factory=list)
     stored_role_names: list[RoleName] = field(default_factory=list)
     matches: list[RoleNameMatch] = field(default_factory=list)
@@ -338,6 +344,9 @@ class InMemoryStorage:
 
     def replace_sorted_out(self, items: Sequence[SortedOutItem]) -> None:
         self.sorted_out = list(items)
+
+    def replace_title_triage(self, items: Sequence[TriageItem]) -> None:
+        self.title_triage = list(items)
 
     def all_work_models(self) -> list[WorkModelAssessment]:
         return list(self.work_models)

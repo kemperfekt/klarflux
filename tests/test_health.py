@@ -52,7 +52,7 @@ def health_types(outcome: Outcome) -> list[str]:
 
 
 def test_a_healthy_run_has_no_finding_and_says_so() -> None:
-    outcome = run(role_fit=Step(classified=3))
+    outcome = run(role_fit=Step(classified=3, with_text=3))
     assert outcome.health == []
     assert health_types(outcome) == []
     assert outcome.summary_rows["Health check"].startswith("ok")
@@ -71,6 +71,17 @@ def test_role_fit_with_its_own_error_is_not_judged_again() -> None:
     assert health_types(outcome) == []
 
 
+def test_role_fit_judging_postings_without_text_is_a_finding() -> None:
+    """Spec *Finding postings*, metric: postings without text judged by the AI = 0 (#331)."""
+    outcome = run(role_fit=Step(classified=3, with_text=1))
+    assert health_types(outcome) == ["health-role-fit-without-text"]
+    assert outcome.run.judged_without_text == 2
+
+
+def test_role_fit_that_left_only_title_postings_to_the_triage_is_no_finding() -> None:
+    assert health_types(run(role_fit=Step(without_text=4))) == []
+
+
 def test_role_fit_without_new_postings_is_no_finding() -> None:
     assert health_types(run([], role_fit=Step())) == []
 
@@ -81,13 +92,13 @@ def test_a_step_that_did_not_run_is_not_judged() -> None:
 
 def test_alert_lookup_blind_to_alert_postings_is_a_finding() -> None:
     """The silent failure of 2026-12-12 to 2026-12-17 (#299): tried=0, no error."""
-    outcome = run(role_fit=Step(classified=3), alert_texts=AlertTextStep())
+    outcome = run(role_fit=Step(classified=3, with_text=3), alert_texts=AlertTextStep())
     assert health_types(outcome) == ["health-alert-texts-sees-no-alert-postings"]
 
 
 def test_alert_lookup_with_due_postings_and_no_lookup_is_a_finding() -> None:
     step = AlertTextStep(alert_postings=40, due=5)
-    outcome = run(role_fit=Step(classified=3), alert_texts=step)
+    outcome = run(role_fit=Step(classified=3, with_text=3), alert_texts=step)
     assert health_types(outcome) == ["health-alert-texts-nothing-looked-up"]
 
 
@@ -103,25 +114,25 @@ def test_alert_lookup_with_due_postings_and_no_lookup_is_a_finding() -> None:
 def test_alert_lookup_that_did_its_work_or_reported_why_not_is_no_finding(
     step: AlertTextStep,
 ) -> None:
-    assert health_types(run(role_fit=Step(classified=3), alert_texts=step)) == []
+    assert health_types(run(role_fit=Step(classified=3, with_text=3), alert_texts=step)) == []
 
 
 def test_must_have_with_due_postings_and_no_check_is_a_finding() -> None:
     step = MustHaveStep(status=STATUS_RAN, due=4)
-    outcome = run(role_fit=Step(classified=3), must_have=step)
+    outcome = run(role_fit=Step(classified=3, with_text=3), must_have=step)
     assert health_types(outcome) == ["health-must-have-nothing-checked"]
 
 
 @pytest.mark.usefixtures("scheduled")
 def test_must_have_skipped_in_a_scheduled_run_is_a_finding() -> None:
     step = MustHaveStep(status=STATUS_NOT_STARTED)
-    outcome = run(role_fit=Step(classified=3), must_have=step)
+    outcome = run(role_fit=Step(classified=3, with_text=3), must_have=step)
     assert health_types(outcome) == ["health-must-have-skipped"]
 
 
 def test_must_have_skipped_in_a_manual_run_is_no_finding() -> None:
     step = MustHaveStep(status=STATUS_NOT_STARTED)
-    assert health_types(run(role_fit=Step(classified=3), must_have=step)) == []
+    assert health_types(run(role_fit=Step(classified=3, with_text=3), must_have=step)) == []
 
 
 @pytest.mark.usefixtures("scheduled")

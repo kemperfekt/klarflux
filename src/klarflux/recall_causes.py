@@ -35,6 +35,7 @@ from klarflux.models import (
 )
 from klarflux.shortlist import latest_role_fits, select
 from klarflux.storage import Storage
+from klarflux.title_triage import Texts, from_text
 
 RANK = {
     RecallResult.SORTED_OUT_TITLE_RULE: 1,
@@ -101,10 +102,11 @@ def posting_results(
     events = storage.application_events()
     checks = storage.must_have_checks()
     no_gos = storage.active_no_gos()
-    selection = select(
-        postings, role_fits, verdicts, events, checks, no_gos, stored_nearby(storage, no_gos)
-    )
-    fits = latest_role_fits(role_fits)
+    texts = Texts.read(storage)
+    nearby = stored_nearby(storage, no_gos)
+    selection = select(postings, role_fits, verdicts, events, checks, no_gos, nearby, texts)
+    fits = latest_role_fits(from_text(postings, role_fits, texts))
+    triage = {p.posting_key for p in selection.triage}
     judged = set(latest_verdicts(verdicts)) | set(latest_statuses(events))
     excluded = {p.posting_key: EXCLUSION_RESULT[e.kind] for p, e in selection.sorted_out}
     results: dict[str, RecallResult | None] = {}
@@ -116,6 +118,8 @@ def posting_results(
             results[key] = RecallResult.SORTED_OUT_TITLE_RULE
         elif key in excluded:
             results[key] = excluded[key]
+        elif key in triage:
+            results[key] = RecallResult.SHOWN
         elif key not in fits:
             results[key] = None
         elif fits[key].fit is RoleFit.DOES_NOT_FIT:

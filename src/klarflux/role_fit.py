@@ -6,9 +6,11 @@ from the posting text where a source provides it (#105) — against the
 candidate's profile as *fits*, *does not fit* or *unsure*, with a one-line
 reason and a *new for you* mark. The profile holds the role profile and an
 abilities section derived from the experience inventory (ADR-0033): a posting
-whose text makes a lacking ability a central requirement does not fit. A posting
-without text is never *fits* (enforced in code). *Does not fit* leaves the
-posting out of the shortlist unless the candidate keeps it.
+whose text makes a lacking ability a central requirement does not fit. The daily
+run never judges a posting without text: it goes to the title triage (#331).
+Where a caller passes postings without text, they are never *fits* (enforced in
+code). *Does not fit* leaves the posting out of the shortlist unless the
+candidate keeps it.
 
 The prompt is code and holds no personal content; the profile is read at
 run time. Posting texts are read at classification time and passed to the
@@ -49,6 +51,7 @@ from klarflux.models import (
 from klarflux.sanitize import clean_text
 from klarflux.shortlist import is_open, latest_role_fits
 from klarflux.storage import Storage
+from klarflux.title_triage import Texts, text_sources
 
 PROMPT_VERSION = 8
 """Version 8 counts a stated must of years of experience the abilities section does
@@ -144,6 +147,8 @@ class Classification:
     cost_eur: Decimal = Decimal(0)
     stopped_by_cap: bool = False
     with_text: int = 0
+    without_text: int = 0
+    """Postings left unjudged because no text was found (#331)."""
     max_output_tokens: int = 0
 
 
@@ -181,10 +186,12 @@ def classify(
     max_postings: int,
     max_cost_eur: Decimal,
     text_for: TextFor | None = None,
+    text_only: bool = False,
 ) -> Classification:
     """Classify up to ``max_postings`` postings in batches, within the cost cap.
 
     Posting texts are read as batches are formed, so pages beyond the cap are not fetched.
+    With ``text_only``, a posting without text is not judged and gets no result (#331).
     """
     outcome = Classification()
     model_name = model.name.replace("@", "-").replace(".", "-").lower()
@@ -208,6 +215,9 @@ def classify(
                 )
             )
 
+    def skipped(_: Posting) -> None:
+        outcome.without_text += 1
+
     call = Call(
         "role-fit",
         SYSTEM,
@@ -224,6 +234,7 @@ def classify(
         max_cost_eur,
         BATCH_SIZE,
         handle,
+        without_text=skipped if text_only else None,
     )
     outcome.calls = loop.calls
     outcome.failed_calls = loop.failed_calls
@@ -245,6 +256,8 @@ class Step:
     classified: int = 0
     rechecked: int = 0
     with_text: int = 0
+    without_text: int = 0
+    """Postings without text left to the title triage instead of being judged (#331)."""
     max_output_tokens: int = 0
     cost_eur: Decimal = Decimal(0)
     errors: Counter[str] = field(default_factory=Counter)
@@ -300,7 +313,11 @@ def run_step(
     Postings filtered by a keyword rule are never classified (#213).
 
     ``text_reader`` gives the posting text for a posting's source and address,
-    or ``None``; postings without a text are classified from the title.
+    or ``None``. A posting without text is never judged (#331, spec *Finding
+    postings*, behaviour 7): postings of sources without texts are left out, and
+    a posting whose text cannot be read gets no result and is tried again in
+    the next run. Alert postings get their role fit from a found text in the
+    step ``alert_texts``; the rest go to the title triage.
     """
     step = Step()
     ready = profile_and_model(env, reader, model_factory, step)
@@ -311,7 +328,15 @@ def run_step(
     classified = storage.role_fit_keys()
     outside = _outside_region(storage, terms_from_env(env))
     newest_first = list(reversed(storage.all_postings()))
-    candidates = [p for p in newest_first if p.outcome is not CoarseOutcome.FILTERED]
+    unfiltered = [p for p in newest_first if p.outcome is not CoarseOutcome.FILTERED]
+    try:
+        texts = Texts(text_sources(storage.active_sources()))
+    except Exception:
+        texts = Texts()
+    candidates = [p for p in unfiltered if texts.delivers_text(p)]
+    step.without_text = sum(
+        1 for p in unfiltered if not texts.delivers_text(p) and p.posting_key not in classified
+    )
     todo = [p for p in candidates if p.posting_key not in classified and not outside(p)]
     recheck = _to_recheck(storage, candidates, env, today)
     waiting = {p.posting_key for p in recheck}
@@ -333,6 +358,7 @@ def run_step(
         max_postings=settings.value(env, settings.ROLE_FIT_MAX_POSTINGS),
         max_cost_eur=settings.value(env, settings.ROLE_FIT_MAX_COST_EUR),
         text_for=text_for,
+        text_only=True,
     )
     step.cost_eur = outcome.cost_eur
     step.errors.update(outcome.failures)
@@ -345,6 +371,7 @@ def run_step(
     again = {p.posting_key for p in recheck}
     step.rechecked = sum(1 for r in outcome.results if r.posting_key in again)
     step.with_text = outcome.with_text
+    step.without_text += outcome.without_text
     step.max_output_tokens = outcome.max_output_tokens
     if outcome.invalid:
         step.errors["role-fit-invalid-answer"] += outcome.invalid

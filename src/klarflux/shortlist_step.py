@@ -1,4 +1,5 @@
-"""The shortlist step of the daily run: rewrites shortlist, in_progress, sorted_out (#123, #280).
+"""The shortlist step of the daily run: rewrites shortlist, in_progress, sorted_out and
+title_triage (#123, #280, #331).
 
 The ranking itself lives in ``klarflux.shortlist``; this step reads its inputs,
 including the stored drive times for the ``presence`` no-go (#276), and never
@@ -10,16 +11,19 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import date
 
-from klarflux.copies import CopyMatch
+from klarflux.copies import CopyMatch, groups
 from klarflux.drive_times import stored_nearby
 from klarflux.exclusions import Exclusion, sorted_out
 from klarflux.shortlist import build, select, split
 from klarflux.sorted_out_sample import mark
 from klarflux.storage import Storage
+from klarflux.title_triage import Texts
+from klarflux.title_triage import items as triage_items
 
 NOTICE_FAILED = "The shortlist could not be written; the next run tries again."
 NOTICE_IN_PROGRESS_FAILED = "The tab in_progress could not be written; the next run tries again."
 NOTICE_SORTED_OUT_FAILED = "The tab sorted_out could not be written; the next run tries again."
+NOTICE_TRIAGE_FAILED = "The tab title_triage could not be written; the next run tries again."
 
 
 @dataclass
@@ -37,6 +41,7 @@ class ShortlistStep:
     level_excluded: int = 0
     waiting_for_text: int = 0
     role_fit_excluded: int = 0
+    title_triage: int = 0
     notices: list[str] = field(default_factory=list)
 
 
@@ -54,6 +59,7 @@ def run_step(storage: Storage, today: date | None = None) -> ShortlistStep:
         checks = storage.must_have_checks()
         no_gos = storage.active_no_gos()
         nearby = stored_nearby(storage, no_gos)
+        texts = Texts.read(storage)
         items = build(
             postings,
             role_fits,
@@ -65,6 +71,7 @@ def run_step(storage: Storage, today: date | None = None) -> ShortlistStep:
             checks,
             no_gos,
             nearby,
+            texts,
         )
         undecided, kept = split(items)
         storage.replace_shortlist(undecided)
@@ -77,7 +84,7 @@ def run_step(storage: Storage, today: date | None = None) -> ShortlistStep:
         step.in_progress = len(kept)
     except Exception:
         step.notices.append(NOTICE_IN_PROGRESS_FAILED)
-    selection = select(postings, role_fits, verdicts, events, checks, no_gos, nearby)
+    selection = select(postings, role_fits, verdicts, events, checks, no_gos, nearby, texts)
     step.copies_by_link = selection.copies[CopyMatch.LINK]
     step.copies_by_title = selection.copies[CopyMatch.TITLE]
     step.dealt_with = selection.dealt_with
@@ -92,4 +99,10 @@ def run_step(storage: Storage, today: date | None = None) -> ShortlistStep:
     step.level_excluded = selection.excluded[Exclusion.LEVEL]
     step.waiting_for_text = selection.excluded[Exclusion.WAITING_FOR_TEXT]
     step.role_fit_excluded = selection.excluded[Exclusion.ROLE_FIT]
+    try:
+        triage = triage_items(groups(selection.triage, lambda p: (p.found_on, p.posting_key)))
+        storage.replace_title_triage(triage)
+        step.title_triage = len(triage)
+    except Exception:
+        step.notices.append(NOTICE_TRIAGE_FAILED)
     return step

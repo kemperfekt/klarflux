@@ -159,4 +159,6 @@ def test_invalid_sample_line_is_counted() -> None:
 
 
 def test_run_log_column_is_appended_last() -> None:
-    assert list(Run.model_fields)[-1] == "sample_lines_taken_over"
+    fields = list(Run.model_fields)
+    # Later columns are appended after it (#331).
+    assert fields[-3:] == ["sample_lines_taken_over", "title_triage", "judged_without_text"]

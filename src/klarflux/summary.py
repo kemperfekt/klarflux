@@ -49,7 +49,7 @@ def render(
     rows += [
         ("Role fit classified", str(run.postings_classified)),
         ("Role fit with posting text", str(run.postings_with_text)),
-        ("Role fit from title only", str(run.postings_classified - run.postings_with_text)),
+        ("Role fit from title only (must be 0)", str(run.judged_without_text)),
         ("AI cost (EUR, estimate)", f"{run.cost_eur:.4f}"),
         ("Verdicts taken over", str(run.verdicts_taken_over)),
         ("Application events taken over", str(run.application_events_taken_over)),
@@ -63,6 +63,7 @@ def render(
         ("Job board postings skipped early", str(run.board_postings_skipped)),
         ("Work models assessed", str(run.work_models_assessed)),
         ("Shortlist entries", str(run.shortlist_entries)),
+        ("Title triage (no posting text)", str(run.title_triage)),
         ("Sorted out: role fit does not fit", str(run.role_fit_excluded)),
         ("Sorted out: must-have conflict", str(run.must_have_excluded)),
         ("Sorted out: technical role above entry level", str(run.level_excluded)),
