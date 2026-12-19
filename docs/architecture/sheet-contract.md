@@ -24,6 +24,7 @@ Every tab has exactly one writer.
 | `shortlist` | Open postings without a verdict, strictly ranked: the candidate's working list; rewritten in every run (#123, #280) | `ShortlistItem` | System | Candidate, Claude |
 | `in_progress` | Open postings the candidate kept, same columns and order as `shortlist`; rewritten in every run (#280) | `ShortlistItem` | System | Candidate, Claude |
 | `sorted_out` | Postings without a verdict left out of the shortlist because the system is sure they do not fit (role fit, no-go, level) or because they wait for their text, with the reason; rewritten in every run (#257, #308) | `SortedOutItem` | System | Candidate, Claude |
+| `title_triage` | Open postings without text that no deterministic rule sorted out, for the candidate's title triage; rewritten in every run (#331) | `TriageItem` | System | Candidate, Claude |
 | `work_model` | Work model of postings the candidate decided to apply to, against the role profile (#128) | `WorkModelAssessment` | System | Candidate, Claude |
 | `role_names` | Role names the candidate knows or Klarflux discovered at an apply decision (#143) | `RoleName` | System, from entries Claude appends to the role name inbox after the candidate's approval, and from discovered names | Candidate, Claude |
 | `role_name_matches` | The role name each posting the candidate decided to apply to was matched to (#143) | `RoleNameMatch` | System | Candidate, Claude |
@@ -196,6 +197,8 @@ Every posting that passed coarse qualification is handed over exactly once. A ru
 | `waiting_for_text` | no | Open forward deployed postings left out of the shortlist until their text has been checked (#308) |
 | `role_fit_excluded` | no | Postings without a verdict whose latest role fit is `does_not_fit`, listed in `sorted_out` (#308) |
 | `sample_lines_taken_over` | no | Weeks of the `sorted_out` sample whose checked result the run took over from the recall inbox (#308) |
+| `title_triage` | no | Open postings without text written to `title_triage` (#331) |
+| `judged_without_text` | no | Postings the role fit step judged without a posting text; the spec's target is 0, more is a health finding (#331) |
 
 Every run that reaches the sheet appends exactly one row, also when it fails after it has started (`status` `failed`, with the counts and AI cost known up to the failure, then the workflow fails; #200). `partial` means some messages could not be read. If the sheet cannot be reached at all, no row is written and the failed workflow is the signal. `run_id` is `gh-<run>-<attempt>` for GitHub Actions runs.
 
@@ -300,6 +303,22 @@ Same columns as `shortlist`. Every run replaces all rows below the header with t
 | `sample_week` | no | ISO week, such as `2026-W51`, when the row is in that week's sample to check (#308) |
 
 Every run replaces all rows below the header, newest found first. Every run also marks up to 20 rows sorted out for good (not `waiting_for_text`) with the current ISO week in `sample_week`: the rows with the smallest hash of week and posting key, so the sample stays the same within a week. The skill `check-sorted-out` checks them once a week (spec Finden, behaviour 9). The candidate brings a posting back with the verdict `keep`; it is then listed in `in_progress` (P1, #280). Postings are never deleted from the posting inventory.
+
+### `title_triage`
+
+| Column | Required | Meaning |
+| --- | --- | --- |
+| `title` | yes | Title of the posting |
+| `employer` | yes | Employer of the posting |
+| `location` | no | Location as published |
+| `url` | yes | Address of the posting |
+| `found_on` | yes | Date the posting was first found |
+| `posting_key` | yes | Posting the entry belongs to |
+| `copies` | no | Number of other open copies listed under this entry (same link, or same employer and normalised title) |
+
+Spec *Finding postings*, behaviour 7 (#331). A posting without text is never judged by the AI. The role fit step judges only postings of sources whose texts the run reads (`career_sitemap`, `ats_board`, `portal`); alert postings get a role fit only from a text the alert lookup found (`alert_lookups`). Every run replaces all rows below the header, newest found first, with the open postings found since 2026-12-05 that have no role fit from text, no verdict, no closing application status and no deterministic exclusion (keyword rule, must-have conflict, level, location; these go to `sorted_out`). Role fits judged from a title alone before the change are ignored for postings found since that day, so the title-only postings of the 14 days before the change moved to the triage once.
+
+The candidate dismisses a posting on the review page or moves it to the review. A dismissal goes to the verdict inbox as `dismiss` with the reason `title triage`; a move makes a review card, and the session preparing it looks for the text. A posting whose text is found later gets its role fit from it and leaves the tab.
 
 ### `work_model`
 

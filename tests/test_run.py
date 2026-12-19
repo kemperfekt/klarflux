@@ -104,9 +104,9 @@ def role_fit_case() -> tuple[InMemoryStorage, Factory]:
     from tests import test_role_fit as t
 
     def factory(storage: Storage, today: date, texts: Reader) -> Any:
-        return run_step(storage, today, t.ENV, lambda _: t.document(), FakeModel)
+        return run_step(storage, today, t.ENV, lambda _: t.document(), FakeModel, t.text)
 
-    return InMemoryStorage(postings=t.postings(3)), factory
+    return InMemoryStorage(sources=[t.SITEMAP_SOURCE], postings=t.postings(3)), factory
 
 
 def work_model_case() -> tuple[InMemoryStorage, Factory]:

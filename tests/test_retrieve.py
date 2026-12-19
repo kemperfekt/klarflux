@@ -253,9 +253,11 @@ def test_main_writes_summary_of_successful_run(step_summary: Path) -> None:
         assert content not in text
 
 
-def test_role_fit_step_is_recorded_in_run_and_summary(
+def test_alert_postings_without_text_go_to_the_title_triage_not_the_ai(
     step_summary: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    """Spec *Finding postings*, behaviour 7 (#331): alert postings have no text."""
+    monkeypatch.setattr("klarflux.title_triage.TRIAGE_SINCE", date(2026, 11, 1))
     monkeypatch.setenv("KLARFLUX_SITEMAP_DELAY_SECONDS", "0")
     store = InMemoryStorage()
     model = FakeModel()
@@ -273,19 +275,19 @@ def test_role_fit_step_is_recorded_in_run_and_summary(
         )
 
     assert main(connector, role_fit) == 0
-    assert len(store.role_fits) == 4
+    assert store.role_fits == []
     logged = store.runs[-1]
-    assert logged.postings_classified == 4
-    assert logged.cost_eur == Decimal("0.0020")
+    assert (logged.postings_classified, logged.judged_without_text) == (0, 0)
+    assert logged.cost_eur == Decimal("0")
+    assert (logged.shortlist_entries, logged.title_triage) == (0, 4)
+    assert len(store.title_triage) == 4
     text = step_summary.read_text(encoding="utf-8")
-    assert "| Role fit classified | 4 |" in text
-    assert "| Role fit with posting text | 0 |" in text
-    assert "| Role fit from title only | 4 |" in text
-    assert "| Shortlist entries | 4 |" in text
-    assert "| Work models assessed | 0 |" in text
-    assert store.runs[-1].shortlist_entries == 4
-    assert [e.rank for e in store.shortlist] == [1, 2, 3, 4]
-    assert "Synthetic reason" not in text
+    assert "| Role fit classified | 0 |" in text
+    assert "| Role fit from title only (must be 0) | 0 |" in text
+    assert "| Title triage (no posting text) | 4 |" in text
+    assert "| Shortlist entries | 0 |" in text
+    assert store.shortlist == []
+    assert not any(i.title in text for i in store.title_triage)  # no content in logs (P8)
 
 
 def test_verdict_step_is_recorded_in_run_and_summary(step_summary: Path) -> None:

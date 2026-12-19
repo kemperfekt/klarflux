@@ -47,6 +47,7 @@ from klarflux.models import (
     Source,
     SourceActivity,
     SourceStatus,
+    TriageItem,
     WorkModelAssessment,
 )
 from klarflux.storage import (
@@ -79,6 +80,7 @@ TABS: dict[str, type[BaseModel]] = {
     "shortlist": ShortlistItem,
     "in_progress": ShortlistItem,
     "sorted_out": SortedOutItem,
+    "title_triage": TriageItem,
     "work_model": WorkModelAssessment,
     "role_names": RoleName,
     "role_name_matches": RoleNameMatch,
@@ -106,6 +108,7 @@ SYSTEM_TABS = (
     "shortlist",
     "in_progress",
     "sorted_out",
+    "title_triage",
     "work_model",
     "role_names",
     "role_name_matches",
@@ -340,6 +343,11 @@ class SheetsStorage:
         self.api.clear_rows("sorted_out")
         if items:
             self.api.append("sorted_out", [to_row(item) for item in items])
+
+    def replace_title_triage(self, items: Sequence[TriageItem]) -> None:
+        self.api.clear_rows("title_triage")
+        if items:
+            self.api.append("title_triage", [to_row(item) for item in items])
 
     def all_work_models(self) -> list[WorkModelAssessment]:
         return self._records("work_model", WorkModelAssessment)

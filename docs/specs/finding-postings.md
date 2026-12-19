@@ -1,7 +1,7 @@
 # Spec: Finding postings
 
 - **Purpose:** Spec for the stage *Finding postings*.
-- **Status:** Approved (2026-12-17, PR #304; implemented in #308). Change proposed 2026-12-19: title triage (behaviour 7).
+- **Status:** Approved (2026-12-17, PR #304; implemented in #308). Change approved 2026-12-19 (PR #330): title triage (behaviour 7), implemented in #331.
 - **Date:** 2026-12-17
 - **Stage:** Finding postings (collection, filters, AI judgement, shortlist), including the operation checks for this stage
 

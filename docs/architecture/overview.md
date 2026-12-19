@@ -30,7 +30,7 @@ The Python package `klarflux` (`src/klarflux/`) is the only code base besides th
 | Retrieval | `alerts`, `sources/`, `retrieval`, `career_sitemap`, `ats_board`, `remote_board`, `fetching`, `copies`, `alert_lookup`, `alert_texts`, `posting_texts` | Read alert e-mails and sources, extract postings, keep only new ones, find missing posting texts (deterministic, P4) |
 | Coarse qualification | `rules`, `exclusions`, `locations`, `drive_times`, `route_service`, `level`, `must_have*` | Keyword rules, no-gos, location and level filters, must-have check |
 | AI judgement | `ai`, `role_fit`, `work_model`, `role_names`, `answer_array`, `batching`, `invalid_batch`, `budget`, `sanitize` | Model calls in batches, validated answers, monthly budget cap, third-party text cleaned before storage |
-| Shortlist and feedback | `shortlist`, `shortlist_step`, `verdicts`, `source_inbox`, `source_status`, `sorted_out_sample`, `recall_*`, `application_check` | Ranked shortlist, the candidate's verdicts, sources, recall probe and samples |
+| Shortlist and feedback | `shortlist`, `selection`, `title_triage`, `shortlist_step`, `verdicts`, `source_inbox`, `source_status`, `sorted_out_sample`, `recall_*`, `application_check` | Ranked shortlist, title triage, the candidate's verdicts, sources, recall probe and samples |
 | Storage | `storage`, `sheets`, `google_drive`, `models` | One storage interface; Pydantic models mirror the tabs of the [sheet contract](sheet-contract.md) |
 | Cross-cutting | `settings`, `logging`, `evaluation` | Configuration from the environment, content-free logging, evaluation gate for the AI steps |
 

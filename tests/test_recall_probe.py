@@ -82,6 +82,7 @@ def stored(number: int, **overrides: Any) -> Any:
         "title": "Solutions Engineer AI",
         "employer": "Example Analytics GmbH",
         "found_on": TODAY,
+        "source_id": PORTAL.source_id,
     }
     return posting(**(values | overrides))
 
@@ -130,8 +131,16 @@ def presence() -> NoGo:
     )
 
 
+PORTAL = source(
+    source_id="example-portal", type="portal", address="remote:example", name="Example Portal"
+)
+"""A source with posting texts: its postings get a role fit from text, not the triage (#331)."""
+
+
 def store(**kwargs: Any) -> InMemoryStorage:
-    return InMemoryStorage(places=[place(), place("example-search", kind="web_search")], **kwargs)
+    sources = [PORTAL, *kwargs.pop("sources", [])]
+    places = [place(), place("example-search", kind="web_search")]
+    return InMemoryStorage(places=places, sources=sources, **kwargs)
 
 
 def inbox(*lines: str) -> Any:

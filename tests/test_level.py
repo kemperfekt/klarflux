@@ -10,6 +10,7 @@ from klarflux.models import CheckResult, MustHaveCheck, Posting, Verdict
 from klarflux.shortlist import build
 from klarflux.shortlist_step import run_step
 from klarflux.storage import InMemoryStorage
+from tests.factories import TEXT_SOURCE
 from tests.test_exclusions import check, fit, key, presence, verdict
 from tests.test_exclusions import item as base_item
 
@@ -105,6 +106,7 @@ def test_kept_posting_stays_on_the_shortlist_despite_the_level_rule() -> None:
 
 def test_step_counts_level_and_waiting_and_lists_them_in_sorted_out() -> None:
     store = InMemoryStorage(
+        sources=[TEXT_SOURCE],
         postings=[
             item(1, "Senior Data Engineer"),
             item(2, "Forward Deployed Engineer"),
@@ -126,6 +128,7 @@ def test_role_fit_does_not_fit_without_verdict_is_listed_in_sorted_out() -> None
     unfit = fit(1).model_copy(update={"fit": RoleFit.DOES_NOT_FIT, "reason": "Synthetic gap."})
     dismissed = fit(2).model_copy(update={"fit": RoleFit.DOES_NOT_FIT})
     store = InMemoryStorage(
+        sources=[TEXT_SOURCE],
         postings=[item(1, "Role One"), item(2, "Role Two")],
         role_fits=[unfit, dismissed],
         stored_verdicts=[verdict(2, Verdict.DISMISS)],
