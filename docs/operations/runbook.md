@@ -41,11 +41,11 @@ Fixes for a failed or partial run are built at once, also during a freeze (CLAUD
 
 ## Title triage
 
-The same day, the session puts the rows of the tab `title_triage` on the review page, before the review cards (skill `review-shortlist`, step 0). Only postings that are not yet on the page get an entry. When the candidate is done, the session writes one verdict line per *dismiss* to the verdict inbox, with the reason `title triage`, and prepares a review card for every posting he moved to the review, looking for its text first. The run takes the verdicts over; dismissed postings leave the tab.
+The same day, the session puts the rows of the tab `title_triage` on the review page, before the review cards (skill `review-shortlist`, step 0). Only postings that are not yet on the page get an entry. When the candidate is done, the session writes one verdict line per *dismiss* to the verdict inbox, with the reason `title triage`, and, for every *ask first* or *apply*, a *keep* verdict line and an application entry; it runs the employer and must check before any document work and reports a red finding first (#333). The run takes the verdicts over; dismissed postings leave the tab.
 
 ## Triage pattern report
 
-Once a month, the session reads the verdicts with the reason `title triage` of the last month from the tab `verdicts`, with title and employer from `postings`. It lists title words and employers the candidate dismissed at least three times and never moved to the review, and proposes each as a keyword rule or a change to the search profile, with the number of dismissals. Nothing applies before the candidate's approval (spec [*Finding postings*](../specs/finding-postings.md), behaviour 9; ADR-0008). Titles and employers stay in the chat and the candidate's storage, never in the repository or logs (P8).
+Once a month, the session reads the verdicts with the reason `title triage` of the last month from the tab `verdicts`, with title and employer from `postings`. It lists title words and employers the candidate dismissed at least three times and never kept, and proposes each as a keyword rule or a change to the search profile, with the number of dismissals. Nothing applies before the candidate's approval (spec [*Finding postings*](../specs/finding-postings.md), behaviour 9; ADR-0008). Titles and employers stay in the chat and the candidate's storage, never in the repository or logs (P8).
 
 ## Weekly report
 
