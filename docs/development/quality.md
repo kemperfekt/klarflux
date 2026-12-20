@@ -2,7 +2,7 @@
 
 - **Purpose:** Quality goals with measure, threshold and the check that enforces each.
 - **Status:** Current
-- **Date:** 2026-12-09 (last change)
+- **Date:** 2026-12-20 (last change)
 
 The quality goals Klarflux is checked against, in priority order (#253, quality baseline of fruehlux ADR-0016). Each goal has a measure, a threshold and the check that enforces it. A goal without an automatic check is marked as a gap.
 
@@ -15,6 +15,22 @@ A pull request states which goals it affects (`Quality goals: none | <IDs> check
 | Q3 | A daily run that can be repeated safely | A second run over the same input stores nothing twice and takes over no verdict twice | zero duplicates | Tests for storage, verdicts and sheet structure (`tests/test_storage.py`, `tests/test_verdicts.py`, `tests/test_sheets.py`); daily run status in the run log. |
 | Q4 | Budget cap | AI cost per run and per month | per step: role fit 0.50 €, must-have 0.20 €, work model 0.10 €, role names 0.10 € per run; 15 € per calendar month in total | Cost caps in `src/klarflux/settings.py`, cost in the run log; monthly cap `KLARFLUX_MONTHLY_BUDGET_EUR` (default 15 €) across all AI steps, `klarflux.budget` (#23). |
 | Q5 | Secure supply chain | Known high or critical vulnerabilities in locked dependencies; unpinned actions | none | Trivy in *Secret and data scan*; `tests/test_workflows.py` (SHA pins, fixed `uv` version, permissions, credentials, `timeout-minutes`). |
+| Q6 | Nothing fitting is lost in operation | Share of postings in the weekly sample of `sorted_out` the candidate confirms as wrongly sorted out | at most 1 in 20 (5 %) | Weekly sample drawn by the run, judged with the skill *check-sorted-out* (#308); the share is a public figure (`docs/product/outcome-kpis.md`). |
+| Q7 | The daily run happens | Run status of the daily run | a successful run every day | Run log; the platform alarms when a run is missing or failed (fruehlux ADR-0034). **Gap:** alarm to be built. |
+
+## Standards
+
+The goals follow the quality model of ISO/IEC 25010 and, for the AI steps, the performance evaluation of ISO/IEC 42001 (decided with the owner on 2026-12-20). This is an orientation, not a certification. Under the EU AI Act, Klarflux serves the candidate's own job search; this is likely outside the scope of the act (Art. 2(10), purely personal use). It would be high-risk only if employers used it to select candidates (Annex III).
+
+| Goal | ISO/IEC 25010 | ISO/IEC 42001 |
+| --- | --- | --- |
+| Q1 Qualification | Functional suitability | Performance evaluation |
+| Q2 Privacy | Security | Data for AI systems |
+| Q3 Repeatable run | Reliability | – |
+| Q4 Budget cap | Performance efficiency | – |
+| Q5 Supply chain | Security | – |
+| Q6 Nothing lost in operation | Functional correctness | Monitoring in operation |
+| Q7 Daily run | Reliability (availability) | – |
 
 ## Development cost (D1)
 
