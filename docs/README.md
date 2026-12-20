@@ -46,7 +46,7 @@ The documentation follows three standards: [Diátaxis](https://diataxis.fr/) (ea
 | [Architecture overview](architecture/overview.md) | Explanation | arc42 overview: context, building blocks, daily run, deployment, concepts |
 | [Architecture Decision Records](architecture/adr/README.md) | Reference | Index of all decisions and how to write one |
 | [Sheet contract](architecture/sheet-contract.md) | Reference | Tabs, columns and owners of the Klarflux sheet |
-| [Security](architecture/security.md) | Reference | Main threats and their mitigations |
+| [Threat model](architecture/threat-model.md) | Reference | Threats, their risk and mitigations (STRIDE) |
 
 ## Operations
 

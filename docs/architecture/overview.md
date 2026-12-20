@@ -59,7 +59,7 @@ How the session checks the result each day is in the [runbook](../operations/run
 
 ## 5. Cross-cutting concepts
 
-- **Privacy:** no personal data in the repository, no content in logs (ADR-0011, P8, [security](security.md)).
+- **Privacy:** no personal data in the repository, no content in logs (ADR-0011, P8, [threat model](threat-model.md)).
 - **Human decides:** the system sends nothing and changes no rule without approval (ADR-0008).
 - **Deterministic where possible:** procedures are code, prompts judge only (ADR-0004, P4).
 - **Cost:** pay per use with a monthly cap (ADR-0007, P7).

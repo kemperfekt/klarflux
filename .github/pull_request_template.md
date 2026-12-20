@@ -30,6 +30,12 @@ Closes #
 
 Quality goals: none
 
+## Threat model
+
+<!-- "Does this change the threat model?" Update docs/architecture/threat-model.md if a trust boundary, a kind of data, an external service or an access path changed. -->
+
+Threat model: unchanged | updated
+
 ## Decisions
 
 <!-- Decisions taken within the frame: "Decision: … because …", or "none". -->
