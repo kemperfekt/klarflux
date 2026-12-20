@@ -21,6 +21,14 @@ What Klarflux achieves for the candidate, measured daily and shown on the projec
 
 Dates have day precision only; the sheet stores no times.
 
+## Public selection (owner, 2026-12-20)
+
+The project page shows three figures, readable without technical knowledge. The other KPIs stay internal.
+
+- **Days from finding to application** (headline): average days from a posting's first finding to the event `applied`. Always from the finding date, also where a source states a publication date.
+- **Funnel in percent:** found → fits → applied → first interview, each stage as a share of the stage before. No absolute counts.
+- **Wrongly sorted out:** share from the weekly sample of `sorted_out` (quality goal Q6), target at most 5 %.
+
 ## Assumptions (owner, 2026-12-18)
 
 - Reading and assessing one posting without Klarflux: 5 minutes.
