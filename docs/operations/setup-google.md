@@ -42,9 +42,9 @@ In *APIs & Services → Library*, enable:
 3. Attribute mapping:
    - `google.subject` = `assertion.sub`
    - `attribute.repository` = `assertion.repository`
-4. Attribute condition: `assertion.repository == 'kemperfekt/klarflux'`
+4. Attribute condition: `assertion.repository == 'kemperfekt/klarflux' && assertion.ref == 'refs/heads/main'`
 
-The condition ensures that only workflows of this repository can use the pool.
+The condition ensures that only workflows of this repository that run on `main` can use the pool; a run on any other branch is rejected with "rejected by the attribute condition" (checked on 2026-12-20).
 
 ## 5. Allow the repository to act as the service account
 

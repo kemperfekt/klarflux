@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- Google access through Workload Identity Federation is limited to workflows on `main`; runs on other branches are rejected (`docs/operations/setup-google.md`, threat T20).
 - Spec *Approaching companies*: a financial investor or private-equity owner alone is no longer an employer red flag; red flags are heavy financial pressure (high debt, shortage of money) and recent layoffs, as the candidate decided.
 
 ### Added

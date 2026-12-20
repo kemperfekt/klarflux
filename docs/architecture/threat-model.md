@@ -75,7 +75,7 @@ flowchart LR
 | T17 | F8 | T | Changes reach `main` unreviewed. | medium | Sessions merge their own pull requests. |
 | T18 | F8 | R | A documented check silently stops running. | medium | It happened once ([post-mortem 0001](../operations/postmortems/0001-local-checks-not-running.md)). |
 | T19 | F4 | D | Data in the sheet is lost. | medium | The sheet is the system's memory. |
-| T20 | F4, F8 | E | The run's access to the candidate's data and to its keys is misused. | high | The run's access reaches the candidate's data. |
+| T20 | F4, F8 | E | Code outside `main` obtains the run's access to the candidate's data, or spends the AI budget. | high | The run's access reaches the candidate's data. |
 | T21 | F5 | D | AI calls cost more than planned (OWASP LLM: unbounded consumption). | low | Pay per use. |
 | T22 | F2 | S | The export's GitHub token is misused to start runs. | low | The token is stored in the candidate's Apps Script project. |
 | T23 | F7 | E | The chat or the system acts on the candidate's behalf, for example sends an application (OWASP LLM: excessive agency). | high | Applications and messages cannot be taken back. |
@@ -103,12 +103,12 @@ flowchart LR
 | T17 | mitigate | Every change goes through a pull request. The ruleset *protect main* enforces squash merges and the three required CI checks on `main`, without bypass. The owner's approval is the merge itself where the working agreement requires it; there is no second reviewer. | [CLAUDE.md](../../CLAUDE.md), ruleset *protect main* (#36) |
 | T18 | mitigate | Local hooks are run once at the start of every session and the result is reported; CI checks are the binding gate. | [CLAUDE.md](../../CLAUDE.md), [post-mortem 0001](../operations/postmortems/0001-local-checks-not-running.md) |
 | T19 | mitigate | Append-only tabs and the sheet's version history. Known limit: the weekly copy is planned, not built. | [Sheet contract](sheet-contract.md), #63 |
-| T20 | mitigate | Workload Identity Federation instead of keys (T4). | [Google setup](../operations/setup-google.md); T20 — open risk, tracked privately |
+| T20 | mitigate | Google accepts only workflows of this repository that run on `main` (attribute condition), so branches cannot reach the sheet or the alert buffer. The Anthropic key stays usable on branches for the evaluation; its account is prepaid without automatic recharge, so misuse costs at most the remaining credit. | [Google setup](../operations/setup-google.md), test run on a branch rejected on 2026-12-20 |
 | T21 | mitigate | Monthly budget of 15 EUR for all AI steps, checked before every run; caps per run and step; at the cap, AI steps pause and the run continues without them. | [ADR-0007](adr/0007-pay-per-use-llm-api-with-budget-cap.md), `klarflux.budget`, [Google setup](../operations/setup-google.md) |
 | T22 | mitigate | Fine-grained token for this repository only, with *Actions: Read and write* and nothing else, expiring after at most one year; it can only start workflows that already exist, and every run is visible on its run page. | [Google setup](../operations/setup-google.md), `apps-script/src/main.js` |
 | T23 | avoid | The system has no capability to send e-mails, applications or messages or to change rules without approval; the skills write only into the candidate's inboxes and drafts, and the candidate decides and sends. | P1, [ADR-0008](adr/0008-human-approval-for-decisions.md), hard rule 3 in [CLAUDE.md](../../CLAUDE.md) |
 
 ## 4. Did we do a good job?
 
-- **Last review:** 2026-12-20, reason: the former security page was moved into the standard format (kemperfekt/Attention-Matters#34); diagram, trust boundaries, STRIDE, risk and T20 to T23 were added.
+- **Last review:** 2026-12-20, reason: the former security page was moved into the standard format (kemperfekt/Attention-Matters#34); diagram, trust boundaries, STRIDE, risk and T20 to T23 were added. T20 mitigated on 2026-12-20.
 - **Pull requests** answer: "Does this change the threat model?"
