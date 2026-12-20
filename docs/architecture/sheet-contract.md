@@ -318,7 +318,7 @@ Every run replaces all rows below the header, newest found first. Every run also
 
 Spec *Finding postings*, behaviour 7 (#331). A posting without text is never judged by the AI. The role fit step judges only postings of sources whose texts the run reads (`career_sitemap`, `ats_board`, `portal`); alert postings get a role fit only from a text the alert lookup found (`alert_lookups`). Every run replaces all rows below the header, newest found first, with the open postings found since 2026-12-05 that have no role fit from text, no verdict, no closing application status and no deterministic exclusion (keyword rule, must-have conflict, level, location; these go to `sorted_out`). Role fits judged from a title alone before the change are ignored for postings found since that day, so the title-only postings of the 14 days before the change moved to the triage once.
 
-The candidate dismisses a posting on the review page or moves it to the review. A dismissal goes to the verdict inbox as `dismiss` with the reason `title triage`; a move makes a review card, and the session preparing it looks for the text. A posting whose text is found later gets its role fit from it and leaves the tab.
+The candidate dismisses a posting on the review page, asks first or applies. A dismissal goes to the verdict inbox as `dismiss` with the reason `title triage`; *ask first* and *apply* go there as `keep` with the decision (#333). A posting whose text is found later gets its role fit from it and leaves the tab.
 
 ### `work_model`
 
