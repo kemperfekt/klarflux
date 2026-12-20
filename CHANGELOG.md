@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Changed
+
+- Spec *Approaching companies*: a financial investor or private-equity owner alone is no longer an employer red flag; red flags are heavy financial pressure (high debt, shortage of money) and recent layoffs, as the candidate decided.
+
 ### Added
 
 - Title triage choices (#333): the candidate dismisses a triage posting, asks first or applies, as on a review card; no review card is made for triage postings. Spec *Finding postings* behaviour 7 and its acceptance criterion changed accordingly.
