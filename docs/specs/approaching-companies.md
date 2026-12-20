@@ -33,7 +33,7 @@ The company profile is a new section of the candidate's role profile document (A
 Exclusions that apply to all segments:
 
 - Before Series A, founding roles and first hires who build a function alone (job preferences).
-- Employer red flags from the employer check: heavy financial pressure, private-equity return pressure, recent layoffs (ADR-0028).
+- Employer red flags from the employer check: heavy financial pressure (high debt, shortage of money) and recent layoffs (ADR-0028). A financial investor or private-equity owner alone is not a red flag.
 - No agile development. Signal: the careers page lists project managers but no product owners or agile roles.
 - Not reachable: no employment from Germany possible, or on-site and hybrid work beyond the drive-time limits of the finding spec; unbounded travel.
 
