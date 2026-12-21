@@ -10,6 +10,7 @@ from pathlib import Path
 from klarflux.models import (
     ApplicationEvent,
     ApplicationStatus,
+    Decision,
     EvaluationRow,
     Posting,
     PostingVerdict,
@@ -17,7 +18,16 @@ from klarflux.models import (
     RoleFitResult,
     Verdict,
 )
-from klarflux.outcome import NAMES, PREFIX, Figures, compute, days_to_application, publish, render
+from klarflux.outcome import (
+    NAMES,
+    PREFIX,
+    Figures,
+    compute,
+    days_to_application,
+    publish,
+    render,
+    split_days,
+)
 from klarflux.storage import InMemoryStorage
 from klarflux.title_triage import DISMISS_REASON, Texts
 from tests.factories import posting
@@ -79,6 +89,16 @@ def sample(monday: date, checked: int, wrong: int) -> list[EvaluationRow]:
         )
         for metric, value in (("sample_checked_count", checked), ("sample_wrong_count", wrong))
     ]
+
+
+def apply_verdict(number: int, given_on: date) -> PostingVerdict:
+    return PostingVerdict(
+        posting_key=f"https://jobs.example.com/{number}",
+        given_on=given_on,
+        verdict=Verdict.KEEP,
+        decision=Decision.APPLY,
+        taken_over_on=given_on,
+    )
 
 
 def test_days_to_application_averages_from_first_finding_to_first_applied() -> None:
@@ -148,6 +168,8 @@ def test_payload_holds_only_known_series_with_numbers() -> None:
         Figures(
             run_at=RUN_AT,
             days_to_application=Decimal("4.5"),
+            days_to_decision=Decimal("1.5"),
+            days_decision_to_application=Decimal("3"),
             precision=Decimal("0.75"),
             recall=Decimal("0.6"),
             without_text=Decimal("0.4"),
@@ -195,3 +217,18 @@ def test_precision_counts_only_verdicts_of_the_last_30_days() -> None:
         [post(1), post(2)], [fit(1), fit(2)], [verdict(1, "keep"), old], [], [], TEXTS, 0, RUN_AT
     )
     assert figures.precision == Decimal(1)
+
+
+def test_days_to_application_counts_only_applications_of_the_window() -> None:
+    postings = [post(1, found_on=date(2026, 10, 1)), post(2, found_on=date(2026, 12, 10))]
+    events = [applied(1, date(2026, 11, 1)), applied(2, date(2026, 12, 11))]
+    figures = compute(postings, [], [], events, [], TEXTS, 0, RUN_AT)
+    assert figures.days_to_application == Decimal(1)
+
+
+def test_split_days_separates_decision_and_sending() -> None:
+    postings = [post(1, found_on=date(2026, 12, 10)), post(2, found_on=date(2026, 12, 12))]
+    verdicts = [apply_verdict(1, date(2026, 12, 12)), apply_verdict(2, date(2026, 12, 12))]
+    events = [applied(1, date(2026, 12, 15)), applied(2, date(2026, 12, 13))]
+    to_decision, to_applied = split_days(postings, verdicts, events, date(2026, 11, 22))
+    assert (to_decision, to_applied) == (Decimal(1), Decimal(2))
