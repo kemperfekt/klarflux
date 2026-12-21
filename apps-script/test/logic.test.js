@@ -88,11 +88,21 @@ test("Base64 variants are normalised to padded URL-safe Base64", () => {
   }
 });
 
-test("the daily run starts at the first export from 07:00, once per day", () => {
-  assert.equal(logic.shouldStartRun("2026-11-30", 6, "2026-11-29"), false);
-  assert.equal(logic.shouldStartRun("2026-11-30", 7, "2026-11-29"), true);
-  assert.equal(logic.shouldStartRun("2026-11-30", 8, "2026-11-30"), false);
-  assert.equal(logic.shouldStartRun("2026-11-30", 15, undefined), true);
+test("a run is due at the first export from 06:00, 12:00 and 18:00, once per slot", () => {
+  const day = "2026-12-22";
+  assert.equal(logic.dueRunSlot(day, 5, "2026-12-21T18"), null);
+  assert.equal(logic.dueRunSlot(day, 6, "2026-12-21T18"), "2026-12-22T06");
+  assert.equal(logic.dueRunSlot(day, 7, "2026-12-22T06"), null);
+  assert.equal(logic.dueRunSlot(day, 12, "2026-12-22T06"), "2026-12-22T12");
+  assert.equal(logic.dueRunSlot(day, 17, "2026-12-22T12"), null);
+  assert.equal(logic.dueRunSlot(day, 18, "2026-12-22T12"), "2026-12-22T18");
+  assert.equal(logic.dueRunSlot(day, 23, "2026-12-22T18"), null);
+});
+
+test("a missed slot is caught up once, and the date alone of the old script counts as no slot", () => {
+  assert.equal(logic.dueRunSlot("2026-12-22", 15, "2026-12-21T18"), "2026-12-22T12");
+  assert.equal(logic.dueRunSlot("2026-12-22", 9, null), "2026-12-22T06");
+  assert.equal(logic.dueRunSlot("2026-12-22", 13, "2026-12-22"), "2026-12-22T12");
 });
 
 test("the dispatch request runs the workflow on main as a scheduled run", () => {

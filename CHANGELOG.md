@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- Retrieval runs three times a day instead of once, within the hour after 06:00, 12:00 and 18:00 German time, so that new postings no longer wait until the next morning (ADR-0037, #344). A source counts as silent only when it delivered nothing today or yesterday, because one run without new postings is now normal.
 - Outcome figures precision and days to application count the last 30 days instead of all since the start, so that they show the current state (owner, 2026-12-21). Days to application is split internally into finding to the decision *apply* and that decision to `applied`.
 - Public outcome figures (owner, 2026-12-21): days from finding to application, precision and recall replace the funnel in percent and the share wrongly sorted out (`docs/product/outcome-kpis.md`).
 - Google access through Workload Identity Federation is limited to workflows on `main`; runs on other branches are rejected (`docs/operations/setup-google.md`, threat T20).

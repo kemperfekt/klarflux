@@ -75,7 +75,7 @@ The mailbox never leaves Google: the daily run can read only the alert buffer, a
 | Monthly AI budget cap (#23) | Done; at the cap, runs continue without AI |
 | Must-have check against approved no-gos (#212) | Done; conflicts and on-site or hybrid work outside the home region are left out of the shortlist and listed in `sorted_out` (#257); the stricter pre-sort follows (#215) |
 
-Retrieval runs every morning between 07:00 and 08:00 German time, started by the alert export (ADR-0026), and can be started by hand; the [setup guide](docs/operations/setup-google.md#11-daily-run) explains how to pause it and how to troubleshoot a failed run.
+Retrieval runs three times a day, within the hour after 06:00, 12:00 and 18:00 German time, started by the alert export (ADR-0037), and can be started by hand; the [setup guide](docs/operations/setup-google.md#11-daily-run) explains how to pause it and how to troubleshoot a failed run.
 
 Application documents are drafted with the agent skill `draft-application` in three roles (ADR-0031). From the candidate's side:
 

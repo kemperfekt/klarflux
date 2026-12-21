@@ -145,7 +145,7 @@ Every posting that passed coarse qualification is handed over exactly once. A ru
 | Column | Required | Meaning |
 | --- | --- | --- |
 | `run_id` | yes | Identifier of the run |
-| `trigger` | yes | `scheduled` for the daily run started by the alert export (ADR-0026), `manual` for a start by hand |
+| `trigger` | yes | `scheduled` for the runs started by the alert export (ADR-0037), `manual` for a start by hand |
 | `started_at` | yes | Start timestamp |
 | `finished_at` | yes | End timestamp |
 | `status` | yes | `succeeded`, `partial` or `failed` |
@@ -380,7 +380,7 @@ Every run replaces all rows below the header: every approved role name at every 
 | `active_days` | yes | Number of the seven days before `checked_on` on which postings from this source were found |
 | `last_new_on` | no | Latest date a posting from this source was found; empty when the source never delivered |
 | `days_since_last_new` | no | Days between `last_new_on` and `checked_on` |
-| `warning` | no | `failed` when the source could not be read in this run; `silent` when it was attempted, was active on at least three of the last seven days and delivered nothing new |
+| `warning` | no | `failed` when the source could not be read in this run; `silent` when it was attempted, was active on at least three of the last seven days and delivered nothing new in this run, today or yesterday |
 | `last_attempt_on` | no | Date of the last run that tried to read the source |
 | `last_success_on` | no | Date of the last run that read the source without error |
 | `error_type` | no | Error type when the source failed in this run, e.g. `sitemap-unreadable`, `ats-board-unreadable`, `portal-unreadable`, `no-postings` |

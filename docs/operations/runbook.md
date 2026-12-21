@@ -2,7 +2,7 @@
 
 - **Purpose:** How the session checks the daily run, reads its health findings and reports deviations; the routine behind CLAUDE.md, *Operation*.
 - **Status:** Current
-- **Date:** 2026-12-19 (last change)
+- **Date:** 2026-12-21 (last change)
 
 This runbook says what to do and in which order. It does not repeat reference content: error types and their causes are in [Google setup, *Troubleshooting*](setup-google.md#troubleshooting), the columns of the run log in the [sheet contract](../architecture/sheet-contract.md#runs), and the metrics in the [specs](../specs/README.md).
 
@@ -10,7 +10,7 @@ This runbook says what to do and in which order. It does not repeat reference co
 
 | When | What | Who |
 | --- | --- | --- |
-| Every day, after the run (usually 07:00–08:00 German time) | [Daily check](#daily-check) | Session |
+| Every day, after the morning run (starts 06:00–07:00 German time) | [Daily check](#daily-check) | Session |
 | Every day, after the daily check | [Title triage](#title-triage) on the review page | Session prepares, candidate decides |
 | Once a week | [Weekly report](#weekly-report) and the skill `check-sorted-out` | Session |
 | Once a month, with the weekly report | [Triage pattern report](#triage-pattern-report) | Session |
@@ -21,7 +21,7 @@ How the run is started, paused and resumed is in [Google setup, step 11](setup-g
 
 ## Daily check
 
-1. **Did a run start today?** *Actions → Retrieve postings* shows a run with trigger `scheduled`. If there is none by 09:00 German time, the start failed: check the export script's *Executions* ([Google setup, step 11](setup-google.md#11-daily-run)) and start the run by hand, because today's postings are time-critical.
+1. **Did a run start today?** *Actions → Retrieve postings* shows a run with trigger `scheduled`. Three runs a day are expected, within the hour after 06:00, 12:00 and 18:00 German time (ADR-0037). If the morning run is missing by 08:00, the start failed: check the export script's *Executions* ([Google setup, step 11](setup-google.md#11-daily-run)) and start the run by hand, because today's postings are time-critical.
 2. **What is its status?** Read the run's status, not only the workflow colour: a green workflow can be `partial`. The status and error types are in the run summary on the run page and in the last row of the tab `runs`.
    - `succeeded`: go to step 4.
    - `partial`: go to step 3.

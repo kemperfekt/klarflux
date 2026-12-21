@@ -102,7 +102,7 @@ In the repository: *Settings → Secrets and variables → Actions → New repos
 
 ## 11. Daily run
 
-The alert export starts *Retrieve postings* once a day, at its first export from 07:00 German time, so usually between 07:00 and 08:00 (ADR-0026). GitHub's own schedule is not used: it started runs late or not at all. A manual start (*Actions → Retrieve postings → Run workflow*) is possible at any time; if a run is already in progress, the new one waits for it.
+The alert export starts *Retrieve postings* three times a day, at its first export from 06:00, 12:00 and 18:00 German time, so within the hour after each (ADR-0037). A run takes about ten minutes. GitHub's own schedule is not used: it started runs late or not at all. A manual start (*Actions → Retrieve postings → Run workflow*) is possible at any time; if a run is already in progress, the new one waits for it.
 
 To let the export start the run:
 
@@ -112,7 +112,7 @@ To let the export start the run:
 4. In the Apps Script project *Klarflux alert export*, replace `appsscript.json`, `main.gs` and `logic.gs` with the current versions from [`apps-script/src/`](../../apps-script/src/).
 5. *Project settings → Script properties*: add `GITHUB_TOKEN` with the token and `GITHUB_REPOSITORY` with `owner/name` of the repository.
 6. Select the function `setup` and click **Run**. Google asks once more for permission, now also to connect to an external service (GitHub).
-7. The next morning, *Executions* shows a line `run.start status=204`, and the run log a run with trigger `scheduled`. Another status code means the start failed; the export retries every hour until a start succeeds.
+7. After the next start hour, *Executions* shows a line `run.start status=204`, and the run log a run with trigger `scheduled`. Another status code means the start failed; the export retries every hour until a start succeeds or the next start hour comes.
 
 Without `GITHUB_TOKEN`, the export works as before and starts no run.
 
