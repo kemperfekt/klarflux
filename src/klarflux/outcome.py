@@ -10,7 +10,8 @@ employer, title, link or note ever leaves the sheet, also not as a label
 - **Days to application:** average days from a posting's first finding to its
   first event ``applied``, for applications reported in the last ``WINDOW_DAYS``
   days. Internally split into finding to the decision *apply* and that
-  decision to ``applied``, to see where the days arise.
+  decision to ``applied``, and finding to decision again into finding to
+  shown (estimate, ``first_shown``) and shown to decision (klarflux#344).
 - **Precision:** of the postings Klarflux judged from their text and the
   candidate decided in the last ``WINDOW_DAYS`` days, the share the
   candidate kept. Decisions in the title triage are the candidate's own
@@ -33,9 +34,7 @@ from pathlib import Path
 
 from klarflux.logging import log_event
 from klarflux.models import (
-    APPLY_DECISIONS,
     ApplicationEvent,
-    ApplicationStatus,
     EvaluationRow,
     Posting,
     PostingVerdict,
@@ -43,6 +42,12 @@ from klarflux.models import (
     Verdict,
     latest_verdicts,
 )
+from klarflux.outcome_times import (
+    days_to_application,
+    shown_days,
+    split_days,
+)
+from klarflux.outcome_times import ratio as _ratio
 from klarflux.sorted_out_sample import TOUCHPOINT as SAMPLE_TOUCHPOINT
 from klarflux.storage import Storage
 from klarflux.title_triage import DISMISS_REASON, Texts, in_window
@@ -54,6 +59,8 @@ NAMES = (
     "days_to_application",
     "days_to_decision",
     "days_decision_to_application",
+    "days_to_shown",
+    "days_shown_to_decision",
     "precision_ratio",
     "recall_ratio",
     "without_text_ratio",
@@ -70,80 +77,13 @@ class Figures:
     days_to_application: Decimal | None = None
     days_to_decision: Decimal | None = None
     days_decision_to_application: Decimal | None = None
+    days_to_shown: Decimal | None = None
+    days_shown_to_decision: Decimal | None = None
     precision: Decimal | None = None
     recall: Decimal | None = None
     without_text: Decimal | None = None
     sample_wrong: Decimal | None = None
     sample_week: date | None = None
-
-
-def _ratio(part: Decimal | int, whole: Decimal | int) -> Decimal | None:
-    return Decimal(part) / Decimal(whole) if whole else None
-
-
-def first_applied(events: Iterable[ApplicationEvent]) -> dict[str, date]:
-    """The first day the candidate reported ``applied``, per posting."""
-    applied: dict[str, date] = {}
-    for event in events:
-        if event.status is ApplicationStatus.APPLIED:
-            day = applied.get(event.posting_key)
-            if day is None or event.given_on < day:
-                applied[event.posting_key] = event.given_on
-    return applied
-
-
-def first_apply_decision(verdicts: Iterable[PostingVerdict]) -> dict[str, date]:
-    """The first day the candidate decided to apply, per posting."""
-    decided: dict[str, date] = {}
-    for verdict in verdicts:
-        if verdict.decision in APPLY_DECISIONS:
-            day = decided.get(verdict.posting_key)
-            if day is None or verdict.given_on < day:
-                decided[verdict.posting_key] = verdict.given_on
-    return decided
-
-
-def _average_days(pairs: Iterable[tuple[date, date]]) -> Decimal | None:
-    days = [(end - start).days for start, end in pairs]
-    days = [d for d in days if d >= 0]
-    return _ratio(sum(days), len(days))
-
-
-def days_to_application(
-    postings: Iterable[Posting],
-    events: Iterable[ApplicationEvent],
-    since: date | None = None,
-) -> Decimal | None:
-    """Average days from first finding to the first ``applied`` event.
-
-    With ``since``, only applications reported on or after that day count.
-    """
-    found = {p.posting_key: p.found_on for p in postings}
-    return _average_days(
-        (found[key], day)
-        for key, day in first_applied(events).items()
-        if key in found and (since is None or day >= since)
-    )
-
-
-def split_days(
-    postings: Iterable[Posting],
-    verdicts: Iterable[PostingVerdict],
-    events: Iterable[ApplicationEvent],
-    since: date,
-) -> tuple[Decimal | None, Decimal | None]:
-    """For applications since ``since``: finding to decision, and decision to applied."""
-    found = {p.posting_key: p.found_on for p in postings}
-    decided = first_apply_decision(verdicts)
-    applied = {
-        key: day
-        for key, day in first_applied(events).items()
-        if day >= since and key in found and key in decided
-    }
-    return (
-        _average_days((found[key], decided[key]) for key in applied),
-        _average_days((decided[key], day) for key, day in applied.items()),
-    )
 
 
 def judged_from_text(
@@ -216,6 +156,7 @@ def compute(
     since = run_at.date() - timedelta(days=WINDOW_DAYS - 1)
     recent_kept, recent_dismissed = kept_and_dismissed(verdicts, judged, since)
     to_decision, decision_to_application = split_days(postings, verdicts, events, since)
+    to_shown, shown_to_decision = shown_days(postings, role_fits, verdicts, events, since)
     wrong_share, latest_wrong, week = sample_figures(evaluations)
     recall = None
     if wrong_share is not None:
@@ -226,6 +167,8 @@ def compute(
         days_to_application=days_to_application(postings, events, since),
         days_to_decision=to_decision,
         days_decision_to_application=decision_to_application,
+        days_to_shown=to_shown,
+        days_shown_to_decision=shown_to_decision,
         precision=_ratio(recent_kept, recent_kept + recent_dismissed),
         recall=recall,
         without_text=_ratio(sum(p.posting_key not in judged for p in recent), len(recent)),
@@ -240,6 +183,8 @@ def _values(figures: Figures) -> Mapping[str, Decimal | float | None]:
         "days_to_application": figures.days_to_application,
         "days_to_decision": figures.days_to_decision,
         "days_decision_to_application": figures.days_decision_to_application,
+        "days_to_shown": figures.days_to_shown,
+        "days_shown_to_decision": figures.days_shown_to_decision,
         "precision_ratio": figures.precision,
         "recall_ratio": figures.recall,
         "without_text_ratio": figures.without_text,

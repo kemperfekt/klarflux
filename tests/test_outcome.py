@@ -23,11 +23,10 @@ from klarflux.outcome import (
     PREFIX,
     Figures,
     compute,
-    days_to_application,
     publish,
     render,
-    split_days,
 )
+from klarflux.outcome_times import days_to_application, shown_days, split_days
 from klarflux.storage import InMemoryStorage
 from klarflux.title_triage import DISMISS_REASON, Texts
 from tests.factories import posting
@@ -170,6 +169,8 @@ def test_payload_holds_only_known_series_with_numbers() -> None:
             days_to_application=Decimal("4.5"),
             days_to_decision=Decimal("1.5"),
             days_decision_to_application=Decimal("3"),
+            days_to_shown=Decimal("1"),
+            days_shown_to_decision=Decimal("0.5"),
             precision=Decimal("0.75"),
             recall=Decimal("0.6"),
             without_text=Decimal("0.4"),
@@ -232,3 +233,16 @@ def test_split_days_separates_decision_and_sending() -> None:
     events = [applied(1, date(2026, 12, 15)), applied(2, date(2026, 12, 13))]
     to_decision, to_applied = split_days(postings, verdicts, events, date(2026, 11, 22))
     assert (to_decision, to_applied) == (Decimal(1), Decimal(2))
+
+
+def test_shown_days_split_the_time_before_the_decision() -> None:
+    postings = [post(1, found_on=date(2026, 12, 10)), post(2, found_on=date(2026, 12, 12))]
+    fits = [
+        fit(1, "does_not_fit").model_copy(update={"classified_on": date(2026, 12, 10)}),
+        fit(1).model_copy(update={"classified_on": date(2026, 12, 13)}),
+    ]
+    # Posting 2 has no role fit: it went to the title triage when found.
+    verdicts = [apply_verdict(1, date(2026, 12, 14)), apply_verdict(2, date(2026, 12, 14))]
+    events = [applied(1, date(2026, 12, 15)), applied(2, date(2026, 12, 15))]
+    to_shown, to_decision = shown_days(postings, fits, verdicts, events, date(2026, 11, 22))
+    assert (to_shown, to_decision) == (Decimal("1.5"), Decimal("1.5"))
