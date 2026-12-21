@@ -37,7 +37,7 @@ flowchart LR
   candidate([Candidate]) -->|F7 chat with skills| claude[Claude chat]
   claude --> sheet
   dev([Development sessions]) -->|F8 branch, pull request| repo
-  run -.->|F9 figures, planned| nas[(Pushgateway, fruehlux)]
+  run -->|F9 figures, tailnet| nas[(Pushgateway, fruehlux)]
 ```
 
 | ID | Element | Type | Trust boundary |
@@ -50,7 +50,7 @@ flowchart LR
 | F6 | Daily run → OpenRouteService (places) | Data flow | GitHub Actions → external service |
 | F7 | Candidate's chat with Claude and the skills ↔ sheet, employer pages | Data flow | Chat → Google account, internet |
 | F8 | Development sessions and contributors → branches and pull requests | Data flow | Development → repository |
-| F9 | Daily run → Pushgateway of fruehlux (planned, fruehlux ADR-0034) | Data flow | GitHub Actions → tailnet |
+| F9 | Daily run → Pushgateway of fruehlux (outcome figures, fruehlux ADR-0034) | Data flow | GitHub Actions → tailnet |
 
 ## 2. What can go wrong?
 
@@ -79,6 +79,7 @@ flowchart LR
 | T21 | F5 | D | AI calls cost more than planned (OWASP LLM: unbounded consumption). | low | Pay per use. |
 | T22 | F2 | S | The export's GitHub token is misused to start runs. | low | The token is stored in the candidate's Apps Script project. |
 | T23 | F7 | E | The chat or the system acts on the candidate's behalf, for example sends an application (OWASP LLM: excessive agency). | high | Applications and messages cannot be taken back. |
+| T24 | F9 | I, E | Content from the sheet leaves with the outcome figures, or the job that pushes them reaches the candidate's data. | medium | The figures leave the Google account for the platform. |
 
 ## 3. What are we doing about it?
 
@@ -107,8 +108,9 @@ flowchart LR
 | T21 | mitigate | Monthly budget of 15 EUR for all AI steps, checked before every run; caps per run and step; at the cap, AI steps pause and the run continues without them. | [ADR-0007](adr/0007-pay-per-use-llm-api-with-budget-cap.md), `klarflux.budget`, [Google setup](../operations/setup-google.md) |
 | T22 | mitigate | Fine-grained token for this repository only, with *Actions: Read and write* and nothing else, expiring after at most one year; it can only start workflows that already exist, and every run is visible on its run page. | [Google setup](../operations/setup-google.md), `apps-script/src/main.js` |
 | T23 | avoid | The system has no capability to send e-mails, applications or messages or to change rules without approval; the skills write only into the candidate's inboxes and drafts, and the candidate decides and sends. | P1, [ADR-0008](adr/0008-human-approval-for-decisions.md), hard rule 3 in [CLAUDE.md](../../CLAUDE.md) |
+| T24 | mitigate | The run writes counts, shares and durations only, without labels; a test checks that the payload holds only known series with numbers and no text from the sheet. A separate job without Google access pushes it, joining the tailnet as an ephemeral node with the tag `tag:metrics`, which reaches only the Pushgateway and Prometheus; only runs on `main` push. | [Outcome KPIs](../product/outcome-kpis.md), `klarflux.outcome`, `tests/test_outcome.py` |
 
 ## 4. Did we do a good job?
 
-- **Last review:** 2026-12-20, reason: the former security page was moved into the standard format (kemperfekt/Attention-Matters#34); diagram, trust boundaries, STRIDE, risk and T20 to T23 were added. T20 mitigated on 2026-12-20.
+- **Last review:** 2026-12-21, reason: F9 built (outcome figures to the Pushgateway); T24 added. Before: 2026-12-20, the former security page was moved into the standard format (kemperfekt/Attention-Matters#34); diagram, trust boundaries, STRIDE, risk and T20 to T23 were added. T20 mitigated on 2026-12-20.
 - **Pull requests** answer: "Does this change the threat model?"
