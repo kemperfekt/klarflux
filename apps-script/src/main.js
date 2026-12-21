@@ -7,10 +7,11 @@
  *   FOLDER_ID  buffer folder, created by setup()
  *   EXPORTED   JSON map of exported message IDs to export time (managed here)
  *   GITHUB_TOKEN       fine-grained token that may only run workflows in the
- *                      repository (ADR-0026); without it, no run is started
+ *                      repository (ADR-0037); without it, no run is started
  *   GITHUB_REPOSITORY  owner/name of the repository
  *   GITHUB_WORKFLOW    workflow file, default retrieve-postings.yml
- *   LAST_RUN_START     local date of the last started run (managed here)
+ *   LAST_RUN_START     slot of the last started run, such as 2026-12-22T06
+ *                      (managed here)
  *
  * Messages are only read; labels and read status are never changed.
  * Logs contain counts only (P8).
@@ -67,14 +68,14 @@ function exportAlerts() {
 
     const deleted = deleteExpired(folderId, retentionCutoff(now));
     console.log(`alerts.export listed=${ids.length} exported=${fresh.length} deleted=${deleted}`);
-    startDailyRun(props, now);
+    startDueRun(props, now);
   } finally {
     lock.releaseLock();
   }
 }
 
-/** Start the daily retrieval run once per day after an export (ADR-0026). */
-function startDailyRun(props, now) {
+/** Start the retrieval run after an export when a start slot is due (ADR-0037). */
+function startDueRun(props, now) {
   const token = props.getProperty("GITHUB_TOKEN");
   const repository = props.getProperty("GITHUB_REPOSITORY");
   if (!token || !repository) {
@@ -82,14 +83,15 @@ function startDailyRun(props, now) {
   }
   const localDate = Utilities.formatDate(now, "Europe/Berlin", "yyyy-MM-dd");
   const localHour = Number(Utilities.formatDate(now, "Europe/Berlin", "H"));
-  if (!shouldStartRun(localDate, localHour, props.getProperty("LAST_RUN_START"))) {
+  const slot = dueRunSlot(localDate, localHour, props.getProperty("LAST_RUN_START"));
+  if (!slot) {
     return;
   }
   const workflow = props.getProperty("GITHUB_WORKFLOW") || DEFAULT_WORKFLOW;
   const request = dispatchRequest(repository, workflow, token);
   const status = UrlFetchApp.fetch(request.url, request.options).getResponseCode();
   if (status === 204) {
-    props.setProperty("LAST_RUN_START", localDate);
+    props.setProperty("LAST_RUN_START", slot);
   }
   console.log(`run.start status=${status}`);
 }

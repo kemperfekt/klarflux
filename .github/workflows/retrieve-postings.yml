@@ -3,7 +3,7 @@ name: Retrieve postings
 # Reads the alert buffer as the service account (Workload Identity Federation,
 # ADR-0017), extracts postings from job alerts, skips known postings and
 # appends new ones to the Klarflux sheet (#8). Logs counts only (P8).
-# Started every morning by the alert export through the GitHub API (ADR-0026)
+# Started three times a day by the alert export through the GitHub API (ADR-0037)
 # and by hand; writes a content-free summary on the run page. On main, a second
 # job without Google access pushes the outcome figures (counts and shares only)
 # to the platform's Pushgateway (docs/product/outcome-kpis.md, fruehlux ADR-0034).

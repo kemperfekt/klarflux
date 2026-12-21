@@ -13,7 +13,7 @@ Klarflux finds job postings, judges them against the candidate's search profile 
 | Neighbour | Exchange | Reference |
 | --- | --- | --- |
 | Candidate | Reads the shortlist, reviews postings and drafts applications in the chat with Claude; writes decisions into the inboxes | [Onboarding](../development/onboarding.md) |
-| Gmail and the alert export (Apps Script) | Job alert e-mails are exported into a Drive folder, the alert buffer; the export starts the daily run | ADR-0017, ADR-0026 |
+| Gmail and the alert export (Apps Script) | Job alert e-mails are exported into a Drive folder, the alert buffer; the export starts the daily run | ADR-0017, ADR-0037 |
 | Google Drive, Sheets and Docs | Klarflux sheet as data store; role profile and inboxes as documents | ADR-0002, [sheet contract](sheet-contract.md) |
 | Job sources | Career sitemaps, job boards of applicant tracking systems and remote boards, read in the daily run | ADR-0023, ADR-0024 |
 | Anthropic API | AI judgement: must-have check, role fit, work model, role names | ADR-0022, ADR-0033 |
@@ -38,7 +38,7 @@ The chat side is not code in the package: Claude sessions use the skills in `.cl
 
 ## 3. Runtime: the daily run
 
-1. The alert export starts the workflow *Retrieve postings* once a day (ADR-0026).
+1. The alert export starts the workflow *Retrieve postings* three times a day (ADR-0037).
 2. **Intake:** approved sources are taken over from the source inbox.
 3. **Collect:** career sitemaps and job boards are read.
 4. **Retrieve:** postings from the alert buffer and the collected postings are deduplicated against the sheet; new postings pass the keyword rules.

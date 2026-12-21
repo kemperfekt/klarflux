@@ -39,10 +39,17 @@ def history(source_id: str, days_ago: list[int]) -> list[Posting]:
 
 
 def test_active_source_without_new_postings_is_silent() -> None:
-    known = history("alerts", [1, 2, 3, 5])
+    known = history("alerts", [2, 3, 4, 5])
     rows = assess([source("alerts")], known, new_keys=set(), today=TODAY)
     assert rows[0].warning == SILENT
-    assert (rows[0].new_this_run, rows[0].active_days, rows[0].days_since_last_new) == (0, 4, 1)
+    assert (rows[0].new_this_run, rows[0].active_days, rows[0].days_since_last_new) == (0, 4, 2)
+
+
+def test_source_that_delivered_today_or_yesterday_is_not_silent() -> None:
+    for latest in (0, 1):
+        known = history("alerts", [latest, 2, 3, 4])
+        rows = assess([source("alerts")], known, new_keys=set(), today=TODAY)
+        assert rows[0].warning is None
 
 
 def test_active_source_with_new_postings_is_not_silent() -> None:
@@ -74,7 +81,7 @@ def test_postings_older_than_seven_days_do_not_count_as_active() -> None:
 
 
 def test_run_step_replaces_the_tab_and_counts_silent_sources() -> None:
-    known = history("alerts", [1, 2, 3])
+    known = history("alerts", [2, 3, 4])
     storage = InMemoryStorage(sources=[source("alerts"), source("board")], postings=known)
     step = run_step(storage, TODAY, known_before={p.posting_key for p in known})
     assert (step.rows, step.silent) == (2, 1)

@@ -1,6 +1,6 @@
 # ADR-0026: Daily run started by the alert export
 
-- **Status:** Accepted
+- **Status:** Superseded by [ADR-0037](0037-three-runs-a-day.md)
 - **Date:** 2026-11-30
 
 ## Context

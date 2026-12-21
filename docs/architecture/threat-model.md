@@ -8,7 +8,7 @@ Headings and table columns follow the standard; do not change them.
 
 ## 1. What are we working on?
 
-Klarflux runs once a day on GitHub Actions: it reads job alerts and job sources, judges postings with the Anthropic API and writes the results into the candidate's Google sheet. The candidate reviews the shortlist and drafts applications in the chat with Claude, using the skills in `.claude/skills/`. Klarflux sends nothing and changes no rule without the candidate (P1, [ADR-0008](adr/0008-human-approval-for-decisions.md)). It is proportionate to a single-user system for personal use ([ADR-0016](adr/0016-data-protection-assessment-for-personal-use.md)); reassess it when anyone else uses the system (#37).
+Klarflux runs three times a day on GitHub Actions: it reads job alerts and job sources, judges postings with the Anthropic API and writes the results into the candidate's Google sheet. The candidate reviews the shortlist and drafts applications in the chat with Claude, using the skills in `.claude/skills/`. Klarflux sends nothing and changes no rule without the candidate (P1, [ADR-0008](adr/0008-human-approval-for-decisions.md)). It is proportionate to a single-user system for personal use ([ADR-0016](adr/0016-data-protection-assessment-for-personal-use.md)); reassess it when anyone else uses the system (#37).
 
 Data that needs protection:
 

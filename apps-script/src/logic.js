@@ -9,7 +9,7 @@
 const RETENTION_DAYS = 3;
 const REMEMBER_DAYS = 7;
 const DAY_MS = 24 * 60 * 60 * 1000;
-const RUN_START_HOUR = 7;
+const RUN_START_HOURS = [6, 12, 18];
 const DEFAULT_WORKFLOW = "retrieve-postings.yml";
 
 /** Point in time before which buffer files are deleted. */
@@ -83,12 +83,19 @@ function buildRecord(message, decode) {
 }
 
 /**
- * Whether the export should start the daily retrieval run (ADR-0026): once per
- * local day, at the first export at or after the start hour.
- * localDate is "YYYY-MM-DD" and localHour 0-23, both in German time.
+ * The start slot that is due, or null (ADR-0037): the export starts the
+ * retrieval run at its first run at or after each start hour. A slot is due
+ * until a start succeeded, or until the next one replaces it.
+ * localDate is "YYYY-MM-DD" and localHour 0-23, both in German time;
+ * lastSlot is the slot of the last started run.
  */
-function shouldStartRun(localDate, localHour, lastStartDate, startHour = RUN_START_HOUR) {
-  return localHour >= startHour && localDate !== lastStartDate;
+function dueRunSlot(localDate, localHour, lastSlot, startHours = RUN_START_HOURS) {
+  const passed = startHours.filter((hour) => hour <= localHour);
+  if (passed.length === 0) {
+    return null;
+  }
+  const slot = `${localDate}T${String(Math.max(...passed)).padStart(2, "0")}`;
+  return slot === lastSlot ? null : slot;
 }
 
 /** Request for GitHub's workflow dispatch API; the token stays out of logs. */
@@ -120,9 +127,9 @@ if (typeof module !== "undefined") {
     normalizeBase64,
     header,
     buildRecord,
-    RUN_START_HOUR,
+    RUN_START_HOURS,
     DEFAULT_WORKFLOW,
-    shouldStartRun,
+    dueRunSlot,
     dispatchRequest,
   };
 }

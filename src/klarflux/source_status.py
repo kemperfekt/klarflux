@@ -1,10 +1,12 @@
-"""Source status per source: notice a silent source within a day (#9).
+"""Source status per source: notice a silent source within two days (#9).
 
 After every run, Klarflux rewrites the tab ``source_status`` with one row per
 active source, derived from the stored postings: how many postings were new in
 this run, on how many of the last seven days the source delivered, and when it
 last delivered. A source active on at least three of the last seven days that
-delivers nothing new in this run is marked ``silent``. The run summary shows
+delivers nothing new in this run and delivered nothing today or yesterday is
+marked ``silent``; with several runs a day (ADR-0037), one run without new
+postings is normal. The run summary shows
 only the number of silent sources, never their names (P8).
 """
 
@@ -64,12 +66,13 @@ def assess(
         sid = source.source_id
         active = len(days[sid])
         latest = last.get(sid)
+        recent = latest is not None and latest >= today - timedelta(days=1)
         before = previous.get(sid)
         tried = sid in attempted or source.type is SourceType.EMAIL_ALERT
         error = failed.get(sid)
         if error:
             warning: str | None = FAILED
-        elif tried and new[sid] == 0 and active >= MIN_ACTIVE_DAYS:
+        elif tried and not recent and new[sid] == 0 and active >= MIN_ACTIVE_DAYS:
             warning = SILENT
         else:
             warning = None

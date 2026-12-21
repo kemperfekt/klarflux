@@ -16,7 +16,7 @@ New records: copy [`template.md`](template.md), use the next free number, and su
 | [0002](0002-google-sheets-as-user-interface.md) | Google Sheets as user interface | Accepted |
 | [0003](0003-experience-inventory-as-source-of-truth.md) | Experience inventory sheet as source of truth | Accepted |
 | [0004](0004-separate-retrieval-from-ai-assessment.md) | Separate deterministic retrieval from AI assessment | Accepted |
-| [0005](0005-github-actions-as-runtime.md) | GitHub Actions as runtime | Accepted; trigger of the daily run superseded by ADR-0026 |
+| [0005](0005-github-actions-as-runtime.md) | GitHub Actions as runtime | Accepted; trigger of the runs superseded by ADR-0026, now ADR-0037 |
 | [0006](0006-private-repository-until-public-readiness.md) | Private repository until public-readiness review | Superseded by ADR-0029 |
 | [0007](0007-pay-per-use-llm-api-with-budget-cap.md) | Pay-per-use LLM API with budget cap | Accepted |
 | [0008](0008-human-approval-for-decisions.md) | Human approval for decisions | Accepted |
@@ -37,7 +37,7 @@ New records: copy [`template.md`](template.md), use the next free number, and su
 | [0023](0023-first-full-text-source.md) | Employer career sitemaps as the first full-text source | Accepted |
 | [0024](0024-source-types-and-ai-discovery.md) | Source types, AI discovery and early selection | Accepted |
 | [0025](0025-application-documents-via-agent-skill.md) | Application documents via an agent skill | Accepted; letter structure and single-session drafting superseded by ADR-0031 |
-| [0026](0026-daily-run-started-by-alert-export.md) | Daily run started by the alert export | Accepted |
+| [0026](0026-daily-run-started-by-alert-export.md) | Daily run started by the alert export | Superseded by ADR-0037 |
 | [0027](0027-employer-check-at-apply-decision.md) | Employer check at the apply decision | Superseded by ADR-0028 |
 | [0028](0028-employer-check-while-reviewing-the-shortlist.md) | Employer check while reviewing the shortlist | Accepted |
 | [0029](0029-repository-made-public-after-readiness-review.md) | Repository made public after readiness review | Accepted |
@@ -48,3 +48,4 @@ New records: copy [`template.md`](template.md), use the next free number, and su
 | [0034](0034-drive-time-with-openrouteservice.md) | Presence by drive time with openrouteservice | Accepted |
 | [0035](0035-field-evaluation-of-ai-touchpoints.md) | Field evaluation of every AI touchpoint every 14 days | Accepted |
 | [0036](0036-candidate-run-editor-step-with-chatgpt.md) | Candidate-run editor step with ChatGPT for application documents | Proposed |
+| [0037](0037-three-runs-a-day.md) | Three runs a day | Accepted |
