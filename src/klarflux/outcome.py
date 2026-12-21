@@ -10,7 +10,8 @@ employer, title, link or note ever leaves the sheet, also not as a label
 - **Days to application:** average days from a posting's first finding to its
   first event ``applied``, for applications reported in the last ``WINDOW_DAYS``
   days. Internally split into finding to the decision *apply* and that
-  decision to ``applied``, to see where the days arise.
+  decision to ``applied``, and finding to decision again into finding to
+  shown (estimate, ``first_shown``) and shown to decision (klarflux#344).
 - **Precision:** of the postings Klarflux judged from their text and the
   candidate decided in the last ``WINDOW_DAYS`` days, the share the
   candidate kept. Decisions in the title triage are the candidate's own
@@ -39,6 +40,7 @@ from klarflux.models import (
     EvaluationRow,
     Posting,
     PostingVerdict,
+    RoleFit,
     RoleFitResult,
     Verdict,
     latest_verdicts,
@@ -54,6 +56,8 @@ NAMES = (
     "days_to_application",
     "days_to_decision",
     "days_decision_to_application",
+    "days_to_shown",
+    "days_shown_to_decision",
     "precision_ratio",
     "recall_ratio",
     "without_text_ratio",
@@ -70,6 +74,8 @@ class Figures:
     days_to_application: Decimal | None = None
     days_to_decision: Decimal | None = None
     days_decision_to_application: Decimal | None = None
+    days_to_shown: Decimal | None = None
+    days_shown_to_decision: Decimal | None = None
     precision: Decimal | None = None
     recall: Decimal | None = None
     without_text: Decimal | None = None
@@ -146,6 +152,46 @@ def split_days(
     )
 
 
+def first_shown(postings: Iterable[Posting], role_fits: Iterable[RoleFitResult]) -> dict[str, date]:
+    """Estimated first day a posting could be shown to the candidate.
+
+    The first day of a valid role fit *fits* or *unsure*; without one the
+    posting went to the title triage on the day it was found. Later checks
+    (must-have, waiting for text) are not dated, so the estimate is a lower bound.
+    """
+    shown = {p.posting_key: p.found_on for p in postings}
+    judged: dict[str, date] = {}
+    for fit in role_fits:
+        if fit.valid and fit.fit is not RoleFit.DOES_NOT_FIT:
+            day = judged.get(fit.posting_key)
+            if day is None or fit.classified_on < day:
+                judged[fit.posting_key] = fit.classified_on
+    return {key: max(day, judged.get(key, day)) for key, day in shown.items()}
+
+
+def shown_days(
+    postings: Sequence[Posting],
+    role_fits: Iterable[RoleFitResult],
+    verdicts: Iterable[PostingVerdict],
+    events: Iterable[ApplicationEvent],
+    since: date,
+) -> tuple[Decimal | None, Decimal | None]:
+    """For applications since ``since``: finding to shown, and shown to decision."""
+    found = {p.posting_key: p.found_on for p in postings}
+    shown = first_shown(postings, role_fits)
+    decided = first_apply_decision(verdicts)
+    keys = [
+        key
+        for key, day in first_applied(events).items()
+        if day >= since and key in found and key in decided
+    ]
+    capped = {key: min(shown[key], decided[key]) for key in keys}
+    return (
+        _average_days((found[key], capped[key]) for key in keys),
+        _average_days((capped[key], decided[key]) for key in keys),
+    )
+
+
 def judged_from_text(
     postings: Iterable[Posting], role_fits: Iterable[RoleFitResult], texts: Texts
 ) -> set[str]:
@@ -216,6 +262,7 @@ def compute(
     since = run_at.date() - timedelta(days=WINDOW_DAYS - 1)
     recent_kept, recent_dismissed = kept_and_dismissed(verdicts, judged, since)
     to_decision, decision_to_application = split_days(postings, verdicts, events, since)
+    to_shown, shown_to_decision = shown_days(postings, role_fits, verdicts, events, since)
     wrong_share, latest_wrong, week = sample_figures(evaluations)
     recall = None
     if wrong_share is not None:
@@ -226,6 +273,8 @@ def compute(
         days_to_application=days_to_application(postings, events, since),
         days_to_decision=to_decision,
         days_decision_to_application=decision_to_application,
+        days_to_shown=to_shown,
+        days_shown_to_decision=shown_to_decision,
         precision=_ratio(recent_kept, recent_kept + recent_dismissed),
         recall=recall,
         without_text=_ratio(sum(p.posting_key not in judged for p in recent), len(recent)),
@@ -240,6 +289,8 @@ def _values(figures: Figures) -> Mapping[str, Decimal | float | None]:
         "days_to_application": figures.days_to_application,
         "days_to_decision": figures.days_to_decision,
         "days_decision_to_application": figures.days_decision_to_application,
+        "days_to_shown": figures.days_to_shown,
+        "days_shown_to_decision": figures.days_shown_to_decision,
         "precision_ratio": figures.precision,
         "recall_ratio": figures.recall,
         "without_text_ratio": figures.without_text,
