@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- Outcome figure precision counts the candidate's decisions of the last 30 days instead of all since the start, so that it shows the current state (owner, 2026-12-21).
 - Public outcome figures (owner, 2026-12-21): days from finding to application, precision and recall replace the funnel in percent and the share wrongly sorted out (`docs/product/outcome-kpis.md`).
 - Google access through Workload Identity Federation is limited to workflows on `main`; runs on other branches are rejected (`docs/operations/setup-google.md`, threat T20).
 - Spec *Approaching companies*: a financial investor or private-equity owner alone is no longer an employer red flag; red flags are heavy financial pressure (high debt, shortage of money) and recent layoffs, as the candidate decided.

@@ -10,9 +10,10 @@ employer, title, link or note ever leaves the sheet, also not as a label
 - **Days to application:** average days from a posting's first finding to its
   first event ``applied``.
 - **Precision:** of the postings Klarflux judged from their text and the
-  candidate decided, the share the candidate kept. Decisions in the title
-  triage are the candidate's own judgement and do not count.
-- **Recall (estimate):** kept postings against kept postings plus the postings
+  candidate decided in the last ``PRECISION_DAYS`` days, the share the
+  candidate kept. Decisions in the title triage are the candidate's own
+  judgement and do not count.
+- **Recall (estimate):** kept postings (since the start) against kept postings plus the postings
   Klarflux sorted out wrongly. The wrong ones are estimated from all checked
   weekly samples of ``sorted_out``: their share of wrong exclusions times the
   postings sorted out for good.
@@ -24,7 +25,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 
@@ -44,6 +45,8 @@ from klarflux.storage import Storage
 from klarflux.title_triage import DISMISS_REASON, Texts, in_window
 
 PREFIX = "outcome_klarflux_"
+PRECISION_DAYS = 30
+"""Owner, 2026-12-21: precision shows the current state, not the whole history."""
 NAMES = (
     "days_to_application",
     "precision_ratio",
@@ -101,11 +104,18 @@ def judged_from_text(
     }
 
 
-def kept_and_dismissed(verdicts: Sequence[PostingVerdict], judged: set[str]) -> tuple[int, int]:
-    """Latest verdicts on postings Klarflux judged from text, without title triage."""
+def kept_and_dismissed(
+    verdicts: Sequence[PostingVerdict], judged: set[str], since: date | None = None
+) -> tuple[int, int]:
+    """Latest verdicts on postings Klarflux judged from text, without title triage.
+
+    With ``since``, only verdicts given on or after that day count.
+    """
     kept = dismissed = 0
     for key, verdict in latest_verdicts(verdicts).items():
         if key not in judged or verdict.reason == DISMISS_REASON:
+            continue
+        if since is not None and verdict.given_on < since:
             continue
         if verdict.verdict is Verdict.KEEP:
             kept += 1
@@ -146,7 +156,10 @@ def compute(
     run_at: datetime,
 ) -> Figures:
     judged = judged_from_text(postings, role_fits, texts)
-    kept, dismissed = kept_and_dismissed(verdicts, judged)
+    kept, _ = kept_and_dismissed(verdicts, judged)
+    recent_kept, recent_dismissed = kept_and_dismissed(
+        verdicts, judged, run_at.date() - timedelta(days=PRECISION_DAYS - 1)
+    )
     wrong_share, latest_wrong, week = sample_figures(evaluations)
     recall = None
     if wrong_share is not None:
@@ -155,7 +168,7 @@ def compute(
     return Figures(
         run_at=run_at,
         days_to_application=days_to_application(postings, events),
-        precision=_ratio(kept, kept + dismissed),
+        precision=_ratio(recent_kept, recent_kept + recent_dismissed),
         recall=recall,
         without_text=_ratio(sum(p.posting_key not in judged for p in recent), len(recent)),
         sample_wrong=latest_wrong,

@@ -182,3 +182,16 @@ def test_payload_carries_no_content_from_the_sheet(tmp_path: Path) -> None:
 def test_publish_without_path_writes_nothing(tmp_path: Path) -> None:
     publish(InMemoryStorage(), 0, "", RUN_AT)
     assert list(tmp_path.iterdir()) == []
+
+
+def test_precision_counts_only_verdicts_of_the_last_30_days() -> None:
+    old = PostingVerdict(
+        posting_key="https://jobs.example.com/2",
+        given_on=date(2026, 11, 1),
+        verdict=Verdict.DISMISS,
+        taken_over_on=date(2026, 11, 1),
+    )
+    figures = compute(
+        [post(1), post(2)], [fit(1), fit(2)], [verdict(1, "keep"), old], [], [], TEXTS, 0, RUN_AT
+    )
+    assert figures.precision == Decimal(1)
