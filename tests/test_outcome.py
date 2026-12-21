@@ -23,12 +23,10 @@ from klarflux.outcome import (
     PREFIX,
     Figures,
     compute,
-    days_to_application,
     publish,
     render,
-    shown_days,
-    split_days,
 )
+from klarflux.outcome_times import days_to_application, shown_days, split_days
 from klarflux.storage import InMemoryStorage
 from klarflux.title_triage import DISMISS_REASON, Texts
 from tests.factories import posting
