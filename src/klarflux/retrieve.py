@@ -41,6 +41,7 @@ from klarflux.ats_board import BoardStep
 from klarflux.career_sitemap import SitemapStep
 from klarflux.logging import guarded, log_event
 from klarflux.must_have_step import MustHaveStep
+from klarflux.outcome import publish as publish_outcome
 from klarflux.posting_texts import Reader
 from klarflux.retrieval import report
 from klarflux.role_fit import Step
@@ -120,6 +121,17 @@ def main(
         notices=outcome.notices,
         status=outcome.summary_rows,
     )
+    shortlist = outcome.steps.get("shortlist")
+    sorted_out = sum(
+        getattr(shortlist, name, 0)
+        for name in (
+            "must_have_excluded",
+            "location_excluded",
+            "level_excluded",
+            "role_fit_excluded",
+        )
+    )
+    publish_outcome(storage, sorted_out, os.environ.get("KLARFLUX_OUTCOME_FILE", ""), now())
     return 0
 
 

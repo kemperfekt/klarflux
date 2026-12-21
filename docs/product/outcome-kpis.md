@@ -5,8 +5,8 @@ What Klarflux achieves for the candidate, measured daily and shown on the projec
 ## Rules
 
 - Counts and durations only. No employer, posting, title, link, contact or note ever leaves the sheet, also not as a label (ADR-0011, P8).
-- The daily run computes the figures after it has written the sheet and pushes them to the platform's Pushgateway with the prefix `outcome_klarflux_` and only the labels `stage` or `kind`.
-- A test checks that the pushed payload contains no text field from the sheet.
+- The daily run computes the figures after it has written the sheet (`klarflux.outcome`) and writes them to a file; on `main`, a separate job without Google access pushes the file to the platform's Pushgateway (tag `tag:metrics`, fruehlux ADR-0034). Series have the prefix `outcome_klarflux_` and no labels.
+- A test checks that the pushed payload holds only known series with numbers and no text from the sheet.
 
 ## KPIs
 
@@ -21,13 +21,19 @@ What Klarflux achieves for the candidate, measured daily and shown on the projec
 
 Dates have day precision only; the sheet stores no times.
 
-## Public selection (owner, 2026-12-20)
+## Public selection (owner, 2026-12-21)
 
-The project page shows three figures, readable without technical knowledge. The other KPIs stay internal.
+The project page shows three figures. The other KPIs stay internal. Replaces the selection of 2026-12-20 (funnel in percent and wrongly sorted out), because precision and recall are the standard measures for this question.
 
-- **Days from finding to application** (headline): average days from a posting's first finding to the event `applied`. Always from the finding date, also where a source states a publication date.
-- **Funnel in percent:** found → fits → applied → first interview, each stage as a share of the stage before. No absolute counts.
-- **Wrongly sorted out:** share from the weekly sample of `sorted_out` (quality goal Q6), target at most 5 %.
+- **Days from finding to application** (headline): average days from a posting's first finding to its first event `applied`. Always from the finding date. The candidate reports `applied`; a forgotten report lengthens the figure.
+- **Precision:** of the postings Klarflux judged from their text and the candidate decided on, the share the candidate kept. Decisions in the title triage are the candidate's own judgement and do not count.
+- **Recall (estimate):** kept postings against kept postings plus the postings Klarflux sorted out wrongly. The wrong ones are estimated from all checked weekly samples of `sorted_out` (quality goal Q6): their share of wrong exclusions times the postings sorted out for good. Postings Klarflux never found are a question of the sources and stay with the recall probe (internal).
+
+Pushed series (`outcome_klarflux_` plus): `days_to_application`, `precision_ratio`, `recall_ratio`, `without_text_ratio` (internal: share of postings found since the title triage started without a role fit from text), `sample_wrong_ratio` and `sample_week_timestamp_seconds` (latest checked sample, for the alert above 1 in 20), `run_timestamp_seconds` (for the alert on a missing run). A figure without data is left out.
+
+## Set-up
+
+The job *Push outcome figures* needs two repository variables: `TAILSCALE_METRICS_CLIENT_ID` (a Tailscale trust credential for GitHub Actions of this repository on `main`, tag `tag:metrics`) and `NAS_TAILNET_ADDRESS`. Without them the job skips the push with a notice.
 
 ## Assumptions (owner, 2026-12-18)
 

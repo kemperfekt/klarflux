@@ -4,7 +4,9 @@ name: Retrieve postings
 # ADR-0017), extracts postings from job alerts, skips known postings and
 # appends new ones to the Klarflux sheet (#8). Logs counts only (P8).
 # Started every morning by the alert export through the GitHub API (ADR-0026)
-# and by hand; writes a content-free summary on the run page.
+# and by hand; writes a content-free summary on the run page. On main, a second
+# job without Google access pushes the outcome figures (counts and shares only)
+# to the platform's Pushgateway (docs/product/outcome-kpis.md, fruehlux ADR-0034).
 
 on:
   workflow_dispatch:
@@ -29,6 +31,8 @@ jobs:
     name: Retrieve postings
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    outputs:
+      figures: ${{ steps.figures.outputs.figures }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -74,4 +78,54 @@ jobs:
           KLARFLUX_ORS_API_KEY: ${{ secrets.KLARFLUX_ORS_API_KEY }}
           KLARFLUX_DRIVE_TIME_MAX_LOOKUPS: ${{ vars.KLARFLUX_DRIVE_TIME_MAX_LOOKUPS }}
           KLARFLUX_RUN_TRIGGER: ${{ inputs.trigger }}
+          KLARFLUX_OUTCOME_FILE: figures.prom
         run: uv run --no-dev python -m klarflux.retrieve
+
+      - name: Keep the outcome figures
+        id: figures
+        run: |
+          if [ -f figures.prom ]; then
+            echo "figures=$(base64 -w0 figures.prom)" >> "$GITHUB_OUTPUT"
+          fi
+
+  outcome:
+    name: Push outcome figures
+    needs: extract
+    if: needs.extract.outputs.figures != '' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Check the set-up
+        id: setup
+        env:
+          CLIENT_ID: ${{ vars.TAILSCALE_METRICS_CLIENT_ID }}
+          NAS: ${{ vars.NAS_TAILNET_ADDRESS }}
+        run: |
+          if [ -n "$CLIENT_ID" ] && [ -n "$NAS" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::TAILSCALE_METRICS_CLIENT_ID or NAS_TAILNET_ADDRESS not set; figures not pushed."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Join the tailnet
+        if: steps.setup.outputs.ready == 'true'
+        uses: tailscale/github-action@064b10558093f38325e838ddea35486bdc6b1d5c # v4.4.0
+        with:
+          oauth-client-id: ${{ vars.TAILSCALE_METRICS_CLIENT_ID }}
+          audience: api.tailscale.com/${{ vars.TAILSCALE_METRICS_CLIENT_ID }}
+          tags: tag:metrics
+
+      - name: Push to the Pushgateway
+        if: steps.setup.outputs.ready == 'true'
+        env:
+          FIGURES: ${{ needs.extract.outputs.figures }}
+          NAS: ${{ vars.NAS_TAILNET_ADDRESS }}
+        run: |
+          echo "$FIGURES" | base64 -d > figures.prom
+          grep -c '^outcome_klarflux_' figures.prom
+          curl --fail --silent --show-error --retry 3 --retry-all-errors --max-time 30 \
+            --data-binary @figures.prom "http://$NAS:9091/metrics/job/outcome_klarflux"
