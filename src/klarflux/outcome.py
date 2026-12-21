@@ -8,11 +8,14 @@ employer, title, link or note ever leaves the sheet, also not as a label
 (ADR-0011, P8). No model call (P4).
 
 - **Days to application:** average days from a posting's first finding to its
-  first event ``applied``.
+  first event ``applied``, for applications reported in the last ``WINDOW_DAYS``
+  days. Internally split into finding to the decision *apply* and that
+  decision to ``applied``, to see where the days arise.
 - **Precision:** of the postings Klarflux judged from their text and the
-  candidate decided, the share the candidate kept. Decisions in the title
-  triage are the candidate's own judgement and do not count.
-- **Recall (estimate):** kept postings against kept postings plus the postings
+  candidate decided in the last ``WINDOW_DAYS`` days, the share the
+  candidate kept. Decisions in the title triage are the candidate's own
+  judgement and do not count.
+- **Recall (estimate):** kept postings (since the start) against kept postings plus the postings
   Klarflux sorted out wrongly. The wrong ones are estimated from all checked
   weekly samples of ``sorted_out``: their share of wrong exclusions times the
   postings sorted out for good.
@@ -24,12 +27,13 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 
 from klarflux.logging import log_event
 from klarflux.models import (
+    APPLY_DECISIONS,
     ApplicationEvent,
     ApplicationStatus,
     EvaluationRow,
@@ -44,8 +48,12 @@ from klarflux.storage import Storage
 from klarflux.title_triage import DISMISS_REASON, Texts, in_window
 
 PREFIX = "outcome_klarflux_"
+WINDOW_DAYS = 30
+"""Owner, 2026-12-21: precision and days to application show the current state."""
 NAMES = (
     "days_to_application",
+    "days_to_decision",
+    "days_decision_to_application",
     "precision_ratio",
     "recall_ratio",
     "without_text_ratio",
@@ -60,6 +68,8 @@ NAMES = (
 class Figures:
     run_at: datetime
     days_to_application: Decimal | None = None
+    days_to_decision: Decimal | None = None
+    days_decision_to_application: Decimal | None = None
     precision: Decimal | None = None
     recall: Decimal | None = None
     without_text: Decimal | None = None
@@ -71,20 +81,69 @@ def _ratio(part: Decimal | int, whole: Decimal | int) -> Decimal | None:
     return Decimal(part) / Decimal(whole) if whole else None
 
 
-def days_to_application(
-    postings: Iterable[Posting], events: Iterable[ApplicationEvent]
-) -> Decimal | None:
-    """Average days from first finding to the first ``applied`` event."""
+def first_applied(events: Iterable[ApplicationEvent]) -> dict[str, date]:
+    """The first day the candidate reported ``applied``, per posting."""
     applied: dict[str, date] = {}
     for event in events:
         if event.status is ApplicationStatus.APPLIED:
             day = applied.get(event.posting_key)
             if day is None or event.given_on < day:
                 applied[event.posting_key] = event.given_on
-    found = {p.posting_key: p.found_on for p in postings}
-    days = [(day - found[key]).days for key, day in applied.items() if key in found]
+    return applied
+
+
+def first_apply_decision(verdicts: Iterable[PostingVerdict]) -> dict[str, date]:
+    """The first day the candidate decided to apply, per posting."""
+    decided: dict[str, date] = {}
+    for verdict in verdicts:
+        if verdict.decision in APPLY_DECISIONS:
+            day = decided.get(verdict.posting_key)
+            if day is None or verdict.given_on < day:
+                decided[verdict.posting_key] = verdict.given_on
+    return decided
+
+
+def _average_days(pairs: Iterable[tuple[date, date]]) -> Decimal | None:
+    days = [(end - start).days for start, end in pairs]
     days = [d for d in days if d >= 0]
     return _ratio(sum(days), len(days))
+
+
+def days_to_application(
+    postings: Iterable[Posting],
+    events: Iterable[ApplicationEvent],
+    since: date | None = None,
+) -> Decimal | None:
+    """Average days from first finding to the first ``applied`` event.
+
+    With ``since``, only applications reported on or after that day count.
+    """
+    found = {p.posting_key: p.found_on for p in postings}
+    return _average_days(
+        (found[key], day)
+        for key, day in first_applied(events).items()
+        if key in found and (since is None or day >= since)
+    )
+
+
+def split_days(
+    postings: Iterable[Posting],
+    verdicts: Iterable[PostingVerdict],
+    events: Iterable[ApplicationEvent],
+    since: date,
+) -> tuple[Decimal | None, Decimal | None]:
+    """For applications since ``since``: finding to decision, and decision to applied."""
+    found = {p.posting_key: p.found_on for p in postings}
+    decided = first_apply_decision(verdicts)
+    applied = {
+        key: day
+        for key, day in first_applied(events).items()
+        if day >= since and key in found and key in decided
+    }
+    return (
+        _average_days((found[key], decided[key]) for key in applied),
+        _average_days((decided[key], day) for key, day in applied.items()),
+    )
 
 
 def judged_from_text(
@@ -101,11 +160,18 @@ def judged_from_text(
     }
 
 
-def kept_and_dismissed(verdicts: Sequence[PostingVerdict], judged: set[str]) -> tuple[int, int]:
-    """Latest verdicts on postings Klarflux judged from text, without title triage."""
+def kept_and_dismissed(
+    verdicts: Sequence[PostingVerdict], judged: set[str], since: date | None = None
+) -> tuple[int, int]:
+    """Latest verdicts on postings Klarflux judged from text, without title triage.
+
+    With ``since``, only verdicts given on or after that day count.
+    """
     kept = dismissed = 0
     for key, verdict in latest_verdicts(verdicts).items():
         if key not in judged or verdict.reason == DISMISS_REASON:
+            continue
+        if since is not None and verdict.given_on < since:
             continue
         if verdict.verdict is Verdict.KEEP:
             kept += 1
@@ -146,7 +212,10 @@ def compute(
     run_at: datetime,
 ) -> Figures:
     judged = judged_from_text(postings, role_fits, texts)
-    kept, dismissed = kept_and_dismissed(verdicts, judged)
+    kept, _ = kept_and_dismissed(verdicts, judged)
+    since = run_at.date() - timedelta(days=WINDOW_DAYS - 1)
+    recent_kept, recent_dismissed = kept_and_dismissed(verdicts, judged, since)
+    to_decision, decision_to_application = split_days(postings, verdicts, events, since)
     wrong_share, latest_wrong, week = sample_figures(evaluations)
     recall = None
     if wrong_share is not None:
@@ -154,8 +223,10 @@ def compute(
     recent = [p for p in postings if in_window(p)]
     return Figures(
         run_at=run_at,
-        days_to_application=days_to_application(postings, events),
-        precision=_ratio(kept, kept + dismissed),
+        days_to_application=days_to_application(postings, events, since),
+        days_to_decision=to_decision,
+        days_decision_to_application=decision_to_application,
+        precision=_ratio(recent_kept, recent_kept + recent_dismissed),
         recall=recall,
         without_text=_ratio(sum(p.posting_key not in judged for p in recent), len(recent)),
         sample_wrong=latest_wrong,
@@ -167,6 +238,8 @@ def _values(figures: Figures) -> Mapping[str, Decimal | float | None]:
     week = figures.sample_week
     return {
         "days_to_application": figures.days_to_application,
+        "days_to_decision": figures.days_to_decision,
+        "days_decision_to_application": figures.days_decision_to_application,
         "precision_ratio": figures.precision,
         "recall_ratio": figures.recall,
         "without_text_ratio": figures.without_text,
