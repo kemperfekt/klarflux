@@ -11,7 +11,7 @@ For one posting, the system produces a CV and a cover letter that the candidate 
 
 ## Baseline (2026-12-18)
 
-- 0 of 5 first drafts were usable as a base (applications of 2026-12-04 to 2026-12-17); the word edit rate from draft to final was close to 100 %, so drafts were replaced, not edited (spike 0011 baseline, #290).
+- No first draft was usable as a base (baseline of 2026-12-17); the word edit rate from draft to final was close to 100 %, so drafts were replaced, not edited (spike 0011 baseline, #290).
 - Causes found (spike 0013, #301): the CV was copied from the previously sent application and only partly replaced; inventory entries read as stories and were copied nearly verbatim; no check traces a line to its source; no check of coherence across stations; style rules were scattered instead of binding (form of address, opening, structure).
 
 ## Behaviour
@@ -30,7 +30,7 @@ Measured over the next three applications:
 
 | Metric | Target | Baseline |
 | --- | --- | --- |
-| First draft usable as a base (yes/no with reason, candidate's judgement) | at least 2 of 3 | 0 of 5 |
+| First draft usable as a base (yes/no with reason, candidate's judgement) | at least 2 of 3 | none |
 | CV lines without a recorded source in the inventory or the posting | 0 | not traced |
 | Lines carried over from an earlier application | 0 | most lines (2026-12-17) |
 | Rounds between candidate and system | at most 2 | not recorded |
