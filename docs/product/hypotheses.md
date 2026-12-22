@@ -97,7 +97,7 @@ Status: **open** (being tested), **confirmed**, **refuted**, **withdrawn** (coul
 | **Review points** | When fine qualification and application documents are built. |
 | **Status** | Open |
 | **Result** | — |
-| **Note** | Field signal 2026-12-18: the candidate preferred the ChatGPT-edited version in 2 of 2 applications (not blind, ADR-0036). |
+| **Note** | Field signal 2026-12-18: the candidate preferred the ChatGPT-edited version in the applications so far (not blind, ADR-0036). |
 
 ### H7 — AI discovery finds fitting postings beyond the candidate's own search
 
@@ -247,8 +247,8 @@ Status: **open** (being tested), **confirmed**, **refuted**, **withdrawn** (coul
 | | |
 | --- | --- |
 | **Statement** | Applications are rejected in the first CV screen mainly because the candidate's career changes roles along one thread instead of climbing within one role, not because requirements are missing. |
-| **Origin** | The candidate's assessment on 2026-12-17: 8 of 13 applications since 2026-11-23 rejected without a reason, mostly 4 to 8 days after sending. |
-| **Used in** | [Spec: Approaching companies](../specs/approaching-companies.md) |
+| **Origin** | The candidate's assessment on 2026-12-17, after early rejections without a reason. |
+| **Used in** | Spec *Approaching companies* (kept private) |
 | **Signals for** | Early rejections for postings whose requirements the inventory covers; interviews where a stated problem, not a title, matched. |
 | **Signals against** | Rejections explained by other causes (missing must, gap in the CV, location, pay); the same share of rejections for postings that match his last titles. |
 | **Review points** | After 10 further rejections: share of rejections with a covered must and a title unlike his last stations. |
@@ -261,7 +261,7 @@ Status: **open** (being tested), **confirmed**, **refuted**, **withdrawn** (coul
 | --- | --- |
 | **Statement** | A short message to the person who owns a problem the candidate solves, at a company with a dated signal of that problem, leads to a call more often than an application to a posting leads to an interview. |
 | **Origin** | Spec *Approaching companies*, 2026-12-17. |
-| **Used in** | [Spec: Approaching companies](../specs/approaching-companies.md) |
+| **Used in** | Spec *Approaching companies* (kept private) |
 | **Signals for** | Replies and calls from approached companies; calls that lead to a role cut for the candidate. |
 | **Signals against** | Few replies; replies that point back to the posting process. |
 | **Review points** | After 20 approached companies. |
