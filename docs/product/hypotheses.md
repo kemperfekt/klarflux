@@ -2,7 +2,7 @@
 
 - **Purpose:** Register of unproven ideas behind features, with signals and review points.
 - **Status:** Current
-- **Date:** 2026-12-18 (last change)
+- **Date:** 2026-12-22 (last change)
 
 Some features rest on ideas that are plausible but not proven. They are recorded here, marked where they are used, and tested deliberately in the candidate's own use, like a proof of concept.
 
@@ -12,9 +12,9 @@ Some features rest on ideas that are plausible but not proven. They are recorded
 - ADRs, stories and pull requests that rest on a hypothesis name its ID. Issues that test one carry the label `hypothesis`.
 - Signals are observed in everyday use: run log, the candidate's feedback, applications and their outcomes.
 - Review points are counted in use — applications, decisions, weeks of daily runs — not in calendar dates, and set as low as a meaningful result allows: when the search succeeds, use ends. They are checked after every application that is sent (application skill, #148).
-- At the review point, the result is recorded below and the status updated. A refuted or adapted hypothesis leads to a new ADR where a decision depends on it.
+- At the review point, the result is recorded below with the date and source of the evidence, and the status updated. A refuted hypothesis leads to a new ADR where a decision depends on it. A hypothesis that holds only in part stays open or is replaced by a new one.
 
-Status: **open** (being tested), **confirmed**, **refuted**, **adapted** (changed into a new hypothesis).
+Status: **open** (being tested), **confirmed**, **refuted**, **withdrawn** (could not be tested, or no longer relevant). The same four statuses are used in every project.
 
 ## Register
 
@@ -81,9 +81,9 @@ Status: **open** (being tested), **confirmed**, **refuted**, **adapted** (change
 | **Signals for** | Spot checks of filtered postings find hardly any the candidate would have wanted; few passed postings are dismissed at first glance. |
 | **Signals against** | Spot checks find relevant postings among the filtered ones; the review queue fills with postings the candidate dismisses immediately; listings carry too little information to judge. |
 | **Review points** | During calibration of role fit; monthly in daily use. |
-| **Status** | Open — critical: the value of Klarflux depends on it. |
+| **Status** | Open |
 | **Result** | — |
-| **Note** | Measuring it needs the candidate's verdict per posting (keep or dismiss) and spot checks of filtered postings; both are prerequisites of calibration. |
+| **Note** | Critical: the value of Klarflux depends on it. Measuring it needs the candidate's verdict per posting (keep or dismiss) and spot checks of filtered postings; both are prerequisites of calibration. |
 
 ### H6 — Models differ by task: Claude for matching, ChatGPT for writing
 
@@ -95,8 +95,9 @@ Status: **open** (being tested), **confirmed**, **refuted**, **adapted** (change
 | **Signals for** | In a blind comparison on the evaluation set, the candidate prefers Claude's requirement mappings and ChatGPT's texts. |
 | **Signals against** | One model is preferred for both, or differences are too small to justify two providers. |
 | **Review points** | When fine qualification and application documents are built. |
-| **Status** | Open; field signal 2026-12-18: the candidate preferred the ChatGPT-edited version in 2 of 2 applications (not blind, ADR-0036) |
+| **Status** | Open |
 | **Result** | — |
+| **Note** | Field signal 2026-12-18: the candidate preferred the ChatGPT-edited version in the applications so far (not blind, ADR-0036). |
 
 ### H7 — AI discovery finds fitting postings beyond the candidate's own search
 
@@ -212,8 +213,8 @@ Status: **open** (being tested), **confirmed**, **refuted**, **adapted** (change
 | **Signals for** | Many employers publish through an applicant tracking system with a public board API (ADR-0024); the share of `found` in `alert_lookups` is high; fewer obvious misfits reach the review. |
 | **Signals against** | Recruiters hide the employer; large employers use systems without a public board API; titles differ between the alert and the board, so lookups end `not_found` or `ambiguous`. |
 | **Review points** | After 50 alert postings looked up: the share of `found` rows. Below 25 %: stop and reconsider (more providers or a different approach). |
-| **Status** | Open |
-| **Result** | — |
+| **Status** | Refuted |
+| **Result** | Refuted on 2026-12-22 by its own review point: in the runs from 2026-12-17 to 2026-12-20, 38 of 363 alert postings looked up were found on a public job board (10.5 %, threshold 25 %). Source: run log counts of the step `postings.alert_texts`. Only Ashby, Greenhouse and Lever are looked up. Whether the lookup stays, changes or stops is decided separately. |
 
 ### H16 — Fourteen days give enough verdicts to judge each AI touchpoint
 
@@ -246,8 +247,8 @@ Status: **open** (being tested), **confirmed**, **refuted**, **adapted** (change
 | | |
 | --- | --- |
 | **Statement** | Applications are rejected in the first CV screen mainly because the candidate's career changes roles along one thread instead of climbing within one role, not because requirements are missing. |
-| **Origin** | The candidate's assessment on 2026-12-17: 8 of 13 applications since 2026-11-23 rejected without a reason, mostly 4 to 8 days after sending. |
-| **Used in** | [Spec: Approaching companies](../specs/approaching-companies.md) |
+| **Origin** | The candidate's assessment on 2026-12-17, after early rejections without a reason. |
+| **Used in** | Spec *Approaching companies* (kept private) |
 | **Signals for** | Early rejections for postings whose requirements the inventory covers; interviews where a stated problem, not a title, matched. |
 | **Signals against** | Rejections explained by other causes (missing must, gap in the CV, location, pay); the same share of rejections for postings that match his last titles. |
 | **Review points** | After 10 further rejections: share of rejections with a covered must and a title unlike his last stations. |
@@ -260,23 +261,10 @@ Status: **open** (being tested), **confirmed**, **refuted**, **adapted** (change
 | --- | --- |
 | **Statement** | A short message to the person who owns a problem the candidate solves, at a company with a dated signal of that problem, leads to a call more often than an application to a posting leads to an interview. |
 | **Origin** | Spec *Approaching companies*, 2026-12-17. |
-| **Used in** | [Spec: Approaching companies](../specs/approaching-companies.md) |
+| **Used in** | Spec *Approaching companies* (kept private) |
 | **Signals for** | Replies and calls from approached companies; calls that lead to a role cut for the candidate. |
 | **Signals against** | Few replies; replies that point back to the posting process. |
 | **Review points** | After 20 approached companies. |
-| **Status** | Open |
-| **Result** | — |
-
-### H21 — A technical entry role at an AI company is a viable path in
-
-| | |
-| --- | --- |
-| **Statement** | AI companies hire the candidate into a technical entry role at lower pay because of his combination of abilities, and he can grow into it. |
-| **Origin** | The candidate's wish on 2026-12-17 to accept a technical entry role at AI companies, including start-ups. |
-| **Used in** | [Spec: Approaching companies](../specs/approaching-companies.md), segment S3 |
-| **Signals for** | Calls with AI companies about entry roles; entry roles that ask for first experience rather than years. |
-| **Signals against** | Conversations end on a recent degree or years of production coding as a condition, or on pay the candidate cannot accept. |
-| **Review points** | After 5 approached AI companies in segment S3. |
 | **Status** | Open |
 | **Result** | — |
 
@@ -305,3 +293,31 @@ Status: **open** (being tested), **confirmed**, **refuted**, **adapted** (change
 | **Review points** | After the spec's three applications. |
 | **Status** | Open |
 | **Result** | — |
+
+### H24 — Klarflux reduces the time spent per application
+
+| | |
+| --- | --- |
+| **Statement** | With Klarflux, an application takes clearly less of the candidate's time than a manual application of comparable quality (assumed 6 hours). |
+| **Origin** | The candidate's experience, recorded on 2026-12-22. It concerns the effect of Klarflux as a whole, which no other hypothesis covers. |
+| **Used in** | Vision, outcome *during the search*; outcome KPI time saved |
+| **Signals for** | Measured time per application, including rework, stays well below the manual assumption. |
+| **Signals against** | Measured time approaches the manual assumption, or quality drops so that more rework is needed. |
+| **Review points** | After five applications with measured time. |
+| **Status** | Open |
+| **Result** | — |
+| **Note** | The candidate reports that this has already happened; a measured figure is missing (so far assumptions and the one to two hours of rework observed for H14). |
+
+### H25 — An early application raises the chance of an interview
+
+| | |
+| --- | --- |
+| **Statement** | The sooner after publication the candidate applies, the more often an application leads to an interview invitation. |
+| **Origin** | The candidate's goal on 2026-12-21 to apply as soon as possible after a posting appears (#344), recorded on 2026-12-22. |
+| **Used in** | #344, ADR-0037 (three runs a day) |
+| **Signals for** | The invitation rate falls with the days between publication and application, for comparable postings. |
+| **Signals against** | No difference in invitation rate between early and late applications. |
+| **Review points** | After 20 applications with a publication date. |
+| **Status** | Open |
+| **Result** | — |
+| **Note** | An observation shows a relation, not a cause. |
