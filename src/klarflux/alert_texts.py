@@ -10,9 +10,12 @@ A found text is used like a board text: the posting gets one role fit recheck
 and a must-have check with it. To keep the cost bound, at most
 ``KLARFLUX_ALERT_TEXTS_MAX_JUDGED`` found texts per run are judged; the rest
 wait. A found posting is waiting while it is open and has no must-have check
-with text since its lookup. A posting classified or checked today waits for the
-next run, since each posting gets at most one result per day. Texts are passed
-to the model only, never stored or logged (P8).
+with text since its lookup. A posting classified or checked with its text today
+waits for the next day, since each posting gets at most one such result per day.
+A check without text, which the must-have step writes for every new alert posting,
+does not make it wait: the found text is judged in the same run, before the title
+triage shows the posting (#352). Texts are passed to the model only, never stored
+or logged (P8).
 """
 
 from __future__ import annotations
@@ -78,7 +81,7 @@ class State:
     candidates: set[str]
     """Postings whose latest role fit is *fits* or *unsure*, or without one since the triage."""
     busy_today: set[str]
-    """Postings with a valid role fit or a must-have check from today."""
+    """Postings with a valid role fit or a must-have check with text from today."""
 
 
 def read_state(storage: Storage, today: date) -> State:
@@ -118,7 +121,7 @@ def read_state(storage: Storage, today: date) -> State:
             and not senior_technical(p.title)
         },
         busy_today={r.posting_key for r in results if r.classified_on == today and r.valid}
-        | {c.posting_key for c in checks if c.checked_on == today},
+        | {c.posting_key for c in checks if c.checked_on == today and c.model is not None},
     )
 
 

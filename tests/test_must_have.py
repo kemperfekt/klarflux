@@ -12,6 +12,7 @@ import pytest
 from pydantic import ValidationError
 
 from klarflux.ai import Completion, Model, ModelError, Prices
+from klarflux.exclusions import latest_checks
 from klarflux.models import (
     CheckResult,
     CoarseOutcome,
@@ -584,6 +585,18 @@ def test_a_posting_is_checked_at_most_once_per_day() -> None:
     store.append_must_have_checks([result("k", CheckResult.CLEAR)])
     with pytest.raises(StorageError):
         store.append_must_have_checks([result("k", CheckResult.CONFLICT)])
+
+
+def test_a_check_with_text_may_follow_one_without_text_on_the_same_day() -> None:
+    store = InMemoryStorage()
+    with_text = result("k", CheckResult.CLEAR).model_copy(update={"model": "fake-model"})
+    without_text = with_text.model_copy(update={"model": None})
+    store.append_must_have_checks([without_text])
+    store.append_must_have_checks([with_text])
+    for again in (with_text, without_text):
+        with pytest.raises(StorageError):
+            store.append_must_have_checks([again])
+    assert latest_checks(store.checks)["k"] == with_text
 
 
 def test_empty_limits_fall_back_to_defaults() -> None:

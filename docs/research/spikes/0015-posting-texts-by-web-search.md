@@ -3,7 +3,7 @@
 - **Purpose:** Research record: whether a web search finds the texts of title-only postings.
 - **Issue:** #351
 - **Date:** 2026-12-24
-- **Status:** Report (closed). The recommendation waits for the owner's decision.
+- **Status:** Report (closed). The defect it found is fixed in #352; the web search is not built.
 
 ## Question
 
