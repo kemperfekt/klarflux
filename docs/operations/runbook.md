@@ -2,7 +2,7 @@
 
 - **Purpose:** How the session checks the daily run, reads its health findings and reports deviations; the routine behind CLAUDE.md, *Operation*.
 - **Status:** Current
-- **Date:** 2026-12-21 (last change)
+- **Date:** 2026-12-24 (last change)
 
 This runbook says what to do and in which order. It does not repeat reference content: error types and their causes are in [Google setup, *Troubleshooting*](setup-google.md#troubleshooting), the columns of the run log in the [sheet contract](../architecture/sheet-contract.md#runs), and the metrics in the [specs](../specs/README.md).
 
@@ -45,7 +45,7 @@ The same day, the session puts the rows of the tab `title_triage` on the review 
 
 ## Triage pattern report
 
-Once a month, the session reads the verdicts with the reason `title triage` of the last month from the tab `verdicts`, with title and employer from `postings`. It lists title words and employers the candidate dismissed at least three times and never kept, and proposes each as a keyword rule or a change to the search profile, with the number of dismissals. Nothing applies before the candidate's approval (spec [*Finding postings*](../specs/finding-postings.md), behaviour 9; ADR-0008). Titles and employers stay in the chat and the candidate's storage, never in the repository or logs (P8).
+Once a month, the session reads the verdicts with the reason `title triage` of the last month from the tab `verdicts`, with title and employer from `postings`. It lists title words and employers the candidate dismissed at least three times and never kept, and proposes each as a keyword rule or a change to the search profile, with the number of dismissals. It also reads the candidate's reasons: the field `note` of the triage decisions on the review page (stored since 2026-12-24) and the reasons on the review cards. Each proposal names the dismissed postings it would have saved and the kept ones it would have lost over the whole history, because the threshold alone would lose fitting postings ([spike 0016](../research/spikes/0016-learning-from-dismissal-reasons.md)). Nothing applies before the candidate's approval (spec [*Finding postings*](../specs/finding-postings.md), behaviour 9; ADR-0008). Titles and employers stay in the chat and the candidate's storage, never in the repository or logs (P8).
 
 ## Weekly report
 

@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- Triage pattern report: it also reads the candidate's reasons, and each proposed rule names the postings it would have saved and the kept ones it would have lost (spike 0016, #178). The review page now stores the note on a dismissed title instead of discarding it.
 - The spec *Approaching companies* is kept privately, because it describes personal details of the job search (ADR-0011).
 - Retrieval runs three times a day instead of once, within the hour after 06:00, 12:00 and 18:00 German time, so that new postings no longer wait until the next morning (ADR-0037, #344). A source counts as silent only when it delivered nothing today or yesterday, because one run without new postings is now normal.
 - Outcome figures precision and days to application count the last 30 days instead of all since the start, so that they show the current state (owner, 2026-12-21). Days to application is split internally into finding to the decision *apply* and that decision to `applied`.

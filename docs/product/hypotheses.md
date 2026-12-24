@@ -2,7 +2,7 @@
 
 - **Purpose:** Register of unproven ideas behind features, with signals and review points.
 - **Status:** Current
-- **Date:** 2026-12-22 (last change)
+- **Date:** 2026-12-24 (last change)
 
 Some features rest on ideas that are plausible but not proven. They are recorded here, marked where they are used, and tested deliberately in the candidate's own use, like a proof of concept.
 
@@ -82,7 +82,7 @@ Status: **open** (being tested), **confirmed**, **refuted**, **withdrawn** (coul
 | **Signals against** | Spot checks find relevant postings among the filtered ones; the review queue fills with postings the candidate dismisses immediately; listings carry too little information to judge. |
 | **Review points** | During calibration of role fit; monthly in daily use. |
 | **Status** | Open |
-| **Result** | — |
+| **Result** | Interim, 2026-12-24: methods that learn from past decisions using title and source lose kept postings as soon as they save noticeable work; the AI with the current role profile is not yet measured on titles ([spike 0016](../research/spikes/0016-learning-from-dismissal-reasons.md)). |
 | **Note** | Critical: the value of Klarflux depends on it. Measuring it needs the candidate's verdict per posting (keep or dismiss) and spot checks of filtered postings; both are prerequisites of calibration. |
 
 ### H6 — Models differ by task: Claude for matching, ChatGPT for writing
