@@ -12,6 +12,7 @@ import pytest
 from klarflux.budget import BUDGET
 from klarflux.google_drive import Document
 from klarflux.models import Posting, PostingVerdict, TitleShadow, TriageItem, Verdict
+from klarflux.retrieve import AFTER_RETRIEVAL, BEFORE_RETRIEVAL
 from klarflux.run_steps import STEPS, Phase
 from klarflux.shortlist_step import run_step as shortlist_step
 from klarflux.storage import InMemoryStorage, StorageError
@@ -216,6 +217,11 @@ def test_the_step_runs_last_and_reports_counts_only() -> None:
         "notices": 0,
     }
     assert set(report.summary.values()) == {"1 of 4", "5 of 9"}
+
+
+def test_every_phase_reaches_the_ci_log_once() -> None:
+    """A phase missing here runs without its counts in the log, as in the first run of #340."""
+    assert sorted((*BEFORE_RETRIEVAL, *AFTER_RETRIEVAL)) == sorted(Phase)
 
 
 def test_the_triage_reason_may_carry_a_note() -> None:

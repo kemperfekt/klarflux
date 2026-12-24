@@ -57,7 +57,7 @@ from klarflux.work_model import WorkModelStep
 
 DEFAULTS = {entry.name: entry.default for entry in STEPS if entry.default}
 BEFORE_RETRIEVAL = (Phase.INTAKE, Phase.COLLECT)
-AFTER_RETRIEVAL = (Phase.ASSESS, Phase.TEXTS, Phase.FINAL)
+AFTER_RETRIEVAL = tuple(phase for phase in Phase if phase not in BEFORE_RETRIEVAL)
 
 
 def connect(folder_id: str, sheet_id: str) -> tuple[Iterable[bytes], Storage]:
