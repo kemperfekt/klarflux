@@ -17,6 +17,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Spike #351 on finding the texts of title-only postings by web search (`docs/research/spikes/0015-posting-texts-by-web-search.md`): official texts for 12 of 30 postings; recommends fixing the delay of already found texts first.
 - Internal outcome series `days_to_shown` and `days_shown_to_decision` estimate how much of the time before the decision *apply* passes before a posting can be shown to the candidate (#344).
 - Outcome figures: after each run, `klarflux.outcome` computes days to application, precision, recall (estimate from the weekly samples), the share of postings without text and the run time, and the workflow pushes them from `main` to the platform's Pushgateway in a separate job without Google access (threat model F9, T24).
 - Title triage choices (#333): the candidate dismisses a triage posting, asks first or applies, as on a review card; no review card is made for triage postings. Spec *Finding postings* behaviour 7 and its acceptance criterion changed accordingly.
