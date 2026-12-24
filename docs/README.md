@@ -87,5 +87,6 @@ Closed records. Living results move to specs, standards or architecture; the rec
 | [Spike 0013](research/spikes/0013-application-documents-from-inventory.md) | Application documents built from the previous application (plan) |
 | [Spike 0014](research/spikes/0014-cv-and-cover-letter-standards.md) | What makes a CV and a cover letter fit one posting |
 | [Spike 0015](research/spikes/0015-posting-texts-by-web-search.md) | Posting texts by web search |
+| [Spike 0016](research/spikes/0016-learning-from-dismissal-reasons.md) | Learning from the candidate's dismissals: work saved against postings lost |
 
 Spike 0011 (#290, which model does which step of the application documents) is open and has no record yet.
