@@ -37,6 +37,7 @@ from klarflux.shortlist_step import ShortlistStep
 from klarflux.source_inbox import SourceStep
 from klarflux.source_status import SourceStatusStep
 from klarflux.storage import Storage
+from klarflux.title_shadow import ShadowStep
 from klarflux.verdicts import VerdictStep
 from klarflux.work_model import WorkModelStep
 
@@ -52,7 +53,9 @@ class Phase(StrEnum):
     TEXTS = "texts"
     """After retrieval; called with storage, day and the run's text reader."""
     FINAL = "final"
-    """Always runs last, called by the run itself."""
+    """Runs last of the steps with an effect, called by the run itself."""
+    SHADOW = "shadow"
+    """After the final steps, called with storage and day; measures and changes nothing."""
 
 
 @dataclass(frozen=True)
@@ -112,6 +115,15 @@ def alert_text_step(storage: Storage, today: date) -> AlertTextStep:
     from klarflux.ai import model_from_env
     from klarflux.alert_texts import run_step
     from klarflux.google_drive import read_document
+
+    return run_step(storage, today, os.environ, read_document, model_from_env)
+
+
+def title_shadow_step(storage: Storage, today: date) -> ShadowStep:
+    """Shadow test of the AI on the titles of the triage (#340); without effect."""
+    from klarflux.ai import model_from_env
+    from klarflux.google_drive import read_document
+    from klarflux.title_shadow import run_step
 
     return run_step(storage, today, os.environ, read_document, model_from_env)
 
@@ -391,6 +403,27 @@ def _drive_times(s: DriveTimeStep) -> Report:
     )
 
 
+def _title_shadow(s: ShadowStep) -> Report:
+    t = s.tally
+    return Report(
+        log={
+            "judged": s.judged,
+            "kept": t.kept,
+            "lost": t.lost,
+            "dismissed": t.dismissed,
+            "saved": t.saved,
+            "notices": len(s.notices),
+        },
+        notices=s.notices,
+        errors=s.errors,
+        cost_eur=s.cost_eur,
+        summary={
+            "Shadow test on titles: kept postings lost": f"{t.lost} of {t.kept}",
+            "Shadow test on titles: dismissals saved": f"{t.saved} of {t.dismissed}",
+        },
+    )
+
+
 def _source_status(s: SourceStatusStep) -> Report:
     return Report(
         fields={"silent_sources": s.silent, "failed_sources": s.failed},
@@ -510,5 +543,13 @@ STEPS: tuple[StepEntry, ...] = (
     StepEntry("recall", "recall_probe", Phase.ASSESS, RecallStep, _recall, recall_step),
     StepEntry("shortlist", "shortlist", Phase.FINAL, ShortlistStep, _shortlist),
     StepEntry("source_status", "source_status", Phase.FINAL, SourceStatusStep, _source_status),
+    StepEntry(
+        "title_shadow",
+        "title_shadow",
+        Phase.SHADOW,
+        ShadowStep,
+        _title_shadow,
+        title_shadow_step,
+    ),
 )
 """Every step of a run in running order; reports, notices and CI log events follow it."""

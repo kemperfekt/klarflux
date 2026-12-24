@@ -43,6 +43,7 @@ from klarflux.models import (
     Source,
     SourceActivity,
     SourceStatus,
+    TitleShadow,
     TriageItem,
     WorkModelAssessment,
 )
@@ -117,6 +118,18 @@ class Storage(Protocol):
 
     def replace_title_triage(self, items: Sequence[TriageItem]) -> None:
         """Replace the tab of postings without text for the title triage (#331)."""
+        ...
+
+    def triage_items(self) -> list[TriageItem]:
+        """The rows of the title triage as last written."""
+        ...
+
+    def title_shadows(self) -> list[TitleShadow]:
+        """Every shadow answer on a title, in the order appended (#340)."""
+        ...
+
+    def append_title_shadows(self, rows: Sequence[TitleShadow]) -> None:
+        """Append shadow answers; a posting is judged once."""
         ...
 
     def all_work_models(self) -> list[WorkModelAssessment]:
@@ -263,6 +276,7 @@ class InMemoryStorage:
     in_progress: list[ShortlistItem] = field(default_factory=list)
     sorted_out: list[SortedOutItem] = field(default_factory=list)
     title_triage: list[TriageItem] = field(default_factory=list)
+    shadows: list[TitleShadow] = field(default_factory=list)
     work_models: list[WorkModelAssessment] = field(default_factory=list)
     stored_role_names: list[RoleName] = field(default_factory=list)
     matches: list[RoleNameMatch] = field(default_factory=list)
@@ -347,6 +361,16 @@ class InMemoryStorage:
 
     def replace_title_triage(self, items: Sequence[TriageItem]) -> None:
         self.title_triage = list(items)
+
+    def triage_items(self) -> list[TriageItem]:
+        return list(self.title_triage)
+
+    def title_shadows(self) -> list[TitleShadow]:
+        return list(self.shadows)
+
+    def append_title_shadows(self, rows: Sequence[TitleShadow]) -> None:
+        check_new_title_shadows(self.shadows, rows)
+        self.shadows.extend(rows)
 
     def all_work_models(self) -> list[WorkModelAssessment]:
         return list(self.work_models)
@@ -564,6 +588,13 @@ def check_new_alert_lookups(stored: Sequence[AlertLookup], new: Sequence[AlertLo
     done = {lookup.posting_key for lookup in stored if not _again(lookup)}
     if len(set(keys)) != len(keys) or done.intersection(keys):
         raise StorageError("posting already looked up")
+
+
+def check_new_title_shadows(stored: Sequence[TitleShadow], new: Sequence[TitleShadow]) -> None:
+    """A title is judged in shadow mode once (#340)."""
+    keys = [row.posting_key for row in new]
+    if len(set(keys)) != len(keys) or {row.posting_key for row in stored}.intersection(keys):
+        raise StorageError("title already judged")
 
 
 def probe_identity(probe: RecallProbe) -> tuple[object, ...]:

@@ -18,6 +18,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Shadow test of the AI on titles (#340, spike 0016): after the title triage is written, the new step `title_shadow` records in the new tab `title_shadow` whether the AI would have hidden each posting, from title, employer, location, the role profile and the candidate's past reasons. The answers have no effect; the run summary shows kept postings lost and dismissals saved, and the test ends by its own rule. Cost cap 0.05 EUR per run (`KLARFLUX_TITLE_SHADOW_MAX_COST_EUR`). A triage dismissal may carry the candidate's note as `title triage: <note>`.
 - Spike #351 on finding the texts of title-only postings by web search (`docs/research/spikes/0015-posting-texts-by-web-search.md`): official texts for 12 of 30 postings; recommends fixing the delay of already found texts first.
 - Internal outcome series `days_to_shown` and `days_shown_to_decision` estimate how much of the time before the decision *apply* passes before a posting can be shown to the candidate (#344).
 - Outcome figures: after each run, `klarflux.outcome` computes days to application, precision, recall (estimate from the weekly samples), the share of postings without text and the run time, and the workflow pushes them from `main` to the platform's Pushgateway in a separate job without Google access (threat model F9, T24).

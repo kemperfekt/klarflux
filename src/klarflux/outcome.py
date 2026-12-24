@@ -50,7 +50,7 @@ from klarflux.outcome_times import (
 from klarflux.outcome_times import ratio as _ratio
 from klarflux.sorted_out_sample import TOUCHPOINT as SAMPLE_TOUCHPOINT
 from klarflux.storage import Storage
-from klarflux.title_triage import DISMISS_REASON, Texts, in_window
+from klarflux.title_triage import Texts, in_window, is_triage_dismissal
 
 PREFIX = "outcome_klarflux_"
 WINDOW_DAYS = 30
@@ -109,7 +109,7 @@ def kept_and_dismissed(
     """
     kept = dismissed = 0
     for key, verdict in latest_verdicts(verdicts).items():
-        if key not in judged or verdict.reason == DISMISS_REASON:
+        if key not in judged or is_triage_dismissal(verdict.reason):
             continue
         if since is not None and verdict.given_on < since:
             continue
