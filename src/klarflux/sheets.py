@@ -47,6 +47,7 @@ from klarflux.models import (
     Source,
     SourceActivity,
     SourceStatus,
+    TitleShadow,
     TriageItem,
     WorkModelAssessment,
 )
@@ -62,6 +63,7 @@ from klarflux.storage import (
     check_new_role_name_matches,
     check_new_role_names,
     check_new_sources,
+    check_new_title_shadows,
     check_new_verdicts,
     check_new_work_models,
 )
@@ -97,6 +99,7 @@ TABS: dict[str, type[BaseModel]] = {
     "recall_places": RecallPlace,
     "recall_probes": RecallProbe,
     "evaluations": EvaluationRow,
+    "title_shadow": TitleShadow,
 }
 SYSTEM_TABS = (
     "sources",
@@ -123,6 +126,7 @@ SYSTEM_TABS = (
     "application_events",
     "recall_probes",
     "evaluations",
+    "title_shadow",
 )
 READ_RETRIES = 6
 """Reads retry on 429 and server errors with exponential backoff, up to about two
@@ -348,6 +352,17 @@ class SheetsStorage:
         self.api.clear_rows("title_triage")
         if items:
             self.api.append("title_triage", [to_row(item) for item in items])
+
+    def triage_items(self) -> list[TriageItem]:
+        return self._records("title_triage", TriageItem)
+
+    def title_shadows(self) -> list[TitleShadow]:
+        return self._records("title_shadow", TitleShadow)
+
+    def append_title_shadows(self, rows: Sequence[TitleShadow]) -> None:
+        check_new_title_shadows(self.title_shadows(), rows)
+        if rows:
+            self.api.append("title_shadow", [to_row(row) for row in rows])
 
     def all_work_models(self) -> list[WorkModelAssessment]:
         return self._records("work_model", WorkModelAssessment)

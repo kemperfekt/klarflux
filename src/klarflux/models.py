@@ -835,6 +835,22 @@ class AlertLookup(Record):
         return self
 
 
+class TitleShadow(Record):
+    """The AI's answer on one title of the triage, in shadow mode (#340, spike 0016).
+
+    Without any effect: it is only compared with the candidate's later decision.
+    ``hide`` is true where the AI would not have shown the posting.
+    """
+
+    posting_key: Text
+    judged_on: date
+    hide: bool
+    reason: Text
+    model: Identifier
+    profile_version: Text
+    prompt_version: Count
+
+
 # Drive times from the home place (#276, ADR-0034)
 
 

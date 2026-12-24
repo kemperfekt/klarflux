@@ -3,7 +3,7 @@
 - **Purpose:** Research record: whether Klarflux can learn from the candidate's decisions and reasons, and what that would save and lose.
 - **Issues:** #178 (learn from verdict reasons), #340 (title-only role fit against the title triage)
 - **Date:** 2026-12-24
-- **Status:** Measured on past decisions. Nothing in the daily run changes. The shadow test (recommendation 3) waits for the owner's decision.
+- **Status:** Measured on past decisions. The owner approved the shadow test (recommendation 3) on 2026-12-24; it runs with #340 and changes nothing the candidate sees.
 
 ## Question
 

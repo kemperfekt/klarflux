@@ -46,7 +46,7 @@ flowchart LR
 | F2 | Alert export → GitHub (starts the daily run) | Data flow | Google account → GitHub |
 | F3 | Job sources and boards → daily run | Data flow | Internet → GitHub Actions |
 | F4 | Daily run ↔ alert buffer, sheet and documents | Data flow | GitHub Actions → Google account |
-| F5 | Daily run → Anthropic API (posting texts, role profile) | Data flow | GitHub Actions → external service |
+| F5 | Daily run → Anthropic API (posting texts, role profile, past decisions with the candidate's reasons) | Data flow | GitHub Actions → external service |
 | F6 | Daily run → OpenRouteService (places) | Data flow | GitHub Actions → external service |
 | F7 | Candidate's chat with Claude and the skills ↔ sheet, employer pages | Data flow | Chat → Google account, internet |
 | F8 | Development sessions and contributors → branches and pull requests | Data flow | Development → repository |

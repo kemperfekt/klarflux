@@ -25,6 +25,7 @@ Every tab has exactly one writer.
 | `in_progress` | Open postings the candidate kept, same columns and order as `shortlist`; rewritten in every run (#280) | `ShortlistItem` | System | Candidate, Claude |
 | `sorted_out` | Postings without a verdict left out of the shortlist because the system is sure they do not fit (role fit, no-go, level) or because they wait for their text, with the reason; rewritten in every run (#257, #308) | `SortedOutItem` | System | Candidate, Claude |
 | `title_triage` | Open postings without text that no deterministic rule sorted out, for the candidate's title triage; rewritten in every run (#331) | `TriageItem` | System | Candidate, Claude |
+| `title_shadow` | Shadow test: whether the AI would have hidden a posting of the title triage; without effect, compared with the candidate's later decision (#340) | `TitleShadow` | System | Claude |
 | `work_model` | Work model of postings the candidate decided to apply to, against the role profile (#128) | `WorkModelAssessment` | System | Candidate, Claude |
 | `role_names` | Role names the candidate knows or Klarflux discovered at an apply decision (#143) | `RoleName` | System, from entries Claude appends to the role name inbox after the candidate's approval, and from discovered names | Candidate, Claude |
 | `role_name_matches` | The role name each posting the candidate decided to apply to was matched to (#143) | `RoleNameMatch` | System | Candidate, Claude |
@@ -304,6 +305,20 @@ Same columns as `shortlist`. Every run replaces all rows below the header with t
 
 Every run replaces all rows below the header, newest found first. Every run also marks up to 20 rows sorted out for good (not `waiting_for_text`) with the current ISO week in `sample_week`: the rows with the smallest hash of week and posting key, so the sample stays the same within a week. The skill `check-sorted-out` checks them once a week (spec Finden, behaviour 9). The candidate brings a posting back with the verdict `keep`; it is then listed in `in_progress` (P1, #280). Postings are never deleted from the posting inventory.
 
+### `title_shadow`
+
+| Column | Required | Meaning |
+| --- | --- | --- |
+| `posting_key` | yes | Posting of the title triage the answer belongs to |
+| `judged_on` | yes | Date of the answer |
+| `hide` | yes | `True` where the AI would not have shown the posting |
+| `reason` | yes | One-line reason given by the model |
+| `model` | yes | Model that answered |
+| `profile_version` | yes | Version of the role profile |
+| `prompt_version` | yes | Version of the prompt; only answers of the current version count |
+
+Append-only; a posting is judged once, only while it is in the title triage and has no verdict. No other step reads the tab, and its content is not shown to the candidate before the decision (spec *Finding postings*, behaviour 7). Counts, compared with `verdicts`: a posting ever kept is *kept*; one dismissed with the reason `title triage` is *dismissed*. The test ends by its own rule ([spike 0016](../research/spikes/0016-learning-from-dismissal-reasons.md)).
+
 ### `title_triage`
 
 | Column | Required | Meaning |
@@ -318,7 +333,7 @@ Every run replaces all rows below the header, newest found first. Every run also
 
 Spec *Finding postings*, behaviour 7 (#331). A posting without text is never judged by the AI. The role fit step judges only postings of sources whose texts the run reads (`career_sitemap`, `ats_board`, `portal`); alert postings get a role fit only from a text the alert lookup found (`alert_lookups`). Every run replaces all rows below the header, newest found first, with the open postings found since 2026-12-05 that have no role fit from text, no verdict, no closing application status and no deterministic exclusion (keyword rule, must-have conflict, level, location; these go to `sorted_out`). Role fits judged from a title alone before the change are ignored for postings found since that day, so the title-only postings of the 14 days before the change moved to the triage once.
 
-The candidate dismisses a posting on the review page, asks first or applies. A dismissal goes to the verdict inbox as `dismiss` with the reason `title triage`; *ask first* and *apply* go there as `keep` with the decision (#333). A posting whose text is found later gets its role fit from it and leaves the tab.
+The candidate dismisses a posting on the review page, asks first or applies. A dismissal goes to the verdict inbox as `dismiss` with the reason `title triage`, followed by a colon and the candidate's note where there is one (`title triage: …`); *ask first* and *apply* go there as `keep` with the decision (#333). A posting whose text is found later gets its role fit from it and leaves the tab.
 
 ### `work_model`
 

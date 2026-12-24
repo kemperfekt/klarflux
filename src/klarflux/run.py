@@ -216,4 +216,5 @@ def _run_steps(
             else:
                 steps[entry.name] = factory(storage, today, texts)
     steps.update(_final_steps(storage, today, known_before, result, collectors))
+    _run_phase(Phase.SHADOW, factories, steps, storage, today)
     return result

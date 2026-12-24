@@ -43,10 +43,27 @@ TEXT_SOURCE_TYPES = frozenset({SourceType.CAREER_SITEMAP, SourceType.ATS_BOARD, 
 """Source types whose posting texts the run reads (``klarflux.posting_texts``)."""
 
 DISMISS_REASON = "title triage"
-"""Reason of a verdict given in the title triage (spec behaviour 7)."""
+"""Reason of a verdict given in the title triage (spec behaviour 7); the candidate's
+own note may follow after a colon (#340)."""
 
 KEPT_REASON = "No posting text: moved to the review from the title triage."
 """Shown as role fit reason of a kept posting that has no role fit from text."""
+
+
+def is_triage_dismissal(reason: str | None) -> bool:
+    """Whether a verdict's reason marks a dismissal in the title triage, with or without a note."""
+    return reason is not None and (
+        reason == DISMISS_REASON or reason.startswith(f"{DISMISS_REASON}:")
+    )
+
+
+def triage_note(reason: str | None) -> str:
+    """The candidate's own words in a verdict's reason, without the triage marker."""
+    if reason is None:
+        return ""
+    return (
+        reason.removeprefix(DISMISS_REASON).lstrip(": ") if is_triage_dismissal(reason) else reason
+    )
 
 
 def text_sources(sources: Iterable[Source]) -> frozenset[str]:
