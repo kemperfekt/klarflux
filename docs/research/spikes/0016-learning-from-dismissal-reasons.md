@@ -91,4 +91,4 @@ Between two decisions in the title triage, a dismissal took a median of 7 second
    - It needs a spec change first: *Finding postings*, behaviour 7, says that the AI never judges a posting without text.
 4. **Look at the source before the filter.** The job agency alerts delivered 34 of the 131 triage dismissals and no application so far; of 77 decided postings 2 were kept. Narrower search terms there would save more than any safe filter tested here. To be decided separately.
 
-How often a missing posting text can be found by web search is measured in spike 0015. More texts help more than better guesses from titles, because most reasons are in the text.
+How often a missing posting text can be found by web search is measured in [spike 0015](0015-posting-texts-by-web-search.md). More texts help more than better guesses from titles, because most reasons are in the text.
