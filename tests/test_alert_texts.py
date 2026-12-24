@@ -344,22 +344,44 @@ def test_found_text_is_rechecked_once() -> None:
     assert len(storage.role_fits) == 2
 
 
-def test_posting_classified_today_waits_for_the_next_run() -> None:
-    storage = store(alert_posting())
-    storage.checks.append(
-        MustHaveCheck(
-            posting_key=alert_posting().posting_key,
-            checked_on=TODAY,
-            result=CheckResult.UNCLEAR,
-            prompt_version=1,
-        )
+def checked_today(model: str | None) -> MustHaveCheck:
+    return MustHaveCheck(
+        posting_key=alert_posting().posting_key,
+        checked_on=TODAY,
+        result=CheckResult.UNCLEAR,
+        model=model,
+        prompt_version=1,
     )
+
+
+def test_text_found_after_a_check_without_text_is_judged_in_the_same_run() -> None:
+    storage = store(alert_posting())
+    storage.checks.append(checked_today(model=None))
+    fetcher = FakeFetcher(board("exampleanalytics", "Product Manager"))
+    first = step(storage, fetcher)
+    assert (first.found, first.judged, first.errors) == (1, 1, {})
+    assert [c.model for c in storage.checks] == [None, "fake-model"]
+    model = FakeModel(reply=model_reply)
+    again = step(storage, fetcher, model=model)
+    assert (again.judged, model.prompts) == (0, [])
+
+
+def test_posting_checked_with_text_today_waits_for_the_next_day() -> None:
+    storage = store(alert_posting())
+    storage.checks.append(checked_today(model="fake-model"))
+    fetcher = FakeFetcher(board("exampleanalytics", "Product Manager"))
+    today = step(storage, fetcher)
+    assert (today.found, today.judged) == (1, 0)
+
+
+def test_posting_classified_today_waits_for_the_next_day() -> None:
+    storage = store(alert_posting())
+    storage.role_fits.append(fit(alert_posting().posting_key))
     fetcher = FakeFetcher(board("exampleanalytics", "Product Manager"))
     today = step(storage, fetcher)
     assert (today.found, today.judged) == (1, 0)
     tomorrow = step(storage, fetcher, today=TODAY + timedelta(days=1))
     assert tomorrow.judged == 1
-    assert storage.checks[-1].model == "fake-model"
 
 
 def test_nothing_is_judged_before_the_must_have_check_starts() -> None:

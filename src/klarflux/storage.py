@@ -188,7 +188,7 @@ class Storage(Protocol):
         ...
 
     def append_must_have_checks(self, checks: Sequence[MustHaveCheck]) -> None:
-        """Append must-have checks; a posting is checked at most once per day."""
+        """Append must-have checks: one per posting and day, and one with text after one without."""
         ...
 
     def alert_lookups(self) -> list[AlertLookup]:
@@ -540,12 +540,17 @@ def check_new_alert_findings(stored: set[tuple[str, str]], new: Sequence[AlertFi
 def check_new_must_have_checks(
     stored: Sequence[MustHaveCheck], new: Sequence[MustHaveCheck]
 ) -> None:
-    """A posting is checked at most once per day; earlier checks stay as history."""
-    days = [(c.posting_key, c.checked_on) for c in new]
-    if len(set(days)) != len(days) or {(c.posting_key, c.checked_on) for c in stored}.intersection(
-        days
-    ):
-        raise StorageError("posting already checked on that day")
+    """A posting is checked at most once per day; earlier checks stay as history.
+
+    One exception (#352): a check without text may be followed by one with text on
+    the same day, when the text of an alert posting is found after the first check.
+    """
+    with_text = {(c.posting_key, c.checked_on): c.model is not None for c in stored}
+    for c in new:
+        day, has_text = (c.posting_key, c.checked_on), c.model is not None
+        if day in with_text and (with_text[day] or not has_text):
+            raise StorageError("posting already checked on that day")
+        with_text[day] = has_text
 
 
 def _again(lookup: AlertLookup) -> bool:
