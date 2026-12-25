@@ -96,7 +96,7 @@ When a pull request changes a prompt or an evaluation set on purpose, measure th
 
 ## Workflows
 
-Every `uses:` in `.github/workflows/` references a full commit SHA with the version as a comment, such as `actions/checkout@<sha> # v7.0.1`, because tags can be moved. Dependabot updates SHA and comment together. `setup-uv` installs a fixed `uv` version (`version:`); Dependabot does not update it, so raise it by hand in every workflow when a newer `uv` is needed. Every job has `timeout-minutes`. `tests/test_workflows.py` checks all three rules.
+Every `uses:` in `.github/workflows/` references a full commit SHA with the version as a comment, such as `actions/checkout@<sha> # v7.0.1`, because tags can be moved. Dependabot updates SHA and comment together. `setup-uv` installs a fixed `uv` version (`version:`); Dependabot does not update it, so raise it by hand in every workflow when a newer `uv` is needed. Every job has `timeout-minutes`. `tests/test_workflows.py` checks all three rules, the pins with the shared script `tools/check_action_pins.py`.
 
 ## Commit identity and hygiene
 

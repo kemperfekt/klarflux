@@ -14,6 +14,25 @@ def test_footer_is_removed(footer: str) -> None:
     assert strip("Body text.\n\n## Notes\n\nMore." + footer) == "Body text.\n\n## Notes\n\nMore.\n"
 
 
+HEADER = (
+    '<!-- claude-projects-attribution: {"github_login":"someone"} -->\n'
+    "_Requested by **Someone** · [project thread](https://claude.ai/code/project/chan_1?thread=c1)_\n\n"
+)
+
+
+def test_header_is_removed() -> None:
+    assert strip(HEADER + "Body text.") == "Body text.\n"
+
+
+def test_header_and_footer_are_removed() -> None:
+    assert strip(HEADER + "Body text." + PR_FOOTER) == "Body text.\n"
+
+
+def test_requested_by_without_tool_link_is_kept() -> None:
+    body = "_Requested by the owner_\n\nBody text."
+    assert strip(body) == body
+
+
 def test_text_without_footer_is_unchanged() -> None:
     body = "Body text.\n\n---\n\nA section after a rule."
     assert strip(body) == body
@@ -44,9 +63,16 @@ def test_event_item_for_pull_request_uses_issue_endpoint() -> None:
 
 
 def test_event_item_prefers_comment() -> None:
-    event = {"comment": {"url": "u/comments/9", "body": "c"}, "issue": {"url": "u/issues/1"}}
+    event = {
+        "comment": {"url": "u/comments/9", "body": "c"},
+        "issue": {"url": "u/issues/1"},
+    }
     assert event_item(event) == ("u/comments/9", "c")
 
 
 def test_event_item_without_item() -> None:
     assert event_item({}) is None
+
+
+def test_separator_is_kept_when_only_a_header_is_removed() -> None:
+    assert strip(HEADER + "Body\n\n---") == "Body\n\n---\n"
