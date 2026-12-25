@@ -172,11 +172,14 @@ def run_step(
     boards = Boards(fetcher or UrlFetcher(delay_seconds=delay))
     new: list[AlertLookup] = []
     texts: dict[str, str] = {}
-    due = to_look_up(state)[: settings.value(env, settings.ALERT_LOOKUP_MAX_POSTINGS)]
+    due = to_look_up(state)
+    limit = settings.value(env, settings.ALERT_LOOKUP_MAX_POSTINGS)
     step.alert_postings = len(state.postings)
-    step.due = len(due)
+    step.due = len(due[:limit])
     for posting in due:
-        if DEADLINE.expired():
+        # Postponed look-ups have their own limit: boards that stay unreachable
+        # must not keep the others waiting.
+        if DEADLINE.expired() or len(new) >= limit or step.postponed >= limit:
             break
         try:
             lookup, text = look_up(boards, posting, today)

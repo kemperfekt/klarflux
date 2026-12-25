@@ -290,10 +290,13 @@ class SheetsStorage:
         return records
 
     def active_sources(self) -> list[Source]:
-        return [s for s in self._records("sources", Source) if s.status is SourceStatus.ACTIVE]
+        return [s for s in self.all_sources() if s.status is SourceStatus.ACTIVE]
+
+    def all_sources(self) -> list[Source]:
+        return self._records("sources", Source)
 
     def source_ids(self) -> set[str]:
-        return {s.source_id for s in self._records("sources", Source)}
+        return {s.source_id for s in self.all_sources()}
 
     def append_sources(self, sources: Sequence[Source]) -> None:
         check_new_sources(self.source_ids(), sources)

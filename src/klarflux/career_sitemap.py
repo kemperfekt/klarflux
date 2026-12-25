@@ -360,6 +360,7 @@ def collect(
     """Read every career sitemap and fetch new posting pages up to the cap."""
     step = SitemapStep()
     budget = max_pages
+    failures = max_pages
     exclusions = exclusion_rules(rules)
     for source in sources:
         if source.type is not SourceType.CAREER_SITEMAP or source.name is None:
@@ -392,7 +393,7 @@ def collect(
         kept = [a for a in new if not excluded(a, exclusions)]
         step.pages_skipped += len(new) - len(kept)
         for address in kept:
-            if budget <= 0:
+            if budget <= 0 or failures <= 0:
                 step.pending += 1
                 continue
             budget -= 1
@@ -413,6 +414,10 @@ def collect(
                 step.pending += 1
                 continue
             except (FetchError, ValueError, ValidationError):
+                # Pages that fail in every run have their own limit; otherwise
+                # they would keep the new pages after them waiting.
+                budget += 1
+                failures -= 1
                 step.errors["posting-page-unreadable"] += 1
                 continue
             known_keys.add(address)

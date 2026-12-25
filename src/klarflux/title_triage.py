@@ -6,6 +6,10 @@ text. Alert postings (LinkedIn, BA) have no text unless the alert text lookup
 found the posting on the employer's job board (#216); their role fit then comes
 from that text.
 
+A posting of a source that delivers texts goes there as well while its text could
+not be read: the must-have check of the run has recorded that. It leaves the
+triage as soon as a later run reads the text.
+
 A posting without a role fit judged from text that no deterministic rule sorts
 out goes to the tab ``title_triage``. The candidate dismisses it there or moves
 it to the review; a dismissal comes back as a verdict with the reason
@@ -26,6 +30,7 @@ from datetime import date
 from klarflux.models import (
     AlertLookup,
     LookupResult,
+    MustHaveCheck,
     Posting,
     RoleFit,
     RoleFitResult,
@@ -82,16 +87,32 @@ def found_texts(lookups: Iterable[AlertLookup]) -> dict[str, date]:
     return found
 
 
+def without_text(checks: Iterable[MustHaveCheck]) -> frozenset[str]:
+    """Postings whose text no must-have check could read so far."""
+    tried: set[str] = set()
+    read: set[str] = set()
+    for check in checks:
+        (tried if check.model is None else read).add(check.posting_key)
+    return frozenset(tried - read)
+
+
 @dataclass(frozen=True)
 class Texts:
     """Where postings get a text from: text sources and found alert texts."""
 
     sources: frozenset[str] = frozenset()
     found: Mapping[str, date] = field(default_factory=dict)
+    unreadable: frozenset[str] = frozenset()
+    """Postings checked only without text so far."""
 
     @classmethod
     def read(cls, storage: Storage) -> Texts:
-        return cls(text_sources(storage.active_sources()), found_texts(storage.alert_lookups()))
+        """A paused source counts too: its postings were judged from their text."""
+        return cls(
+            text_sources(storage.all_sources()),
+            found_texts(storage.alert_lookups()),
+            without_text(storage.must_have_checks()),
+        )
 
     def delivers_text(self, posting: Posting) -> bool:
         """Whether the run reads a text for the posting's source."""
@@ -124,7 +145,11 @@ def from_text(
 
 def candidates(postings: Iterable[Posting], texts: Texts) -> frozenset[str]:
     """Postings that go to the triage while they have no role fit from text."""
-    return frozenset(p.posting_key for p in postings if in_window(p) and not texts.delivers_text(p))
+    return frozenset(
+        p.posting_key
+        for p in postings
+        if in_window(p) and (not texts.delivers_text(p) or p.posting_key in texts.unreadable)
+    )
 
 
 def kept_fit(posting: Posting) -> RoleFitResult:

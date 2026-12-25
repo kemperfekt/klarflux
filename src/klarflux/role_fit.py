@@ -51,7 +51,7 @@ from klarflux.models import (
 from klarflux.sanitize import clean_text
 from klarflux.shortlist import is_open, latest_role_fits
 from klarflux.storage import Storage
-from klarflux.title_triage import Texts, text_sources
+from klarflux.title_triage import Texts, text_sources, without_text
 
 PROMPT_VERSION = 8
 """Version 8 counts a stated must of years of experience the abilities section does
@@ -337,7 +337,13 @@ def run_step(
     step.without_text = sum(
         1 for p in unfiltered if not texts.delivers_text(p) and p.posting_key not in classified
     )
+    try:
+        unreadable = without_text(storage.must_have_checks())
+    except Exception:
+        unreadable = frozenset()
     todo = [p for p in candidates if p.posting_key not in classified and not outside(p)]
+    # Texts that could not be read before come last, so they cannot use up the cap.
+    todo.sort(key=lambda p: p.posting_key in unreadable)
     recheck = _to_recheck(storage, candidates, env, today)
     waiting = {p.posting_key for p in recheck}
     recheck += [
