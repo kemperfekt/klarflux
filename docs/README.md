@@ -61,6 +61,7 @@ The documentation follows three standards: [Diátaxis](https://diataxis.fr/) (ea
 
 | Document | Type | Content |
 | --- | --- | --- |
+| [Shared building blocks](factory.md) | Reference | What Klarflux shares with the other Attention Matters projects and where it differs |
 | [Contributing](../CONTRIBUTING.md) | How-to | Workflow, Definition of Ready and Definition of Done |
 | [Onboarding](development/onboarding.md) | Tutorial | How a candidate starts using Klarflux |
 | [Quality goals](development/quality.md) | Reference | Quality goals with measure, threshold and check |
