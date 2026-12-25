@@ -61,6 +61,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Pages, texts and boards that fail in every run no longer use up the limits of the run for the others.
 - Pausing a source no longer discards the role fits of its postings.
 - Alert posting texts (#216): the step `alert_texts` took its alert sources from the source register, where the LinkedIn and BA alert sources are not listed, so it never looked up a posting (`tried=0` since 2026-12-12) and alert postings stayed *unsure* without text. The step now takes the alert source IDs from the alert parsers in code.
+- The run summary names the tabs with rows that were left out because of invalid values, such as a mistyped rule or no-go; before, only the technical log counted them.
+- Application checklist: numbers and must-haves are matched as whole words, so that "led" is no longer found in "scheduled" and "4" no longer in "40".
+- The personal data check reads every tracked file and checks its name too.
+- Alert export (Apps Script): the list of exported messages stays below the size limit of a script property.
 - A run failed with Google Sheets error 429 (read quota per minute) once the recall inbox was configured: the recall step read twelve tabs even for an inbox without lines. It now reads no tab while the inbox holds no lines, reads the postings once, and every sheet read retries on 429 and server errors with exponential backoff (#285).
 - Role names: the prompt lists each known role name with a code (`R1`, `R2`, …) and the model answers a match with the code, so a name with a qualifier, such as a slash or parentheses, can no longer be answered in a reworded form that counted as `role-names-invalid-answer` and turned the run `partial`. An answer with the exact listed name is still taken. Prompt version 3 (#291).
 

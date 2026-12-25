@@ -17,6 +17,7 @@ from klarflux.application_check import (
     count_pdf_pages,
     load_config,
     main,
+    names_term,
     run_record,
 )
 from tests.pdf_factory import text_pdf
@@ -267,3 +268,29 @@ def test_hyphenated_terms_match_when_extraction_splits_them() -> None:
         Requirement(name="Low code", kind="must", terms=("low-code",), ids=("MU-01",)),
     )
     assert cv_checks(lines, requirements=requirements)["must-haves-covered"] is True
+
+
+@pytest.mark.parametrize(
+    ("text", "term", "found"),
+    [
+        ("Scheduled the knowledge transfer", "led", False),
+        ("Led four teams", "led", True),
+        ("Ran workshops", "workshop", True),
+        ("Programmed in C++", "C", False),
+        ("Programmed in C++", "C++", True),
+        ("Als SAP-Berater tätig", "SAP", True),
+        ("Low- code platforms", "low-code", True),
+        ("Low code platforms", "low-code", True),
+        ("Any text", "-", False),
+    ],
+)
+def test_a_term_is_found_as_whole_words(text: str, term: str, found: bool) -> None:
+    assert names_term(text, term) is found
+
+
+def test_a_number_is_not_traced_to_a_part_of_another_number() -> None:
+    letter = good().replace("two days", "4 days")
+    claims = (Claim(text="Cut the lead time by 40 percent", ids=("MU-01",)),)
+    assert results(letter, claims=claims)["numbers-traced"] is False
+    exact = (Claim(text="Cut the lead time to 4 days", ids=("MU-01",)),)
+    assert results(letter, claims=exact)["numbers-traced"] is True

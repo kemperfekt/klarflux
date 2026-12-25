@@ -20,8 +20,19 @@ test("remembered IDs outlive the query window", () => {
 });
 
 test("old exported IDs are forgotten, recent ones kept", () => {
-  const exported = { old: NOW.getTime() - 8 * DAY, recent: NOW.getTime() - 6 * DAY };
+  const exported = { old: NOW.getTime() - 8 * DAY, recent: NOW.getTime() - 3 * DAY };
   assert.deepEqual(Object.keys(logic.pruneExported(exported, NOW)), ["recent"]);
+});
+
+test("the remembered IDs fit into one script property, newest first", () => {
+  const exported = {};
+  for (let n = 0; n < 400; n += 1) {
+    exported[`18f0c2a1b3d4e${String(n).padStart(3, "0")}`] = NOW.getTime() - n * 1000;
+  }
+  const kept = logic.pruneExported(exported, NOW);
+  assert.equal(Object.keys(kept).length, logic.MAX_REMEMBERED);
+  assert.ok("18f0c2a1b3d4e000" in kept && !("18f0c2a1b3d4e399" in kept));
+  assert.ok(JSON.stringify(kept).length < 9 * 1024);
 });
 
 test("HTML body is preferred over plain text, also in nested parts", () => {
