@@ -151,7 +151,7 @@ def _is_private(words: list[str]) -> bool:
 
 def _writes(command: str) -> list[tuple[list[str], int]]:
     """Return every public write in a shell command with its position."""
-    found = []
+    found: list[tuple[list[str], int]] = []
     position = count = 0
     while match := PROGRAM.search(command, position):
         count += 1
