@@ -148,7 +148,7 @@ def compute(
     events: Sequence[ApplicationEvent],
     evaluations: Sequence[EvaluationRow],
     texts: Texts,
-    sorted_out_for_good: int,
+    sorted_out_for_good: int | None,
     run_at: datetime,
 ) -> Figures:
     judged = judged_from_text(postings, role_fits, texts)
@@ -159,7 +159,7 @@ def compute(
     to_shown, shown_to_decision = shown_days(postings, role_fits, verdicts, events, since)
     wrong_share, latest_wrong, week = sample_figures(evaluations)
     recall = None
-    if wrong_share is not None:
+    if wrong_share is not None and sorted_out_for_good is not None:
         recall = _ratio(kept, kept + wrong_share * sorted_out_for_good)
     recent = [p for p in postings if in_window(p)]
     return Figures(
@@ -211,7 +211,7 @@ def write(path: Path, figures: Figures) -> None:
     path.write_text(render(figures), encoding="utf-8")
 
 
-def publish(storage: Storage, sorted_out_for_good: int, path: str, run_at: datetime) -> None:
+def publish(storage: Storage, sorted_out_for_good: int | None, path: str, run_at: datetime) -> None:
     """Write the figures where ``path`` is set; never fails the run, logs counts only."""
     if not path:
         return

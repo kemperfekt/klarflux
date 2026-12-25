@@ -17,7 +17,7 @@ import time
 import urllib.error
 import urllib.request
 from collections.abc import Callable, Mapping
-from http.client import HTTPMessage
+from http.client import HTTPException, HTTPMessage
 from typing import IO, Protocol
 from urllib.parse import urlsplit
 
@@ -153,7 +153,7 @@ class UrlFetcher:
             raise
         except urllib.error.HTTPError as error:
             raise FetchError("request failed", error.code) from None
-        except (urllib.error.URLError, TimeoutError, OSError):
+        except (OSError, HTTPException, ValueError):  # URLError and TimeoutError are OSErrors
             raise FetchError("request failed") from None
         if len(body) > MAX_BYTES:
             raise FetchError("response too large")

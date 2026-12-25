@@ -22,7 +22,7 @@ from klarflux import settings
 from klarflux.exclusions import place_key, workplaces
 from klarflux.fetching import FetchError
 from klarflux.models import DriveTime, LookupResult, NoGo, NoGoType
-from klarflux.route_service import RouteService, ServiceRefused, service_from_env
+from klarflux.route_service import InvalidAnswer, RouteService, ServiceRefused, service_from_env
 from klarflux.rules import contains
 from klarflux.storage import Storage
 
@@ -235,11 +235,13 @@ def look_up(
                 lookup.place(place, home)
             except FetchError as error:
                 step.errors[f"drive-time-failed-{error.status or 'network'}"] += 1
-            except (KeyError, IndexError, TypeError, ValueError):
+            except InvalidAnswer:
                 step.errors["drive-time-invalid-answer"] += 1
     except ServiceRefused:
         step.errors["drive-time-refused"] += 1
         step.notices.append(NOTICE_STOPPED)
+    except InvalidAnswer:
+        step.errors["drive-time-invalid-answer"] += 1
     except FetchError as error:
         step.errors[f"drive-time-failed-{error.status or 'network'}"] += 1
     return step, lookup.new
