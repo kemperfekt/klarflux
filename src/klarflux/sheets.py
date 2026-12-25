@@ -129,6 +129,8 @@ SYSTEM_TABS = (
     "title_shadow",
 )
 READ_RETRIES = 6
+# Rows a rewritten tab keeps at least, like a new tab in Google Sheets.
+MIN_ROWS = 1000
 """Reads retry on 429 and server errors with exponential backoff, up to about two
 minutes: a run's reads can exceed the per-minute read quota (#285). Writes are
 not retried, because a retried append could add its rows twice."""
@@ -162,8 +164,8 @@ class SheetsApi(Protocol):
         """Replace row 1 of a tab as plain text."""
         ...
 
-    def clear_rows(self, tab: str) -> None:
-        """Remove every row below the header."""
+    def replace_rows(self, tab: str, rows: Sequence[Sequence[Cell]]) -> None:
+        """Replace every row below the header as plain text, all or nothing."""
         ...
 
     def protected_tabs(self) -> set[int]: ...
@@ -334,24 +336,16 @@ class SheetsStorage:
             self.api.append("role_fit", [to_row(r) for r in results])
 
     def replace_shortlist(self, items: Sequence[ShortlistItem]) -> None:
-        self.api.clear_rows("shortlist")
-        if items:
-            self.api.append("shortlist", [to_row(item) for item in items])
+        self.api.replace_rows("shortlist", [to_row(item) for item in items])
 
     def replace_in_progress(self, items: Sequence[ShortlistItem]) -> None:
-        self.api.clear_rows("in_progress")
-        if items:
-            self.api.append("in_progress", [to_row(item) for item in items])
+        self.api.replace_rows("in_progress", [to_row(item) for item in items])
 
     def replace_sorted_out(self, items: Sequence[SortedOutItem]) -> None:
-        self.api.clear_rows("sorted_out")
-        if items:
-            self.api.append("sorted_out", [to_row(item) for item in items])
+        self.api.replace_rows("sorted_out", [to_row(item) for item in items])
 
     def replace_title_triage(self, items: Sequence[TriageItem]) -> None:
-        self.api.clear_rows("title_triage")
-        if items:
-            self.api.append("title_triage", [to_row(item) for item in items])
+        self.api.replace_rows("title_triage", [to_row(item) for item in items])
 
     def triage_items(self) -> list[TriageItem]:
         return self._records("title_triage", TriageItem)
@@ -400,9 +394,7 @@ class SheetsStorage:
         return self._records("source_status", SourceActivity)
 
     def replace_source_status(self, rows: Sequence[SourceActivity]) -> None:
-        self.api.clear_rows("source_status")
-        if rows:
-            self.api.append("source_status", [to_row(r) for r in rows])
+        self.api.replace_rows("source_status", [to_row(r) for r in rows])
 
     def alert_ids(self) -> set[str]:
         return {a.alert_id for a in self._records("alerts", Alert)}
@@ -421,9 +413,7 @@ class SheetsStorage:
             self.api.append("alert_findings", [to_row(f) for f in findings])
 
     def replace_alert_suggestions(self, suggestions: Sequence[AlertSuggestion]) -> None:
-        self.api.clear_rows("alert_suggestions")
-        if suggestions:
-            self.api.append("alert_suggestions", [to_row(s) for s in suggestions])
+        self.api.replace_rows("alert_suggestions", [to_row(s) for s in suggestions])
 
     def awaiting_hand_over(self) -> list[Posting]:
         queued = {i.posting_key for i in self._records("review_queue", ReviewItem)}
@@ -502,9 +492,7 @@ class SheetsStorage:
             self.api.append("evaluations", [to_row(r) for r in rows])
 
     def replace_verdict_rejects(self, lines: Sequence[RejectedVerdictLine]) -> None:
-        self.api.clear_rows("verdict_rejects")
-        if lines:
-            self.api.append("verdict_rejects", [to_row(line) for line in lines])
+        self.api.replace_rows("verdict_rejects", [to_row(line) for line in lines])
 
     def append_run(self, run: Run) -> None:
         self.api.append("runs", [to_row(run)])
@@ -522,6 +510,14 @@ class SheetsStorage:
             except (IndexError, ValueError, ArithmeticError):
                 continue
         return found
+
+
+def _cell_data(cell: Cell) -> dict[str, Any]:
+    """A cell as entered: text stays text and never becomes a formula."""
+    if cell == "":
+        return {}
+    kind = "stringValue" if isinstance(cell, str) else "numberValue"
+    return {"userEnteredValue": {kind: cell}}
 
 
 class GoogleSheetsApi:
@@ -589,8 +585,24 @@ class GoogleSheetsApi:
             body={"values": [header]},
         ).execute()
 
-    def clear_rows(self, tab: str) -> None:
-        self._sheets.values().clear(spreadsheetId=self._id, range=f"'{tab}'!A2:ZZ").execute()
+    def replace_rows(self, tab: str, rows: Sequence[Sequence[Cell]]) -> None:
+        """Google applies all requests of one batch or none, so a failure keeps the old rows.
+
+        The tab gets exactly the rows it needs. Clearing and appending instead
+        left blank rows behind in every run, up to the size limit of a sheet.
+        """
+        sheet_id = self.tabs()[tab]
+        size = {"sheetId": sheet_id, "gridProperties": {"rowCount": max(len(rows) + 1, MIN_ROWS)}}
+        resize = {"properties": size, "fields": "gridProperties.rowCount"}
+        update = {
+            "range": {"sheetId": sheet_id, "startRowIndex": 1},
+            "rows": [{"values": [_cell_data(cell) for cell in row]} for row in rows],
+            "fields": "userEnteredValue",
+        }
+        requests = [{"updateSheetProperties": resize}, {"updateCells": update}]
+        self._sheets.batchUpdate(spreadsheetId=self._id, body={"requests": requests}).execute(
+            num_retries=READ_RETRIES
+        )
 
     def protected_tabs(self) -> set[int]:
         return {
