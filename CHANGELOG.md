@@ -55,6 +55,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Drive times that could not be read made places outside the home region a conflict that was stored for good; the drive time is now unknown in that case.
 - A verdict the candidate changed and changed back on the same day was dropped, so the one in between counted.
 - The recall step had no result for the exclusions `level` and `waiting_for_text` added the same day and would have failed on such a posting; they now count as `sorted_out_level` and `sorted_out_waiting_for_text` (#308).
+- Job boards of Ashby and Lever: a posting open for several places was judged by the first one only; it is now kept if any of them is in the region.
+- Texts of Lever postings name the requirements before the benefits, so that cutting a long text no longer drops the requirements.
+- A posting of a career page or job board whose text cannot be read appeared in no tab; it is now in the title triage until its text can be read (spec *Finding postings*, behaviour 7).
+- Pages, texts and boards that fail in every run no longer use up the limits of the run for the others.
+- Pausing a source no longer discards the role fits of its postings.
 - Alert posting texts (#216): the step `alert_texts` took its alert sources from the source register, where the LinkedIn and BA alert sources are not listed, so it never looked up a posting (`tried=0` since 2026-12-12) and alert postings stayed *unsure* without text. The step now takes the alert source IDs from the alert parsers in code.
 - A run failed with Google Sheets error 429 (read quota per minute) once the recall inbox was configured: the recall step read twelve tabs even for an inbox without lines. It now reads no tab while the inbox holds no lines, reads the postings once, and every sheet read retries on 429 and server errors with exponential backoff (#285).
 - Role names: the prompt lists each known role name with a code (`R1`, `R2`, …) and the model answers a match with the code, so a name with a qualifier, such as a slash or parentheses, can no longer be answered in a reworded form that counted as `role-names-invalid-answer` and turned the run `partial`. An answer with the exact listed name is still taken. Prompt version 3 (#291).

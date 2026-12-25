@@ -61,6 +61,10 @@ class Storage(Protocol):
         """Sources with status ``active``."""
         ...
 
+    def all_sources(self) -> list[Source]:
+        """Every source in the register, whatever its status."""
+        ...
+
     def source_ids(self) -> set[str]:
         """Identifiers of every source in the register, whatever its status."""
         ...
@@ -297,6 +301,9 @@ class InMemoryStorage:
 
     def active_sources(self) -> list[Source]:
         return [s for s in self.sources if s.status is SourceStatus.ACTIVE]
+
+    def all_sources(self) -> list[Source]:
+        return list(self.sources)
 
     def source_ids(self) -> set[str]:
         return {s.source_id for s in self.sources}

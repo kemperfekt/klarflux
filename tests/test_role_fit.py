@@ -7,7 +7,9 @@ from klarflux.ai import ModelError, Prices
 from klarflux.google_drive import Document
 from klarflux.models import (
     INVALID_REASON,
+    CheckResult,
     CoarseOutcome,
+    MustHaveCheck,
     Posting,
     PostingVerdict,
     RoleFit,
@@ -614,3 +616,22 @@ def test_the_shortlist_labels_a_wildcard() -> None:
     ]
     shown = {i.posting_key: i.wildcard for i in build(items, fits, [])}
     assert shown == {items[0].posting_key: True, items[1].posting_key: False}
+
+
+def test_unreadable_texts_do_not_use_up_the_cap() -> None:
+    items = postings(2)
+    newest = items[-1].posting_key
+    tried = MustHaveCheck(
+        posting_key=newest,
+        checked_on=TODAY,
+        result=CheckResult.UNCLEAR,
+        prompt_version=1,
+    )
+    store = InMemoryStorage(sources=[SITEMAP_SOURCE], postings=items, checks=[tried])
+
+    def reader(source: Source, url: str) -> str | None:
+        return None if url == items[-1].url else "Synthetic posting text."
+
+    env = ENV | {"KLARFLUX_ROLE_FIT_MAX_POSTINGS": "1"}
+    run_step(store, TODAY, env, lambda _: document(), lambda: FakeModel(), reader)
+    assert store.role_fit_keys() == {items[0].posting_key}

@@ -64,6 +64,8 @@ class BoardPosting:
     location: str | None
     published_on: date | None
     text: str
+    other_locations: tuple[str, ...] = ()
+    """Further places the posting is open for, as Ashby and Lever list them."""
 
 
 def _date(value: object) -> date | None:
@@ -75,13 +77,35 @@ def _date(value: object) -> date | None:
         return None
 
 
-def _ashby_location(job: Mapping[str, object]) -> str | None:
-    value = job.get("location")
+def _located(value: object, workplace: str | None) -> str | None:
+    """A place with the work model the board names, or ``None`` without either."""
     location = clean_text(value) if isinstance(value, str) else ""
-    workplace = job.get("workplaceType")
-    if workplace in ("Remote", "Hybrid") and workplace not in location:
-        location = f"{location} ({workplace})" if location else str(workplace)
+    if workplace and workplace not in location:
+        location = f"{location} ({workplace})" if location else workplace
     return location or None
+
+
+def _others(values: object, workplace: str | None, first: str | None) -> tuple[str, ...]:
+    """The further places of a posting, each once and without the first one."""
+    found = [
+        place
+        for value in (values if isinstance(values, list) else [])
+        if isinstance(value, str) and value.strip() and (place := _located(value, workplace))
+    ]
+    return tuple(place for place in dict.fromkeys(found) if place != first)
+
+
+def _ashby_locations(job: Mapping[str, object]) -> tuple[str | None, tuple[str, ...]]:
+    kind = job.get("workplaceType")
+    workplace = str(kind) if kind in ("Remote", "Hybrid") else None
+    first = _located(job.get("location"), workplace)
+    listed = job.get("secondaryLocations")
+    others = [
+        entry.get("location")
+        for entry in (listed if isinstance(listed, list) else [])
+        if isinstance(entry, dict)
+    ]
+    return first, _others(others, workplace, first)
 
 
 def parse_ashby(body: bytes) -> list[BoardPosting]:
@@ -98,13 +122,15 @@ def parse_ashby(body: bytes) -> list[BoardPosting]:
         if not isinstance(url, str) or not isinstance(title, str) or not title.strip():
             continue
         text = job.get("descriptionPlain")
+        location, others = _ashby_locations(job)
         postings.append(
             BoardPosting(
                 url=canonical(url),
                 title=clean_text(title),
-                location=_ashby_location(job),
+                location=location,
                 published_on=_date(job.get("publishedAt")),
                 text=clean_text(text, MAX_POSTING_TEXT) if isinstance(text, str) else "",
+                other_locations=others,
             )
         )
     return postings
@@ -144,14 +170,12 @@ def parse_greenhouse(body: bytes) -> list[BoardPosting]:
     return postings
 
 
-def _lever_location(job: Mapping[str, object]) -> str | None:
-    categories = job.get("categories")
-    value = categories.get("location") if isinstance(categories, dict) else None
-    location = clean_text(value) if isinstance(value, str) else ""
+def _lever_locations(job: Mapping[str, object]) -> tuple[str | None, tuple[str, ...]]:
+    listed = job.get("categories")
+    categories = listed if isinstance(listed, dict) else {}
     workplace = {"remote": "Remote", "hybrid": "Hybrid"}.get(str(job.get("workplaceType")))
-    if workplace and workplace not in location:
-        location = f"{location} ({workplace})" if location else workplace
-    return location or None
+    first = _located(categories.get("location"), workplace)
+    return first, _others(categories.get("allLocations"), workplace, first)
 
 
 def _lever_date(value: object) -> date | None:
@@ -175,18 +199,22 @@ def parse_lever(body: bytes) -> list[BoardPosting]:
         url, title = job.get("hostedUrl"), job.get("text")
         if not isinstance(url, str) or not isinstance(title, str) or not title.strip():
             continue
-        parts = [job.get("descriptionPlain"), job.get("additionalPlain")]
+        parts = [job.get("descriptionPlain")]
         for entry in job.get("lists") or []:
             if isinstance(entry, dict):
                 parts += [entry.get("text"), _plain(str(entry.get("content") or ""))]
+        # Last, since the text is cut: benefits and legal notes, not requirements.
+        parts.append(job.get("additionalPlain"))
         text = " ".join(p for p in parts if isinstance(p, str) and p.strip())
+        location, others = _lever_locations(job)
         postings.append(
             BoardPosting(
                 url=canonical(url),
                 title=clean_text(title),
-                location=_lever_location(job),
+                location=location,
                 published_on=_lever_date(job.get("createdAt")),
                 text=clean_text(text, MAX_POSTING_TEXT),
+                other_locations=others,
             )
         )
     return postings
@@ -304,6 +332,16 @@ def _excluded(title: str, rules: Iterable[Rule]) -> bool:
     return any(contains(title, keyword) for rule in rules for keyword in rule.keywords)
 
 
+def _place(item: BoardPosting, terms: tuple[str, ...]) -> tuple[bool, str | None]:
+    """Whether any place of a posting is in the candidate's region, and which one to store.
+
+    A remote place comes first, then the order of the board.
+    """
+    places = [p for p in (item.location, *item.other_locations) if open_to(p, terms)]
+    remote = [p for p in places if p and "remote" in p.casefold()]
+    return bool(places), next(iter(remote or places), None)
+
+
 def collect(
     sources: Iterable[Source],
     known_keys: set[str],
@@ -342,7 +380,8 @@ def collect(
         for item in listed:
             if item.url in known_keys:
                 continue
-            if _excluded(item.title, exclusions) or not open_to(item.location, places):
+            within, location = _place(item, places)
+            if _excluded(item.title, exclusions) or not within:
                 step.skipped += 1
                 continue
             try:
@@ -352,7 +391,7 @@ def collect(
                     title=item.title,
                     employer=source.name,
                     url=item.url,
-                    location=item.location,
+                    location=location,
                     found_on=today,
                     published_on=item.published_on,
                 )

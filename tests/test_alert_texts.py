@@ -300,6 +300,14 @@ def test_board_that_does_not_answer_postpones_the_lookup(status: int | None) -> 
     assert found.notices
 
 
+def test_an_unreachable_board_does_not_keep_the_other_postings_waiting() -> None:
+    down, other = alert_posting(2, employer="Down GmbH"), alert_posting(1)
+    storage = store(alert_posting(3), other, down)  # the newest is looked up first
+    fetcher = FakeFetcher({GREENHOUSE.format("down"): FetchError("down", 503)})
+    found = step(storage, fetcher, {"KLARFLUX_ALERT_LOOKUP_MAX_POSTINGS": "2"})
+    assert (found.tried, found.postponed) == (2, 1)
+
+
 def test_lookup_cap_takes_open_postings_first() -> None:
     dismissed_later = alert_posting(2)
     storage = store(alert_posting(1), dismissed_later)
