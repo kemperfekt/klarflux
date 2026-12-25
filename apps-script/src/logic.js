@@ -7,7 +7,9 @@
  */
 
 const RETENTION_DAYS = 3;
-const REMEMBER_DAYS = 7;
+const REMEMBER_DAYS = 4;
+/** A script property holds at most 9 KB; an entry takes 33 bytes. */
+const MAX_REMEMBERED = 260;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const RUN_START_HOURS = [6, 12, 18];
 const DEFAULT_WORKFLOW = "retrieve-postings.yml";
@@ -25,16 +27,16 @@ function selectNew(messageIds, exported) {
 /**
  * Forget exported message IDs older than the remembered period.
  * The period is longer than the query window, so no message is exported twice.
+ * Only the newest ``max`` are kept: beyond the size limit nothing could be saved
+ * and the export would stop, while a message exported twice does no harm.
  */
-function pruneExported(exported, now, days = REMEMBER_DAYS) {
+function pruneExported(exported, now, days = REMEMBER_DAYS, max = MAX_REMEMBERED) {
   const cutoff = now.getTime() - days * DAY_MS;
-  const kept = {};
-  for (const [id, exportedAt] of Object.entries(exported)) {
-    if (exportedAt >= cutoff) {
-      kept[id] = exportedAt;
-    }
-  }
-  return kept;
+  const kept = Object.entries(exported)
+    .filter(([, exportedAt]) => exportedAt >= cutoff)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, max);
+  return Object.fromEntries(kept);
 }
 
 /** Find the body of a Gmail API message payload: HTML if present, else plain text. */
@@ -120,6 +122,7 @@ if (typeof module !== "undefined") {
   module.exports = {
     RETENTION_DAYS,
     REMEMBER_DAYS,
+    MAX_REMEMBERED,
     retentionCutoff,
     selectNew,
     pruneExported,

@@ -63,7 +63,7 @@ function exportAlerts() {
         Utilities.newBlob(JSON.stringify(record), "application/json"),
       );
       exported[id] = now.getTime();
-      props.setProperty("EXPORTED", JSON.stringify(exported));
+      props.setProperty("EXPORTED", JSON.stringify(pruneExported(exported, now)));
     }
 
     const deleted = deleteExpired(folderId, retentionCutoff(now));

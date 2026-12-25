@@ -708,3 +708,12 @@ def test_an_unhandled_error_reaches_the_log_without_its_message(
     assert "postings.retrieve.failed error_type=ValueError" in captured.out
     assert secret not in captured.out + captured.err
     assert secret not in step_summary.read_text(encoding="utf-8")
+
+
+def test_summary_names_the_tabs_with_invalid_rows(step_summary: Path) -> None:
+    store = InMemoryStorage()
+    store.invalid_tabs = {"rules", "no_gos"}  # type: ignore[attr-defined]
+
+    assert main(lambda folder_id, sheet_id: (synthetic.alert_files(), store)) == 0
+    text = step_summary.read_text(encoding="utf-8")
+    assert "left out in the tabs: no_gos, rules." in text

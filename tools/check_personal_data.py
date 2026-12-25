@@ -9,6 +9,9 @@ CI sets ``KLARFLUX_REQUIRE_DENYLIST`` so that a missing list fails the build.
 
 Findings report file and line only, never the matched term (P8).
 
+Every tracked file is read, whatever its name or encoding, and its name is
+checked too. Files that are no text are searched byte by byte.
+
 Usage: ``python tools/check_personal_data.py [FILE ...]``
 Without arguments, all files tracked by git are checked.
 """
@@ -48,8 +51,21 @@ def find_matches(text: str, pattern: re.Pattern[str]) -> list[int]:
 
 
 def tracked_files() -> list[str]:
-    output = subprocess.run(["git", "ls-files"], check=True, capture_output=True, text=True).stdout
-    return output.splitlines()
+    """All tracked files; ``-z`` keeps names with umlauts or spaces as they are."""
+    output = subprocess.run(["git", "ls-files", "-z"], check=True, capture_output=True).stdout
+    return [os.fsdecode(name) for name in output.split(b"\0") if name]
+
+
+def read_text(path: Path) -> str:
+    """The content as text: UTF-16 with a byte order mark, UTF-8, else one character per byte."""
+    data = path.read_bytes()
+    encodings = ["utf-16"] if data.startswith((b"\xff\xfe", b"\xfe\xff")) else []
+    for encoding in [*encodings, "utf-8"]:
+        try:
+            return data.decode(encoding)
+        except UnicodeDecodeError:
+            continue
+    return data.decode("latin-1")
 
 
 def main(argv: list[str]) -> int:
@@ -59,19 +75,20 @@ def main(argv: list[str]) -> int:
         return 1 if os.environ.get(REQUIRE_VAR) else 0
     pattern = build_pattern(terms)
     files = argv[1:] or tracked_files()
-    findings = 0
-    for name in files:
+    findings = checked = 0
+    for number, name in enumerate(files, 1):
         path = Path(name)
         if path.name in SKIPPED_FILES or not path.is_file():
             continue
-        try:
-            text = path.read_text(encoding="utf-8")
-        except UnicodeDecodeError:
+        checked += 1
+        if find_matches(name, pattern):
+            findings += 1
+            print(f"File {number} of {len(files)}: denylisted term in the file name")
             continue
-        for line in find_matches(text, pattern):
+        for line in find_matches(read_text(path), pattern):
             findings += 1
             print(f"{name}:{line}: denylisted term")
-    print(f"Checked {len(files)} file(s), {findings} finding(s).")
+    print(f"Checked {checked} file(s), {findings} finding(s).")
     return 1 if findings else 0
 
 

@@ -238,6 +238,7 @@ class SheetsStorage:
     def __init__(self, api: SheetsApi) -> None:
         self.api = api
         self.invalid_rows = 0
+        self.invalid_tabs: set[str] = set()
         self.foreign_tabs = 0
 
     def ensure_structure(self) -> None:
@@ -287,6 +288,7 @@ class SheetsStorage:
                 records.append(from_row(model, header, row))
             except (ValidationError, KeyError, ValueError):
                 self.invalid_rows += 1
+                self.invalid_tabs.add(tab)
         return records
 
     def active_sources(self) -> list[Source]:

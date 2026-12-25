@@ -230,6 +230,24 @@ def normalised(text: str) -> str:
     return re.sub(r"\s+", " ", re.sub(r"(?<=\w)-\s*(?=\w)", "", text)).lower()
 
 
+def names_term(text: str, term: str) -> bool:
+    """Whether a text names a term as whole words, also in the plural.
+
+    "led" is not in "scheduled", and "C" is not in "C++". A hyphen counts as part of
+    the word and as a gap, so "SAP" is in "SAP-Berater" and "low-code" in "low- code".
+    """
+
+    def forms(value: str) -> tuple[str, str]:
+        return normalised(value), normalised(value.replace("-", " "))
+
+    return any(
+        re.search(rf"(?<!\w){re.escape(wanted.strip())}(?:s|es|e|n|en)?(?![\w+#])", there)
+        for there in forms(text)
+        for wanted in forms(term)
+        if wanted.strip()
+    )
+
+
 def check_cv(bundle: DraftBundle, *, cv_text: str, cv_pages: int, sender: str) -> list[Check]:
     """Machine readability and evidence for the posting's requirements (#139)."""
     words = len(cv_text.split())
@@ -239,18 +257,17 @@ def check_cv(bundle: DraftBundle, *, cv_text: str, cv_pages: int, sender: str) -
     )
     checks = [Check("cv-readable", readable, f"{words} words extracted")]
 
-    text = normalised(cv_text)
     known = set(bundle.inventory_ids)
     musts = [r for r in bundle.requirements if r.kind == "must"]
     gaps = [
         r.name
         for r in musts
-        if not any(normalised(t) in text for t in r.terms) or not (set(r.ids) & known)
+        if not any(names_term(cv_text, t) for t in r.terms) or not (set(r.ids) & known)
     ]
     nice_gaps = [
         r.name
         for r in bundle.requirements
-        if r.kind == "nice" and not any(normalised(t) in text for t in r.terms)
+        if r.kind == "nice" and not any(names_term(cv_text, t) for t in r.terms)
     ]
     if not musts:
         checks.append(Check("must-haves-covered", False, "no must-haves in the bundle"))
@@ -328,7 +345,7 @@ def check_draft(
         )
     )
 
-    claimed = " ".join(c.text for c in bundle.claims)
+    claimed = {n for c in bundle.claims for n in NUMBER.findall(c.text)}
     body_text = " ".join(body or [])
     for form in dates:
         body_text = body_text.replace(form, "")

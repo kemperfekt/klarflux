@@ -69,6 +69,12 @@ def connect(folder_id: str, sheet_id: str) -> tuple[Iterable[bytes], Storage]:
     return buffer_files(folder_id), storage
 
 
+def invalid_tabs_notice(tabs: Iterable[str]) -> list[str]:
+    """Names the tabs with rows the run had to leave out, such as a mistyped rule."""
+    names = ", ".join(sorted(tabs))
+    return [f"Rows with invalid values were left out in the tabs: {names}."] if names else []
+
+
 def main(
     connector: Callable[[str, str], tuple[Iterable[bytes], Storage]] = connect,
     role_fit: Callable[[Storage, date, Reader], Step] | None = DEFAULTS["role_fit"],
@@ -118,7 +124,7 @@ def main(
         outcome.run,
         handed_over=outcome.result.handed_over,
         foreign_tabs=foreign_tabs,
-        notices=outcome.notices,
+        notices=[*outcome.notices, *invalid_tabs_notice(getattr(storage, "invalid_tabs", ()))],
         status=outcome.summary_rows,
     )
     shortlist = outcome.steps.get("shortlist")

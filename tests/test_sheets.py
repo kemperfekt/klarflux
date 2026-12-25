@@ -348,3 +348,13 @@ def test_google_api_reads_retry_on_quota_errors() -> None:
     api.tabs()
     service.spreadsheets().values().get().execute.assert_called_with(num_retries=READ_RETRIES)
     service.spreadsheets().get().execute.assert_called_with(num_retries=READ_RETRIES)
+
+
+def test_a_row_with_an_invalid_value_is_left_out_and_its_tab_named() -> None:
+    api = FakeSheetsApi()
+    store = SheetsStorage(api)
+    store.ensure_structure()
+    assert store.invalid_tabs == set()
+    api.append("rules", [["no-internship", "must"]])
+    assert store.active_rules() == []
+    assert store.invalid_tabs == {"rules"}
