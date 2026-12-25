@@ -132,13 +132,18 @@ def nearby_for(no_gos: Sequence[NoGo], rows: Iterable[DriveTime]) -> Nearby | No
 
 
 def stored_nearby(storage: Storage, no_gos: Sequence[NoGo]) -> Nearby | None:
-    """Like ``nearby_for`` with the stored drive times; None if they cannot be read."""
+    """Like ``nearby_for`` with the stored drive times.
+
+    If they cannot be read, every place is unknown. ``None`` would mean that no
+    limit is set, and a place outside the home region would count as a conflict.
+    """
     if presence_limit(no_gos) is None:
         return None
     try:
-        return nearby_for(no_gos, storage.drive_times())
+        rows = storage.drive_times()
     except Exception:
-        return None
+        rows = []
+    return nearby_for(no_gos, rows)
 
 
 @dataclass

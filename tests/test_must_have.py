@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass, field
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 from typing import Any
 
@@ -23,11 +23,13 @@ from klarflux.models import (
     RoleFit,
     RoleFitResult,
     Source,
+    SourceType,
     Verdict,
 )
 from klarflux.must_have import BATCH_SIZE, MAX_TOKENS, NO_TEXT_REASON, check, parse_facts
 from klarflux.must_have_facts import Facts, compare
 from klarflux.must_have_step import (
+    MAX_TEXT_TRIES,
     NOTICE_CAP,
     NOTICE_KEPT_CONFLICT,
     NOTICE_NO_GOS,
@@ -41,6 +43,7 @@ from klarflux.must_have_step import (
     validate,
 )
 from klarflux.storage import InMemoryStorage, StorageError
+from klarflux.title_triage import Texts
 from tests.factories import posting, source
 from tests.fake_model import FakeModel
 
@@ -630,3 +633,44 @@ def test_check_stores_the_work_mode_the_text_names() -> None:
     assert stated.results[0].work_mode == "remote"
     assert unstated.results[0].work_mode == "not_stated"
     assert without_text.results[0].work_mode is None
+
+
+def career_page() -> Source:
+    return source(
+        type=SourceType.CAREER_SITEMAP,
+        address="https://jobs.example.com/sitemap.xml",
+        name="Example GmbH",
+    )
+
+
+def test_a_text_that_could_not_be_read_is_tried_again_on_later_days() -> None:
+    store = store_with(postings(1, found_on=TODAY))
+    store.sources = [career_page()]
+
+    def run(day: int, text: str | None) -> Any:
+        model = FakeModel(reply=reply_with())
+        today = TODAY + timedelta(days=day)
+        return run_step(store, today, ENV, lambda: model, lambda s, url: text)
+
+    assert run(0, None).without_text == 1
+    assert run(0, "Synthetic posting text.").checked == 0  # once per day
+    assert run(1, "Synthetic posting text.").checked == 1
+    assert latest_checks(store.checks)[store.all_postings()[0].posting_key].model is not None
+    assert run(2, "Synthetic posting text.").checked == 0
+
+
+def test_a_posting_without_text_is_not_tried_forever() -> None:
+    store = store_with(postings(1, found_on=TODAY))
+    store.sources = [career_page()]
+    for day in range(MAX_TEXT_TRIES + 2):
+        run_step(store, TODAY + timedelta(days=day), ENV, lambda: FakeModel(), lambda s, url: None)
+    assert len(store.checks) == MAX_TEXT_TRIES
+
+
+def test_postings_tried_before_come_after_new_ones() -> None:
+    tried, new = postings(2, found_on=TODAY)
+    checks = [result(tried.posting_key, CheckResult.UNCLEAR, None)]
+    texts = Texts(sources=frozenset({tried.source_id}))
+    for items in ([tried, new], [new, tried]):
+        assert to_check(items, checks, {}, TODAY, texts=texts) == [new, tried]
+    assert to_check([tried, new], checks, {}, TODAY, texts=Texts()) == [new]

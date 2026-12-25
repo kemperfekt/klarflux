@@ -46,6 +46,7 @@ from klarflux.models import (
     TitleShadow,
     TriageItem,
     WorkModelAssessment,
+    latest_verdicts,
 )
 
 
@@ -501,12 +502,22 @@ def check_new_work_models(
 
 
 def check_new_verdicts(stored: Sequence[PostingVerdict], new: Sequence[PostingVerdict]) -> None:
-    """Reject a write that would store the same verdict twice."""
-    identities = [v.identity() for v in new]
-    if len(set(identities)) != len(identities):
-        raise StorageError("duplicate verdicts in one write")
-    if {v.identity() for v in stored}.intersection(identities):
-        raise StorageError("verdict already stored")
+    """Reject a write that would store the same verdict twice.
+
+    A verdict may come again only when another one of the same day counts in
+    between: the candidate changed it and changed it back.
+    """
+    seen = {v.identity() for v in stored}
+    counting = latest_verdicts(stored)
+    for v in new:
+        current = counting.get(v.posting_key)
+        if v.identity() in seen and (
+            current is None or current.identity() == v.identity() or current.given_on != v.given_on
+        ):
+            raise StorageError("verdict already stored")
+        seen.add(v.identity())
+        if current is None or v.given_on >= current.given_on:
+            counting[v.posting_key] = v
 
 
 def check_new_application_events(

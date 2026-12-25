@@ -235,3 +235,21 @@ def test_unwritable_rejects_tab_does_not_fail_the_step() -> None:
     step = run_step(storage, TODAY, ENV, lambda _: inbox(line(), "broken"))
     assert step.taken_over == 1
     assert step.errors["verdict-rejects-unwritable"] == 1
+
+
+def test_a_verdict_changed_back_on_the_same_day_counts() -> None:
+    storage = store()
+    document = inbox(line(), line(verdict="dismiss"), line())
+    assert run_step(storage, TODAY, ENV, lambda _: document).taken_over == 3
+    assert latest_verdicts(storage.verdicts())[KEY_A].verdict is Verdict.KEEP
+    assert run_step(storage, TODAY, ENV, lambda _: document).taken_over == 0
+
+
+def test_a_verdict_changed_back_between_two_runs_counts() -> None:
+    storage = store()
+    lines = [line(), line(verdict="dismiss")]
+    run_step(storage, TODAY, ENV, lambda _: inbox(*lines))
+    lines.append(line())
+    assert run_step(storage, TODAY, ENV, lambda _: inbox(*lines)).taken_over == 1
+    assert latest_verdicts(storage.verdicts())[KEY_A].verdict is Verdict.KEEP
+    assert run_step(storage, TODAY, ENV, lambda _: inbox(*lines)).taken_over == 0

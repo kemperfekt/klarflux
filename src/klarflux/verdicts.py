@@ -47,6 +47,7 @@ from klarflux.models import (
     PostingVerdict,
     RejectedVerdictLine,
     RejectReason,
+    latest_verdicts,
 )
 from klarflux.sanitize import clean_text
 from klarflux.storage import Storage
@@ -160,6 +161,29 @@ def _new[R: (PostingVerdict, ApplicationEvent)](
     return new
 
 
+def _new_verdicts(
+    records: Sequence[PostingVerdict], stored: Sequence[PostingVerdict]
+) -> list[PostingVerdict]:
+    """New verdicts, and once more a verdict the candidate returned to on the same day.
+
+    Keep, dismiss and keep again on one day are three lines, but the third equals the
+    first. Without it the dismissal would count. It is added only if the verdict that
+    counts so far is itself in the inbox, so a second reading changes nothing.
+    """
+    new = _new(records, stored)
+    counting = latest_verdicts([*stored, *new])
+    known = {r.identity() for r in records}
+    for key, last in latest_verdicts(records).items():
+        current = counting[key]
+        if (
+            last.identity() != current.identity()
+            and last.given_on == current.given_on
+            and current.identity() in known
+        ):
+            new.append(last)
+    return new
+
+
 @dataclass
 class VerdictStep:
     """Outcome of the verdict step of a run: technical figures and notices only."""
@@ -195,7 +219,7 @@ def run_step(
         return step
     links = keys_by_link(storage.all_postings())
     parsed = parse_inbox(document.text, storage.known_posting_keys(), today, links)
-    verdicts = _new(parsed.verdicts, storage.verdicts())
+    verdicts = _new_verdicts(parsed.verdicts, storage.verdicts())
     events = _new(parsed.events, storage.application_events())
     storage.append_verdicts(verdicts)
     storage.append_application_events(events)
