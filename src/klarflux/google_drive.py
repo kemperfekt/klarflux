@@ -14,6 +14,7 @@ from dataclasses import dataclass
 from typing import Any
 
 DRIVE_READONLY = "https://www.googleapis.com/auth/drive.readonly"
+READ_RETRIES = 3
 FOLDER_ID = re.compile(r"^[A-Za-z0-9_-]{10,200}$")
 
 
@@ -25,7 +26,11 @@ def validate_folder_id(folder_id: str) -> str:
 
 
 def buffer_files(folder_id: str) -> Iterator[bytes]:
-    """Yield the content of every file in the buffer folder."""
+    """Yield the content of every file in the buffer folder.
+
+    A file that cannot be read is yielded empty, so that it is counted as an
+    invalid record and the other files are still read; the next run reads it again.
+    """
     import google.auth
     from googleapiclient.discovery import build
 
@@ -40,7 +45,11 @@ def buffer_files(folder_id: str) -> Iterator[bytes]:
             .execute()
         )
         for item in page.get("files", []):
-            content: bytes = service.files().get_media(fileId=item["id"]).execute()
+            try:
+                request = service.files().get_media(fileId=item["id"])
+                content: bytes = request.execute(num_retries=READ_RETRIES)
+            except Exception:
+                content = b""
             yield content
         page_token = page.get("nextPageToken")
         if not page_token:

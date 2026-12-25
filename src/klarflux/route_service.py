@@ -28,6 +28,15 @@ class ServiceRefused(Exception):
     """The service refused a request: key, quota or rate limit."""
 
 
+class InvalidAnswer(Exception):
+    """The answer has an unexpected form; nothing may be stored from it."""
+
+
+def _same_place(first: tuple[float, float], second: tuple[float, float]) -> bool:
+    """Less than about 100 metres apart."""
+    return all(abs(a - b) < 0.001 for a, b in zip(first, second, strict=True))
+
+
 class RouteService:
     """Geocoding and routing with the hosted openrouteservice API."""
 
@@ -38,6 +47,8 @@ class RouteService:
         try:
             answer: object = json.loads(self.fetcher.get(url))
             return answer
+        except ValueError:
+            raise InvalidAnswer from None
         except FetchError as error:
             if error.status in QUOTA_STATUSES:
                 raise ServiceRefused from None
@@ -52,8 +63,11 @@ class RouteService:
         features = answer.get("features") if isinstance(answer, dict) else None
         if not features:
             return None
-        lon, lat = features[0]["geometry"]["coordinates"][:2]
-        return (float(lat), float(lon))
+        try:
+            lon, lat = features[0]["geometry"]["coordinates"][:2]
+            return (float(lat), float(lon))
+        except (KeyError, IndexError, TypeError, ValueError):
+            raise InvalidAnswer from None
 
     def minutes(self, start: tuple[float, float], end: tuple[float, float]) -> int | None:
         """Drive time by car in whole minutes, or None if there is no route."""
@@ -62,8 +76,13 @@ class RouteService:
         features = answer.get("features") if isinstance(answer, dict) else None
         if not features:
             return None
-        summary = features[0].get("properties", {}).get("summary", {})
-        return round(float(summary.get("duration", 0)) / 60)
+        try:
+            duration = features[0]["properties"]["summary"].get("duration")
+            if duration is None and _same_place(start, end):
+                return 0  # the service leaves out a duration of zero
+            return round(float(duration) / 60)
+        except (AttributeError, KeyError, IndexError, TypeError, ValueError):
+            raise InvalidAnswer from None
 
 
 def service_from_env(env: Mapping[str, str]) -> RouteService | None:

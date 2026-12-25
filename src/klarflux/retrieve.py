@@ -122,15 +122,7 @@ def main(
         status=outcome.summary_rows,
     )
     shortlist = outcome.steps.get("shortlist")
-    sorted_out = sum(
-        getattr(shortlist, name, 0)
-        for name in (
-            "must_have_excluded",
-            "location_excluded",
-            "level_excluded",
-            "role_fit_excluded",
-        )
-    )
+    sorted_out = shortlist.sorted_out_for_good if shortlist else None
     publish_outcome(storage, sorted_out, os.environ.get("KLARFLUX_OUTCOME_FILE", ""), now())
     return 0
 

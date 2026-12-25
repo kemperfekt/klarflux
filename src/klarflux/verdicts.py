@@ -48,6 +48,7 @@ from klarflux.models import (
     RejectedVerdictLine,
     RejectReason,
 )
+from klarflux.sanitize import clean_text
 from klarflux.storage import Storage
 
 FIELDS = {"posting_key", "verdict", "reason", "given_on", "decision", "role_level"}
@@ -132,7 +133,7 @@ def parse_inbox(text: str, known_keys: set[str], today: date, links: Links | Non
     parsed = Parsed()
     for number, raw in enumerate(text.lstrip("\ufeff").splitlines(), 1):
         line = raw.strip()
-        if not line or line.startswith("#"):
+        if not clean_text(line) or line.startswith("#"):  # also a line of invisible characters
             continue
         record = _record(line, known_keys, today, links)
         if isinstance(record, RejectReason):

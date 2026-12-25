@@ -280,7 +280,11 @@ def read_board(fetcher: Fetcher, address: str) -> list[BoardPosting]:
     if target is None:
         raise LookupError("unsupported board")
     url, parser = target
-    return parser(fetcher.get(url))
+    body = fetcher.get(url)
+    try:
+        return parser(body)
+    except (AttributeError, KeyError, TypeError) as error:
+        raise ValueError("unexpected reply format") from error
 
 
 @dataclass

@@ -8,6 +8,7 @@ fails the run.
 
 from __future__ import annotations
 
+from collections import Counter
 from dataclasses import dataclass, field
 from datetime import date
 
@@ -20,6 +21,7 @@ from klarflux.storage import Storage
 from klarflux.title_triage import Texts
 from klarflux.title_triage import items as triage_items
 
+SHORTLIST_ERROR = "shortlist-unwritable"
 NOTICE_FAILED = "The shortlist could not be written; the next run tries again."
 NOTICE_IN_PROGRESS_FAILED = "The tab in_progress could not be written; the next run tries again."
 NOTICE_SORTED_OUT_FAILED = "The tab sorted_out could not be written; the next run tries again."
@@ -42,7 +44,20 @@ class ShortlistStep:
     waiting_for_text: int = 0
     role_fit_excluded: int = 0
     title_triage: int = 0
+    errors: Counter[str] = field(default_factory=Counter)
     notices: list[str] = field(default_factory=list)
+
+    @property
+    def sorted_out_for_good(self) -> int | None:
+        """Postings no later run brings back; None if this run could not tell."""
+        if self.errors[SHORTLIST_ERROR]:
+            return None
+        return (
+            self.must_have_excluded
+            + self.location_excluded
+            + self.level_excluded
+            + self.role_fit_excluded
+        )
 
 
 def run_step(storage: Storage, today: date | None = None) -> ShortlistStep:
@@ -76,6 +91,7 @@ def run_step(storage: Storage, today: date | None = None) -> ShortlistStep:
         undecided, kept = split(items)
         storage.replace_shortlist(undecided)
     except Exception:
+        step.errors[SHORTLIST_ERROR] += 1
         step.notices.append(NOTICE_FAILED)
         return step
     step.entries = len(undecided)
@@ -83,6 +99,7 @@ def run_step(storage: Storage, today: date | None = None) -> ShortlistStep:
         storage.replace_in_progress(kept)
         step.in_progress = len(kept)
     except Exception:
+        step.errors["in-progress-unwritable"] += 1
         step.notices.append(NOTICE_IN_PROGRESS_FAILED)
     selection = select(postings, role_fits, verdicts, events, checks, no_gos, nearby, texts)
     step.copies_by_link = selection.copies[CopyMatch.LINK]
@@ -93,6 +110,7 @@ def run_step(storage: Storage, today: date | None = None) -> ShortlistStep:
         rows = sorted_out(selection.sorted_out)
         storage.replace_sorted_out(mark(rows, today) if today else rows)
     except Exception:
+        step.errors["sorted-out-unwritable"] += 1
         step.notices.append(NOTICE_SORTED_OUT_FAILED)
     step.must_have_excluded = selection.excluded[Exclusion.MUST_HAVE]
     step.location_excluded = selection.excluded[Exclusion.LOCATION]
@@ -104,5 +122,6 @@ def run_step(storage: Storage, today: date | None = None) -> ShortlistStep:
         storage.replace_title_triage(triage)
         step.title_triage = len(triage)
     except Exception:
+        step.errors["title-triage-unwritable"] += 1
         step.notices.append(NOTICE_TRIAGE_FAILED)
     return step

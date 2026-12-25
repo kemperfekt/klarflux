@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import importlib
 import os
+from collections.abc import Callable
 from dataclasses import dataclass
 from decimal import Decimal
 from typing import Any, Protocol
@@ -104,8 +105,29 @@ def parse_completion(reply: dict[str, Any]) -> Completion:
             output_tokens=int(usage.get("output_tokens", 0)),
             stop_reason=str(reply.get("stop_reason") or ""),
         )
-    except (KeyError, TypeError, ValueError) as error:
+    except (AttributeError, KeyError, TypeError, ValueError) as error:
         raise ModelError("unexpected reply format") from error
+
+
+def _completed(send: Callable[[], Any]) -> Completion:
+    """Send one model call; whatever goes wrong with it is a ``ModelError``.
+
+    So a timeout or a broken reply costs one batch, not the run and the paid
+    answers of the batches before it.
+    """
+    try:
+        response = send()
+    except Exception as error:
+        raise ModelError("model call failed") from error
+    if response.status_code != 200:
+        raise ModelError(
+            f"model call failed with status {response.status_code}", status=response.status_code
+        )
+    try:
+        reply = response.json()
+    except ValueError as error:
+        raise ModelError("unexpected reply format") from error
+    return parse_completion(reply)
 
 
 class VertexClaude:
@@ -139,23 +161,20 @@ class VertexClaude:
 
         # The transport module is untyped; access it through Any.
         transport: Any = google.auth.transport.requests
-        credentials, _ = google.auth.default(scopes=[CLOUD_PLATFORM])
-        session = transport.AuthorizedSession(credentials)
         body = {
             "anthropic_version": ANTHROPIC_VERSION,
             "max_tokens": max_tokens,
             "system": system,
             "messages": [{"role": "user", "content": prompt}],
         }
-        response = session.post(
-            endpoint(self.project, self.region, self.model), json=body, timeout=REQUEST_TIMEOUT
-        )
-        if response.status_code != 200:
-            raise ModelError(
-                f"model call failed with status {response.status_code}",
-                status=response.status_code,
-            )
-        return parse_completion(response.json())
+
+        def send() -> Any:
+            credentials, _ = google.auth.default(scopes=[CLOUD_PLATFORM])
+            url = endpoint(self.project, self.region, self.model)
+            session = transport.AuthorizedSession(credentials)
+            return session.post(url, json=body, timeout=REQUEST_TIMEOUT)
+
+        return _completed(send)
 
 
 class AnthropicClaude:
@@ -179,27 +198,22 @@ class AnthropicClaude:
     def complete(self, system: str, prompt: str, max_tokens: int) -> Completion:
         # requests is untyped; access it through Any.
         requests: Any = importlib.import_module("requests")
-        response = requests.post(
-            ANTHROPIC_API_URL,
-            headers={
-                "x-api-key": self._api_key,
-                "anthropic-version": ANTHROPIC_API_VERSION,
-                "content-type": "application/json",
-            },
-            json={
-                "model": self.model,
-                "max_tokens": max_tokens,
-                "system": system,
-                "messages": [{"role": "user", "content": prompt}],
-            },
-            timeout=REQUEST_TIMEOUT,
-        )
-        if response.status_code != 200:
-            raise ModelError(
-                f"model call failed with status {response.status_code}",
-                status=response.status_code,
+        headers = {
+            "x-api-key": self._api_key,
+            "anthropic-version": ANTHROPIC_API_VERSION,
+            "content-type": "application/json",
+        }
+        body = {
+            "model": self.model,
+            "max_tokens": max_tokens,
+            "system": system,
+            "messages": [{"role": "user", "content": prompt}],
+        }
+        return _completed(
+            lambda: requests.post(
+                ANTHROPIC_API_URL, headers=headers, json=body, timeout=REQUEST_TIMEOUT
             )
-        return parse_completion(response.json())
+        )
 
 
 def model_from_env() -> Model:

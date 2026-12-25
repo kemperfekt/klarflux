@@ -386,6 +386,7 @@ def _shortlist(s: ShortlistStep) -> Report:
             "notices": len(s.notices),
         },
         notices=s.notices,
+        errors=s.errors,
     )
 
 

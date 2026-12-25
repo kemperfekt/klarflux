@@ -370,8 +370,15 @@ def collect(
             robots = _robots(fetcher, source.address)
         except TimeLimitReached:
             continue
+        except ValueError:  # an address that cannot be read as one
+            robots = None
         step.sources += 1
         step.attempted.add(source.source_id)
+        if robots is None:
+            step.errors["sitemap-unreadable"] += 1
+            step.failed[source.source_id] = "sitemap-unreadable"
+            step.notices.append(NOTICE_FAILED)
+            continue
         if not robots.can_fetch(USER_AGENT, source.address):
             step.errors["sitemap-blocked"] += 1
             step.failed[source.source_id] = "sitemap-blocked"
