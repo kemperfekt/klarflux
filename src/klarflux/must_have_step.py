@@ -32,6 +32,7 @@ from klarflux.models import (
 from klarflux.must_have import check
 from klarflux.shortlist import is_open, latest_role_fits
 from klarflux.storage import Storage
+from klarflux.title_triage import Texts
 
 # Validation against past verdicts
 
@@ -66,6 +67,9 @@ def validate(checks: Sequence[MustHaveCheck], verdicts: Sequence[PostingVerdict]
 
 
 # Step of the daily run
+
+MAX_TEXT_TRIES = 3
+"""Days on which the text of a posting is tried before it counts as having none."""
 
 
 @dataclass
@@ -110,6 +114,8 @@ def to_check(
     verdicts: Mapping[str, PostingVerdict],
     since: date,
     fits: Mapping[str, RoleFitResult] | None = None,
+    texts: Texts | None = None,
+    today: date | None = None,
 ) -> list[Posting]:
     """Postings to check, the ones that can reach the shortlist first (#215).
 
@@ -119,14 +125,24 @@ def to_check(
     role fit is *does not fit* without a *keep*, or that was dismissed, never reaches
     the shortlist, so it is checked only for the validation, if at all. Postings
     filtered by a keyword rule and postings already checked are left out.
+
+    A check without text does not settle a posting whose source delivers texts
+    (``texts``): its page may only have failed once. Such postings come last, once
+    per day, on up to ``MAX_TEXT_TRIES`` days.
     """
     fits = fits or {}
-    checked = {c.posting_key for c in checks}
-    candidates = [
-        p
-        for p in reversed(postings)
-        if p.outcome is not CoarseOutcome.FILTERED and p.posting_key not in checked
-    ]
+    settled = {c.posting_key for c in checks if c.model is not None or c.checked_on == today}
+    tries = Counter(c.posting_key for c in checks)
+
+    def due(p: Posting) -> bool:
+        if p.outcome is CoarseOutcome.FILTERED or p.posting_key in settled:
+            return False
+        tried = tries[p.posting_key]
+        return not tried or (
+            texts is not None and texts.delivers_text(p) and tried < MAX_TEXT_TRIES
+        )
+
+    candidates = [p for p in reversed(postings) if due(p)]
 
     def verdict_of(p: Posting) -> Verdict | None:
         latest = verdicts.get(p.posting_key)
@@ -142,7 +158,7 @@ def to_check(
     older = [p for p in candidates if p.found_on < since and open_(p)]
     taken = {p.posting_key for p in (*new, *older)}
     judged = [p for p in candidates if p.posting_key in verdicts and p.posting_key not in taken]
-    return new + older + judged
+    return sorted(new + older + judged, key=lambda p: tries[p.posting_key] > 0)
 
 
 def run_step(
@@ -165,7 +181,15 @@ def run_step(
         verdicts = storage.verdicts()
         checks = storage.must_have_checks()
         fits = latest_role_fits(storage.all_role_fits())
-        todo = to_check(storage.all_postings(), checks, latest_verdicts(verdicts), since, fits)
+        todo = to_check(
+            storage.all_postings(),
+            checks,
+            latest_verdicts(verdicts),
+            since,
+            fits,
+            Texts.read(storage),
+            today,
+        )
     except Exception:
         step.errors["must-have-unreadable"] += 1
         step.status = STATUS_UNREADABLE

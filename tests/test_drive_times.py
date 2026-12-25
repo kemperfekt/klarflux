@@ -17,6 +17,7 @@ from klarflux.drive_times import (
     look_up,
     presence_limit,
     run_step,
+    stored_nearby,
     too_far,
 )
 from klarflux.exclusions import location_conflict, place_key, workplaces
@@ -417,3 +418,14 @@ def test_lookups_route_up_to_the_longer_limit() -> None:
     assert step.routed == 1
     assert answer("Nahstadt") is False
     assert answer("Nahstadt", 60) is True
+
+
+def test_unreadable_drive_times_make_a_place_unknown_not_a_conflict() -> None:
+    class Unreadable(InMemoryStorage):
+        def drive_times(self) -> list[DriveTime]:
+            raise RuntimeError("synthetic")
+
+    no_go = presence()
+    near = stored_nearby(Unreadable(), [no_go])
+    found = compare(facts("Fernstadt"), [no_go], posting(), near)
+    assert found.result is CheckResult.UNCLEAR
