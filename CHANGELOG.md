@@ -45,6 +45,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- Tabs rewritten in every run (such as `sorted_out` and `title_triage`) are replaced in one step and keep only the rows they need. Before, clearing and appending left blank rows behind in every run, toward the size limit of a Google sheet, and a failed write could leave a tab empty.
 - A posting text found for a new alert posting is judged in the same run (#352). Before, the check without text written earlier in the run made it wait until the next day, so the posting reached the title triage although its text was known (spec *Finding postings*, behaviour 7).
 - Role fit batches cut off with prompt version 8: the default model thinks before it answers, and its thinking counts against the token limit. The diagnosis of 2026-12-17 showed a batch of 14 that used all 8,000 tokens for about 600 tokens of visible answer. The limit is now 1,000 tokens per posting (20,000 per batch), and model calls wait up to 300 seconds. Prompt and model are unchanged, and only written tokens are paid.
 - Diagnosis of invalid batch answers: a batch that leaves postings without a valid answer now logs one line `<step>.invalid_batch` with counts only (batch size, answers, output tokens, whether the token limit was hit, characters before and after the JSON array). The manual run of 2026-12-17 with role fit prompt version 8 lost 13 answers to one cut-off batch; the cause cannot be seen from the log today.

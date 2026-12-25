@@ -263,6 +263,39 @@ def test_google_api_writes_plain_text_only() -> None:
     assert kwargs["insertDataOption"] == "INSERT_ROWS"
 
 
+def _replace(rows: list[list[str | int | float]]) -> tuple[MagicMock, list[dict[str, Any]]]:
+    service = MagicMock()
+    sheet = {"properties": {"title": "sorted_out", "sheetId": 7}}
+    service.spreadsheets().get().execute.return_value = {"sheets": [sheet]}
+    GoogleSheetsApi("sheet-id", service=service).replace_rows("sorted_out", rows)
+    service.spreadsheets().batchUpdate.assert_called_once()
+    return service, service.spreadsheets().batchUpdate.call_args.kwargs["body"]["requests"]
+
+
+@pytest.mark.parametrize(("count", "size"), [(0, 1000), (999, 1000), (1700, 1701)])
+def test_replaced_tab_has_only_the_rows_it_needs(count: int, size: int) -> None:
+    service, (resize, update) = _replace([["a"]] * count)
+    properties = resize["updateSheetProperties"]["properties"]
+    assert properties == {"sheetId": 7, "gridProperties": {"rowCount": size}}
+    assert resize["updateSheetProperties"]["fields"] == "gridProperties.rowCount"
+    assert len(update["updateCells"]["rows"]) == count
+    service.spreadsheets().values().append.assert_not_called()
+    service.spreadsheets().values().clear.assert_not_called()
+
+
+def test_replaced_rows_are_plain_text_and_numbers_below_the_header() -> None:
+    _, (_, update) = _replace([['=IMAGE("https://attacker.example")', "", 3, 0.5]])
+    cells = update["updateCells"]
+    assert cells["range"] == {"sheetId": 7, "startRowIndex": 1}
+    assert cells["fields"] == "userEnteredValue"
+    assert cells["rows"][0]["values"] == [
+        {"userEnteredValue": {"stringValue": '=IMAGE("https://attacker.example")'}},
+        {},
+        {"userEnteredValue": {"numberValue": 3}},
+        {"userEnteredValue": {"numberValue": 0.5}},
+    ]
+
+
 def test_google_api_protects_with_warning_only() -> None:
     service = MagicMock()
     GoogleSheetsApi("sheet-id", service=service).protect(7, "note")
