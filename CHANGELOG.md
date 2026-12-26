@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- Skill `draft-application` version 2: the final PDFs sent to an employer are named `<Employer>_<Document>_<Surname>.pdf` and exported from the candidate's current versions (owner, 2026-12-26).
 - The MIT License names "Attention Matters" as copyright holder instead of "kemperfekt", following the renamed GitHub account; the licence terms are unchanged.
 
 ## [1.0.0-rc.3] - 2026-12-25
