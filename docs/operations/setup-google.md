@@ -42,9 +42,10 @@ In *APIs & Services → Library*, enable:
 3. Attribute mapping:
    - `google.subject` = `assertion.sub`
    - `attribute.repository` = `assertion.repository`
-4. Attribute condition: `assertion.repository == 'kemperfekt/klarflux' && assertion.ref == 'refs/heads/main'`
+   - `attribute.repository_id` = `assertion.repository_id`
+4. Attribute condition: `assertion.repository_id == '1470626472' && assertion.repository_owner_id == '206081446' && assertion.ref == 'refs/heads/main'`
 
-The condition ensures that only workflows of this repository that run on `main` can use the pool; a run on any other branch is rejected with "rejected by the attribute condition" (checked on 2026-12-20).
+The condition ensures that only workflows of this repository that run on `main` can use the pool. It checks the IDs of the repository and its owner, which stay the same when either is renamed; a run on any other branch is rejected with "rejected by the attribute condition" (checked on 2026-12-20).
 
 ## 5. Allow the repository to act as the service account
 
@@ -52,7 +53,7 @@ The condition ensures that only workflows of this repository that run on `main` 
 2. Principal (replace `PROJECT_NUMBER`):
 
    ```
-   principalSet://iam.googleapis.com/projects/PROJECT_NUMBER/locations/global/workloadIdentityPools/github/attribute.repository/kemperfekt/klarflux
+   principalSet://iam.googleapis.com/projects/PROJECT_NUMBER/locations/global/workloadIdentityPools/github/attribute.repository_id/1470626472
    ```
 
 3. Role: **Workload Identity User**.
