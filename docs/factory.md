@@ -4,7 +4,7 @@
 - **Status:** Current
 - **Date:** 2026-12-25
 
-The scripts have their reference implementation and tests in [fruehlux](https://github.com/kemperfekt/fruehlux/blob/main/docs/factory.md). Check this list before changing a building block listed here, and update it in the same pull request.
+The scripts have their reference implementation and tests in [fruehlux](https://github.com/attentionmatters-dev/fruehlux/blob/main/docs/factory.md). Check this list before changing a building block listed here, and update it in the same pull request.
 
 **Status:** *same* (identical to the reference), *adapted* (same principle, project-specific content), *diverging* (deliberately different).
 

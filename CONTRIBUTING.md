@@ -103,8 +103,8 @@ Every `uses:` in `.github/workflows/` references a full commit SHA with the vers
 All commits use the anonymous GitHub identity of the repository owner:
 
 ```
-git config user.name  "kemperfekt"
-git config user.email "206081446+kemperfekt@users.noreply.github.com"
+git config user.name  "attentionmatters-dev"
+git config user.email "206081446+attentionmatters-dev@users.noreply.github.com"
 ```
 
 Commits and pull requests contain no tool attribution (no co-author trailers, "generated with" footers or session links). The CI job *Commit hygiene* enforces this for every commit, together with anonymous author and committer addresses. Run it locally before pushing:

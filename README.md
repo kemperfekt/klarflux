@@ -90,7 +90,7 @@ Application documents are drafted with the agent skill `draft-application` in th
 
 Several features rest on hypotheses that are tested in use; see the [hypothesis register](docs/product/hypotheses.md).
 
-The [board](https://github.com/users/kemperfekt/projects/6) shows the current work; the [specs](docs/specs/README.md) say what each stage must do.
+The [board](https://github.com/users/attentionmatters-dev/projects/6) shows the current work; the [specs](docs/specs/README.md) say what each stage must do.
 
 ## Privacy and safety by design
 
@@ -123,7 +123,7 @@ Python 3.12 with uv (ADR-0015). See [CONTRIBUTING.md](CONTRIBUTING.md#local-deve
 - **Backlog:** GitHub Issues and a GitHub Projects board; epics are tracked as labels/milestones.
 - **Decisions:** Every significant architecture decision is recorded as an ADR before or with the change that implements it.
 - **Changes:** One story per pull request, linked to its issue.
-- **Tools:** Klarflux is developed with AI assistance; implementation is done with Claude Code. The repository owner, kemperfekt, reviews and approves every change.
+- **Tools:** Klarflux is developed with AI assistance; implementation is done with Claude Code. The repository owner, attentionmatters-dev, reviews and approves every change.
 
 ## License
 

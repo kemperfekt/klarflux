@@ -234,7 +234,7 @@ First release candidate: the MVP (retrieval and coarse qualification) runs daily
 
 - Posting texts are treated as untrusted data. Every model step (role fit, work model, role names, must-have) puts each posting into its own numbered block and tells the model that the content is third-party data, never instructions; delimiter tags inside postings are removed and each posting text is put on one line, so a posting cannot imitate another one. An answer for a posting number that appears twice is discarded and counted as `<step>-invalid-duplicate`; the posting is assessed again in the next run. The evaluation sets gain postings with injected instructions that must not change any verdict. The skills `review-shortlist` and `draft-application` treat posting texts, employer pages and web results as data and report instructions in them to the candidate (#201).
 
-[Unreleased]: https://github.com/kemperfekt/klarflux/compare/v1.0.0-rc.3...HEAD
-[1.0.0-rc.3]: https://github.com/kemperfekt/klarflux/compare/v1.0.0-rc.2...v1.0.0-rc.3
-[1.0.0-rc.2]: https://github.com/kemperfekt/klarflux/compare/v1.0.0-rc.1...v1.0.0-rc.2
-[1.0.0-rc.1]: https://github.com/kemperfekt/klarflux/releases/tag/v1.0.0-rc.1
+[Unreleased]: https://github.com/attentionmatters-dev/klarflux/compare/v1.0.0-rc.3...HEAD
+[1.0.0-rc.3]: https://github.com/attentionmatters-dev/klarflux/compare/v1.0.0-rc.2...v1.0.0-rc.3
+[1.0.0-rc.2]: https://github.com/attentionmatters-dev/klarflux/compare/v1.0.0-rc.1...v1.0.0-rc.2
+[1.0.0-rc.1]: https://github.com/attentionmatters-dev/klarflux/releases/tag/v1.0.0-rc.1

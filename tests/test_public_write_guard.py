@@ -26,7 +26,7 @@ def bash(command: str) -> dict[str, Any]:
 
 def test_issue_with_weakness_asks() -> None:
     event = bash(
-        "gh api repos/kemperfekt/fruehlux/issues -f title=x "
+        "gh api repos/attentionmatters-dev/fruehlux/issues -f title=x "
         "-f body='the container runs as root and SSH allows a password'"
     )
     result = guard.decide(event)
@@ -37,27 +37,29 @@ def test_issue_with_weakness_asks() -> None:
 def test_body_file_is_read(tmp_path: Path) -> None:
     body = tmp_path / "body.md"
     body.write_text("SSH listens on port 1975", encoding="utf-8")
-    event = bash(f"gh api -X PATCH repos/kemperfekt/fruehlux/issues/1 -F body=@{body}")
+    event = bash(f"gh api -X PATCH repos/attentionmatters-dev/fruehlux/issues/1 -F body=@{body}")
     assert guard.decide(event) is not None
 
 
 def test_ip_address_asks() -> None:
-    event = bash("gh api repos/kemperfekt/dogbot/issues -f body='host 192.168.1.2'")
+    event = bash("gh api repos/attentionmatters-dev/dogbot/issues -f body='host 192.168.1.2'")
     assert guard.decide(event) is not None
 
 
 def test_private_repo_passes() -> None:
-    event = bash("gh api repos/kemperfekt/Attention-Matters/issues -f body='runs as root'")
+    event = bash(
+        "gh api repos/attentionmatters-dev/Attention-Matters/issues -f body='runs as root'"
+    )
     assert guard.decide(event) is None
 
 
 def test_harmless_issue_passes() -> None:
-    event = bash("gh api repos/kemperfekt/fruehlux/issues -f title='docs: fix a link'")
+    event = bash("gh api repos/attentionmatters-dev/fruehlux/issues -f title='docs: fix a link'")
     assert guard.decide(event) is None
 
 
 def test_read_call_passes() -> None:
-    event = bash("gh api repos/kemperfekt/fruehlux/issues/128 --jq .body")
+    event = bash("gh api repos/attentionmatters-dev/fruehlux/issues/128 --jq .body")
     assert guard.decide(event) is None
 
 
@@ -73,7 +75,7 @@ def test_other_tools_pass() -> None:
 def test_mcp_github_tool() -> None:
     event = {
         "tool_name": "mcp__github__create_issue",
-        "tool_input": {"owner": "kemperfekt", "repo": "fruehlux", "body": "exploit"},
+        "tool_input": {"owner": "attentionmatters-dev", "repo": "fruehlux", "body": "exploit"},
     }
     assert guard.decide(event) is not None
 
@@ -90,8 +92,8 @@ def test_main_prints_nothing_without_match() -> None:
 
 
 SECRET = "root SSH password"
-PUBLIC = "kemperfekt/fruehlux"
-PRIVATE = "kemperfekt/Attention-Matters"
+PUBLIC = "attentionmatters-dev/fruehlux"
+PRIVATE = "attentionmatters-dev/Attention-Matters"
 
 
 @pytest.fixture
@@ -150,13 +152,13 @@ def test_private_writes_and_reads_pass(command: str) -> None:
 @pytest.mark.parametrize(
     "send",
     [
-        "gh pr create -R kemperfekt/fruehlux --body-file=body.md",
-        "gh pr create -R kemperfekt/fruehlux --body-file body.md",
-        "gh api repos/kemperfekt/fruehlux/issues --field=body=@body.md",
-        "gh api repos/kemperfekt/fruehlux/issues --input=body.md",
-        'gh issue create -R kemperfekt/fruehlux --body "$(cat body.md)"',
-        "cat body.md | gh issue create -R kemperfekt/fruehlux --body-file -",
-        "gh issue create -R kemperfekt/fruehlux --body-file - < body.md",
+        "gh pr create -R attentionmatters-dev/fruehlux --body-file=body.md",
+        "gh pr create -R attentionmatters-dev/fruehlux --body-file body.md",
+        "gh api repos/attentionmatters-dev/fruehlux/issues --field=body=@body.md",
+        "gh api repos/attentionmatters-dev/fruehlux/issues --input=body.md",
+        'gh issue create -R attentionmatters-dev/fruehlux --body "$(cat body.md)"',
+        "cat body.md | gh issue create -R attentionmatters-dev/fruehlux --body-file -",
+        "gh issue create -R attentionmatters-dev/fruehlux --body-file - < body.md",
         "git commit -F body.md",
     ],
 )
@@ -189,7 +191,7 @@ def test_mcp_merge_message_asks() -> None:
     event = {
         "tool_name": "mcp__github__merge_pull_request",
         "tool_input": {
-            "owner": "kemperfekt",
+            "owner": "attentionmatters-dev",
             "repo": "fruehlux",
             "commit_message": SECRET,
         },

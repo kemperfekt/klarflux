@@ -17,7 +17,7 @@ In the application of 2026-12-17 the candidate rewrote the CV completely. Most l
 
 - **H19a (process):** The previous application is the content source by design, and nothing catches it.
 - **H19b (inventory):** A substantial share of inventory entries is not in context → output → outcome form or is bound to one application, and the writer copies such entries nearly verbatim.
-- **H0 (control):** With a blank layout template and clean entries the first draft is still not usable as a base; the cause then lies in writing (model, voice), which [spike 0011](https://github.com/kemperfekt/klarflux/issues/290) covers.
+- **H0 (control):** With a blank layout template and clean entries the first draft is still not usable as a base; the cause then lies in writing (model, voice), which [spike 0011](https://github.com/attentionmatters-dev/klarflux/issues/290) covers.
 
 Both hypotheses are added to the [hypotheses register](../../product/hypotheses.md) with the report.
 
