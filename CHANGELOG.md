@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Changed
+
+- The MIT License names "Attention Matters" as copyright holder instead of "kemperfekt", following the renamed GitHub account; the licence terms are unchanged.
+
 ## [1.0.0-rc.3] - 2026-12-25
 
 ### Changed
