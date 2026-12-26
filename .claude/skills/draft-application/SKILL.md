@@ -5,7 +5,7 @@ description: Draft a cover letter and CV for one job posting with a writer agent
 
 # Draft an application
 
-**Version:** 1 (2026-12-18). Raise the version with every change to this file, `writer.md` or `recruiter.md` that changes behaviour, and note it in `CHANGELOG.md`.
+**Version:** 2 (2026-12-26). Raise the version with every change to this file, `writer.md` or `recruiter.md` that changes behaviour, and note it in `CHANGELOG.md`.
 
 You are the **coordinator**. You gather the inputs, weight the posting's requirements, map each to proofs from the experience inventory, settle gaps with the candidate, let a writer agent draft CV and cover letter, let a recruiter agent apply the relevance check, freeze the draft and only then show it. The binding rules are the [spec *Application documents*](../../../docs/specs/application-documents.md) and the [Standard: Application documents](../../../docs/standards/application-documents.md); this skill is how they are carried out. The candidate decides and sends (ADR-0025, ADR-0031).
 
@@ -113,6 +113,8 @@ Send the candidate the two links, the recruiter's verdict in two or three lines,
 Work in the candidate's feedback document by document, with the wording agreed first. If a draft misses the point, start a new writer round from an updated briefing rather than patching it. Count each round of feedback; the spec's target is at most two.
 
 A change to a passage is a change to its whole paragraph. Do not insert sentences one by one: rewrite the paragraph so that it reads as one piece in the candidate's tone, keeping his wording where he gave it. Before showing it, run the language check on the changed paragraph and the one before and after it. Several changes that arrive together go into one new version.
+
+**Final PDFs.** When the candidate calls the documents final, export them from his current versions, never from the frozen draft, and look at the rendered pages. Name every file sent to the employer `<Employer>_<Document>_<Surname>.pdf`: three parts joined by underscores, no spaces or umlauts, the document in the language of the application, for example `Example_CV_Beispiel.pdf` and `Example_CoverLetter_Beispiel.pdf`, or `Example_Lebenslauf_Beispiel.pdf` and `Example_Anschreiben_Beispiel.pdf`. Attachments and a combined PDF follow the same pattern (`Example_Zeugnisse_Beispiel.pdf`, `Example_Bewerbung_Beispiel.pdf`). The frozen draft keeps its own name (step 6).
 
 ### 9. After sending
 
