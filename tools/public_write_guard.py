@@ -22,7 +22,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
-PRIVATE_REPOS = {"kemperfekt/attention-matters"}
+PRIVATE_REPOS = {"attentionmatters-dev/attention-matters"}
 
 SENSITIVE = re.compile(
     r"\b(root|sudo|passwor[dt]|passphrase|private key|ssh|port \d+"

@@ -112,5 +112,5 @@ flowchart LR
 
 ## 4. Did we do a good job?
 
-- **Last review:** 2026-12-21, reason: F9 built (outcome figures to the Pushgateway); T24 added. Before: 2026-12-20, the former security page was moved into the standard format (kemperfekt/Attention-Matters#34); diagram, trust boundaries, STRIDE, risk and T20 to T23 were added. T20 mitigated on 2026-12-20.
+- **Last review:** 2026-12-21, reason: F9 built (outcome figures to the Pushgateway); T24 added. Before: 2026-12-20, the former security page was moved into the standard format (attentionmatters-dev/Attention-Matters#34); diagram, trust boundaries, STRIDE, risk and T20 to T23 were added. T20 mitigated on 2026-12-20.
 - **Pull requests** answer: "Does this change the threat model?"
